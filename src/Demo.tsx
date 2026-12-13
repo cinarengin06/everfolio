@@ -1,7 +1,6 @@
 import * as Print from "expo-print";
-import { Platform } from "react-native";
+import { Platform, View, Text } from "react-native";
 import { useState } from "react";
-import { View, Text } from "react-native";
 import { Button, serif, useDesign } from "./design";
 import { displayDate, type Entry } from "./timeline";
 const memories = [
