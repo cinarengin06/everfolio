@@ -68,3 +68,15 @@ def test_vision(tmp_path):
     r=analyze([extract(p)],Ollama())
     print(r)
     assert r['fields']['title'] and 'ranking' not in r['fields'] and 'award' not in r['fields']
+
+def test_audio_pcm(tmp_path,monkeypatch):
+    import media
+    from types import SimpleNamespace
+    class Recognizer:
+        def transcribe(self,audio,**kwargs):
+            assert audio.dtype.name=='float32' and len(audio)==16000
+            return [SimpleNamespace(start=0.0,text='Robot')],None
+    monkeypatch.setattr(media,'whisper',lambda:Recognizer())
+    p=tmp_path/'talk.wav'
+    command(['ffmpeg','-v','error','-f','lavfi','-i','sine=duration=1',str(p)])
+    assert extract(p)['pages']==['0.0s Robot']

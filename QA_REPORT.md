@@ -50,3 +50,9 @@ Onaylı paketin sekiz görseli ve README incelendi. Ana ekranın ilk uygulaması
 Yerel çalıştırmada 13 TypeScript ve 13 Python testi ile beş veritabanı test grubu geçti. Python görsel testi için LLAMA_URL gerekir. Tip kontrolü, lint ve Expo dışa aktarımı iOS, Android ve web için çalıştırıldı. Ayrıntılı sprint listesi UI_ROADMAP.md içinde.
 
 Gerçek çocuk içeriği için önce HTTPS analiz dağıtımı, izole medya işleme, tarama ve fiziksel silme akışlarını doğrula. Tarama duraklatıldığı için yeni dosyalar karantinada kalabilir. Bellekteki işler sunucu yeniden başlatılınca kaybolur. PDF metin odaklıdır. Kapsamlı video bölümleme, konuşma kalitesi, belge doğruluğu, oturum dönüşü ve cihaz paylaşımı için ek doğrulama gerekir.
+
+## Dar ekran ve ses kontrolü
+
+GitHub Actions 49131169598 çalışmasında 390 × 844 açık ve 320 × 690 koyu Chrome görünümlerinde sekiz ekranın her birinden görüntü alındı. Seçim, inceleme, düzenleme, kaydetme, arama, kapak sırası ve öğrenci değişimi geçti. Mobil web düzenine 77/100 veriyorum. Küçük ekranda öğrenci adı kısaldığı ve açıklamanın son satırı kesildiği için seçici boşlukları azaltıldı, isim iki satıra ve çok satırlı giriş en az 120 yüksekliğe çıkarıldı. Düzenlenen metnin yanından eski kaynak numarası kaldırıldı.
+
+Sentetik İngilizce konuşmada PyAV uyumsuzluğu bulundu. FFmpeg çıkışı doğrudan 16 kHz mono PCM olarak Whisper’a aktarıldı. İki zaman damgası alındı, bazı sözcükler yanlış çıktı. Bu nedenle metni doğrulamadan akademik kanıt olarak kullanma. Ses biçimi için ek regresyon testi yazıldı.

@@ -255,8 +255,10 @@ export function Capture({
                 ? l("İçerikten", "Extracted")
                 : meta.origin === "inferred"
                   ? l("Çıkarım", "Inferred")
-                  : l("Öneri", "Suggested")}{" "}
-            · {meta.sourceReference}
+                  : l("Öneri", "Suggested")}
+            {meta.value === v(k) && meta.sourceReference
+              ? l(" · Kaynak ", " · Source ") + meta.sourceReference.replace(/\s*·\s*/g, " / ")
+              : ""}
           </Text>
         )}
       </View>

@@ -153,7 +153,7 @@ export function Field({ label, ...props }: TextInputProps & { label: string }) {
       <TextInput
         accessibilityLabel={label}
         placeholderTextColor={c.sub}
-        style={s.input}
+        style={[s.input, props.multiline && { minHeight: 120, textAlignVertical: "top" }]}
         {...props}
       />
     </View>

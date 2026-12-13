@@ -456,7 +456,8 @@ export function Portfolio({
                   borderWidth: 1,
                   borderColor: c.line,
                   minHeight: 48,
-                  paddingHorizontal: 10,
+                  paddingHorizontal: 7,
+                  gap: 4,
                 },
               ]}
               onPress={() => present("student")}
@@ -472,7 +473,7 @@ export function Portfolio({
               >
                 {current.display_name.slice(0, 1)}
               </Text>
-              <Text numberOfLines={1} style={[s.label, { flex: 1 }]}>
+              <Text numberOfLines={2} style={[s.label, { flex: 1 }]}>
                 {current.display_name}
               </Text>
               <ChevronDown color={c.sub} size={17} />
@@ -482,7 +483,7 @@ export function Portfolio({
               style={[
                 s.row,
                 {
-                  flex: 1.3,
+                  flex: 1.1,
                   minHeight: 48,
                   borderRadius: 28,
                   paddingHorizontal: 12,

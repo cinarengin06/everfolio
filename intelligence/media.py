@@ -37,7 +37,7 @@ def sample(seconds):
     return sorted({round(seconds*x,2) for x in ([.04,.32,.63,.91] if seconds>15 else [.15,.65])})
 def av(p):
     info=json.loads(command(['ffprobe','-v','error','-protocol_whitelist','file','-show_format','-show_streams','-of','json',str(p)]))
-    dur=float(info['format']['duration'])
+    dur=float(info['format'].get('duration',0))
     if not 0<dur<=14400:raise ValueError('duration')
     video=any(s['codec_type']=='video' and not s.get('disposition',{}).get('attached_pic') for s in info['streams'])
     args=['ffmpeg','-v','error','-nostdin','-protocol_whitelist','file','-threads','2']
@@ -48,8 +48,10 @@ def av(p):
             if raw:images.append((str(t)+'s',picture(Image.open(io.BytesIO(raw)))))
     if any(s['codec_type']=='audio' for s in info['streams']):
         for start in ([0] if dur<=300 else [0,int(dur/2)-45,int(dur)-90]):
-            raw=command(args+['-ss',str(start),'-i',str(p),'-t','300' if dur<=300 else '90','-ac','1','-ar','16000','-f','wav','-'])
-            parts,_=whisper().transcribe(io.BytesIO(raw),beam_size=1,vad_filter=True)
+            raw=command(args+['-ss',str(start),'-i',str(p),'-t','300' if dur<=300 else '90','-ac','1','-ar','16000','-f','f32le','-'])
+            import numpy as np
+            if not raw:continue
+            parts,_=whisper().transcribe(np.frombuffer(raw,dtype="<f4").copy(),beam_size=1,vad_filter=True)
             text.extend(f'{round(x.start+start,1)}s {x.text}' for x in parts)
     return ('video' if video else 'audio'),text,images,dur>300
 def extract(p:Path):
