@@ -22,7 +22,15 @@ export function exportHtml(
     esc(name) +
     "<h1>" +
     esc(title) +
-    "</h1></header>" +
+    "</h1>" +
+    (entries.length
+      ? "<small>" +
+        (tr ? "Kapak" : "Cover") +
+        " · " +
+        esc(entries[0].title) +
+        "</small>"
+      : "") +
+    "</header>" +
     entries
       .map(
         (r) =>

@@ -21,6 +21,8 @@ fs.mkdirSync(out, { recursive: true });
         colorScheme: theme,
       });
       p.setDefaultTimeout(10000);
+      p.on("pageerror", e => console.error(e.message));
+      p.on("domcontentloaded", () => setTimeout(async () => { if (!p.isClosed()) console.log((await p.locator("body").innerText().catch(() => "")).slice(0,500)) }, 1800));
       const flags = [];
       p.on("pageerror", (e) => flags.push(e.message));
       const capture = async (name) => {

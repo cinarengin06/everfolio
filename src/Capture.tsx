@@ -205,8 +205,15 @@ export function Capture({
   const job = useRef("");
   const [analyzing, indicate] = useState(false);
   const controller = useRef<AbortController | null>(null);
-  const endpoint =
-    process.env.EXPO_PUBLIC_INTELLIGENCE_URL ?? (native ? "" : "/intelligence");
+  const configured = process.env.EXPO_PUBLIC_INTELLIGENCE_URL;
+  // Never send a session token or a child's media over a plain LAN connection.
+  const endpoint = configured?.startsWith("https://")
+    ? configured
+    : !native &&
+        typeof window !== "undefined" &&
+        window.location.protocol === "https:"
+      ? "/intelligence"
+      : "";
   useEffect(() => {
     if (db && sid)
       db.from("moments")

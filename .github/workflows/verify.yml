@@ -4,7 +4,7 @@ permissions:
   contents: read
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
@@ -18,7 +18,7 @@ jobs:
       - name: Check narrow screens with synthetic data
         run: |
           npm install --prefix "$RUNNER_TEMP/qa" playwright@1.56.1
-          "$RUNNER_TEMP/qa/node_modules/.bin/playwright" install --with-deps chromium --only-shell
+          export CHROME_BIN=$(which google-chrome)
           python3 -m http.server 8792 --bind 127.0.0.1 --directory dist >/dev/null 2>&1 &
           NODE_PATH="$RUNNER_TEMP/qa/node_modules" node scripts/mobile-qa.cjs
       - uses: actions/upload-artifact@v4
