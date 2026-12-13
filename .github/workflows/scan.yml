@@ -2,7 +2,7 @@ name: Scan private uploads
 on:
   workflow_dispatch:
   schedule:
-    - cron: '17,47 * * * *'
+    - cron: '17 1 * * 0'
 permissions:
   contents: read
 concurrency: everfolio-scan
