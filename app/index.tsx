@@ -1,3 +1,5 @@
+import { useDesign, tokens, serif } from "../src/design";
+import * as Linking from "expo-linking";
 import { Family } from "../src/Family";
 import "../src/i18n";
 import { useTranslation } from "react-i18next";
@@ -14,14 +16,25 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { client } from "../src/client";
-import { Capture } from "../src/Capture";
-import type { Moment } from "../src/auth";
+import { Portfolio } from "../src/Portfolio";
+
 import { authenticate, logout, signInError } from "../src/auth";
 
 const web = Platform.OS === "web";
 const navy = "#20354B",
-  teal = "#226F6A";
+  teal = tokens.navy;
 export default function Home() {
+  const { s: ds, c } = useDesign();
+  const s = {
+    ...shared,
+    page: [shared.page, { backgroundColor: c.bg }],
+    input: ds.input,
+    title: [shared.title, { color: c.ink, fontFamily: serif }],
+    brand: [shared.brand, { color: c.ink, fontFamily: serif }],
+    label: ds.label,
+    link: [shared.link, { color: c.ink }],
+    body: ds.body,
+  };
   const { t, i18n } = useTranslation();
   const [uid, setUid] = useState("");
   const [signed, setSigned] = useState<boolean | null>(client ? null : false);
@@ -35,7 +48,7 @@ export default function Home() {
       typeof window !== "undefined" &&
       new URLSearchParams(window.location.search).get("demo") === "1",
   );
-  const [records, update] = useState<Moment[]>([]);
+
   const [expired, setExpired] = useState(
     () =>
       web &&
@@ -45,6 +58,24 @@ export default function Home() {
   useEffect(() => {
     if (!client) return;
     const auth = client.auth;
+    async function callback(url: string | null) {
+      if (web || !url || !url.startsWith(Linking.createURL("/"))) return;
+      const frag = new URLSearchParams(url.split("#")[1] ?? "");
+      const access_token = frag.get("access_token"),
+        refresh_token = frag.get("refresh_token");
+      if (access_token && refresh_token) {
+        const { error } = await auth.setSession({
+          access_token,
+          refresh_token,
+        });
+        if (error) setExpired(true);
+      }
+    }
+    if (!web) void Linking.getInitialURL().then(callback);
+    const incoming = web
+      ? null
+      : Linking.addEventListener("url", (e) => void callback(e.url));
+
     const { data } = auth.onAuthStateChange((event, session) => {
       setUid(session?.user.id ?? "");
       setSigned(!!session);
@@ -64,6 +95,7 @@ export default function Home() {
         ? null
         : AppState.addEventListener("change", refresh);
     return () => {
+      incoming?.remove();
       data.subscription.unsubscribe();
       listener?.remove();
       if (listener) auth.stopAutoRefresh();
@@ -80,8 +112,8 @@ export default function Home() {
         await authenticate(
           client.auth,
           email,
-          web ? undefined : code,
-          web ? window.location.origin + "/" : undefined,
+          undefined,
+          web ? window.location.origin + "/" : Linking.createURL("/"),
         );
         if (code === undefined) setCode("");
       }
@@ -92,66 +124,32 @@ export default function Home() {
     }
   }
   const tr = i18n.language === "tr";
-  if (demo && signed === false) {
-    const students = ["Deniz", "Ege"].map((display_name, i) => ({
-      display_name,
-      id: String(i),
-      family_id: "demo",
-      school: null,
-      grade: null,
-      archived_at: null,
-    }));
+  if (signed && client)
     return (
-      <SafeAreaView style={s.page}>
-        <ScrollView
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={s.content}
-        >
-          <View style={s.row}>
-            <Text style={s.brand}>Everfolio · Demo</Text>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => {
-                update([]);
-                openDemo(false);
-                setError("");
-                if (web) window.history.replaceState(null, "", "/");
-              }}
-            >
-              <Text style={s.link}>{tr ? "Girişe dön" : "Sign in"}</Text>
-            </Pressable>
-          </View>
-          <Text style={s.title}>{t("home")}</Text>
-          <Text style={s.body}>
-            {tr
-              ? "Örnek öğrencilerle anı eklemeyi deneyin. Dosya yükleme kapalı. Kayıtlar demodan çıkınca silinir."
-              : "Try adding memories for sample students. Uploads are disabled. Entries disappear when you leave."}
-          </Text>
-          <Capture
-            db={null}
-            students={students}
-            onDemo={(r) => update((prev) => [r, ...prev])}
-          />
-          {records.map((r) => (
-            <View key={r.id} style={s.input}>
-              <Text style={s.brand}>{r.title}</Text>
-              <Text style={s.body}>
-                {[
-                  students[Number(r.student_id)].display_name,
-                  r.event_date,
-                  r.status === "draft" ? (tr ? "Taslak" : "Draft") : null,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </Text>
-              <Text style={s.body}>{r.description}</Text>
-            </View>
-          ))}
-        </ScrollView>
-      </SafeAreaView>
+      <Family key={uid} db={client} uid={uid} exit={submit} authError={error} />
     );
-  }
-  const waiting = web && code !== undefined && !signed;
+  if (demo && signed === false)
+    return (
+      <Portfolio
+        db={null}
+        students={["Deniz", "Ege"].map((display_name, i) => ({
+          id: String(i),
+          display_name,
+          school: null,
+          grade: i ? "4" : "6",
+          family_id: "demo",
+          archived_at: null,
+        }))}
+        writable
+        uid="demo"
+        exit={() => {
+          openDemo(false);
+          setError("");
+          if (web) window.history.replaceState(null, "", "/");
+        }}
+      />
+    );
+  const waiting = code !== undefined && !signed;
   const label = code === undefined ? t("email") : t("code");
   return (
     <SafeAreaView style={s.page}>
@@ -160,7 +158,9 @@ export default function Home() {
         contentContainerStyle={s.content}
       >
         <View style={s.row}>
-          <Text style={s.brand}>Everfolio</Text>
+          <Text style={s.brand}>
+            everfolio<Text style={{ color: tokens.gold }}>.</Text>
+          </Text>
           <Pressable
             accessibilityRole="button"
             onPress={() => i18n.changeLanguage(tr ? "en" : "tr")}
@@ -172,15 +172,11 @@ export default function Home() {
         <Text accessibilityRole="header" style={s.title}>
           {t(signed ? "home" : "title")}
         </Text>
-        {signed && client ? (
-          <Family key={uid} db={client} />
-        ) : (
-          <Text style={s.body}>
-            {t(signed === null ? "loading" : waiting ? "checkLink" : "body", {
-              email: email.trim(),
-            })}
-          </Text>
-        )}
+        <Text style={s.body}>
+          {t(signed === null ? "loading" : waiting ? "checkLink" : "body", {
+            email: email.trim(),
+          })}
+        </Text>
         {expired && !signed && (
           <Text accessibilityRole="alert" style={s.body}>
             {t("expired")}
@@ -225,7 +221,7 @@ export default function Home() {
                 : t(
                     signed
                       ? "exit"
-                      : web
+                      : code === undefined
                         ? "sendLink"
                         : code === undefined
                           ? "send"
@@ -256,14 +252,14 @@ export default function Home() {
               setError("");
             }}
           >
-            <Text style={s.link}>{t(web ? "retryLink" : "back")}</Text>
+            <Text style={s.link}>{t("retryLink")}</Text>
           </Pressable>
         )}
       </ScrollView>
     </SafeAreaView>
   );
 }
-const s = StyleSheet.create({
+const shared = StyleSheet.create({
   page: { flex: 1, backgroundColor: "#FAF7F2" },
   content: {
     width: "100%",

@@ -15,3 +15,14 @@ jobs:
       - run: npm ci
       - run: npm run typecheck && npm run lint && npm test && npm run integration
       - run: npx expo export --platform all
+      - name: Check narrow screens with synthetic data
+        run: |
+          npm install --prefix "$RUNNER_TEMP/qa" playwright@1.56.1
+          "$RUNNER_TEMP/qa/node_modules/.bin/playwright" install --with-deps chromium --only-shell
+          python3 -m http.server 8792 --bind 127.0.0.1 --directory dist >/dev/null 2>&1 &
+          NODE_PATH="$RUNNER_TEMP/qa/node_modules" node scripts/mobile-qa.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: responsive-qa
+          path: /tmp/everfolio-qa

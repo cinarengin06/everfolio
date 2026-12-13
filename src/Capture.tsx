@@ -1,14 +1,22 @@
 import { resume, type Checkpoint } from "./resume";
 import * as secure from "expo-secure-store";
-import { useState, useEffect } from "react";
+
+import { sha256 } from "@noble/hashes/sha256";
+import { bytesToHex } from "@noble/hashes/utils";
+import * as Picker from "expo-image-picker";
+import CloudUpload from "lucide-react-native/icons/cloud-upload";
+import { useDesign, Field, Button, Sheet } from "./design";
+import { Preview } from "./Media";
 import {
-  Pressable,
-  Text,
-  TextInput,
-  View,
-  StyleSheet,
-  Platform,
-} from "react-native";
+  matchingStudents,
+  normalize,
+  type Analysis,
+  extra,
+  duplicate,
+  resultSchema,
+} from "./intelligence";
+import { useState, useEffect, useRef } from "react";
+import { Pressable, Text, View, Platform } from "react-native";
 import { useTranslation } from "react-i18next";
 import { randomUUID as nativeUUID } from "expo-crypto";
 import { File, FileMode } from "expo-file-system";
@@ -32,6 +40,8 @@ function randomUUID() {
 }
 type Item = {
   state?: Checkpoint;
+  hash?: string;
+  preview?: string;
   aid: string;
   file: DocumentPickerAsset;
   kind: string;
@@ -102,10 +112,20 @@ async function upload(
 export function Capture({
   db,
   students,
-  onDemo,
-}: { students: Student[] } & (
-  { db: DB; onDemo?: never } | { db: null; onDemo: (row: Moment) => void }
-)) {
+  initial,
+  done,
+  cancel,
+  own = true,
+  records = [],
+}: {
+  students: Student[];
+  db: DB | null;
+  initial?: Moment;
+  done: (row: Moment) => void;
+  cancel: () => void;
+  own?: boolean;
+  records?: Moment[];
+}) {
   const { i18n } = useTranslation();
   const l = (a: string, b: string) => (i18n.language === "tr" ? a : b);
   const [error, fail] = useState("");
@@ -151,302 +171,765 @@ export function Capture({
       wait("");
     }
   }
-  const [sid, choose] = useState("");
-  const [values, set] = useState<Record<string, string>>({});
+  const [sid, choose] = useState(initial?.student_id ?? students[0].id);
+  const [values, set] = useState<Record<string, string>>(
+    initial
+      ? {
+          ...initial.intelligence?.facts,
+          title: initial.title,
+          description: initial.description,
+          date: initial.event_date ?? "",
+          year: initial.school_year,
+          grade: initial.grade,
+          tags: initial.tags.join(", "),
+          link: initial.link ?? "",
+        }
+      : {},
+  );
   const [files, attach] = useState<Item[]>([]);
   const [saved, lock] = useState<Moment>();
   const [busy, wait] = useState("");
-
   const [notice, tell] = useState("");
-  const [category, select] = useState("memory");
-  const v = (k: string) => values[k]?.trim() || "";
-  function close() {
-    if (native && saved && files[0]?.state)
-      setPending({ mid: saved.id, item: files[0] });
-    choose("");
-    set({});
-    attach([]);
-    lock(undefined);
-    select("memory");
-    fail("");
-  }
-  function button(label: string, fn: () => void, active = false, key = label) {
+  const [category, select] = useState(initial?.category ?? "memory");
+  const [more, expand] = useState(false);
+  const [review, show] = useState(!!initial);
+  const [analysis, report] = useState<Analysis | undefined>(
+    initial?.intelligence?.analysis,
+  );
+  const [consent, ask] = useState(false);
+  const [merge, match] = useState("");
+  const [confirmStudent, confirm] = useState(false);
+  const [memory, remember] = useState<Moment[]>([]);
+  const { s, c } = useDesign();
+  const tr = i18n.language === "tr";
+  const job = useRef("");
+  const [analyzing, indicate] = useState(false);
+  const controller = useRef<AbortController | null>(null);
+  const endpoint =
+    process.env.EXPO_PUBLIC_INTELLIGENCE_URL ?? (native ? "" : "/intelligence");
+  useEffect(() => {
+    if (db && sid)
+      db.from("moments")
+        .select("*")
+        .eq("student_id", sid)
+        .then(({ data }) => remember(data ?? []));
+  }, [db, sid]);
+  useEffect(() => () => controller.current?.abort(), []);
+  const v = (k: string) => values[k]?.trim() ?? "";
+  const hashes = files.map((x) => x.hash!);
+  const existing = (db ? memory : records).filter((x) => x.student_id === sid);
+  const duplicateRow = !initial
+    ? duplicate(existing, v("title"), v("date"), hashes, v("event"))
+    : undefined;
+  const target =
+    duplicateRow && duplicateRow.id === merge ? duplicateRow : undefined;
+  const chunks = (k: string) =>
+    v(k)
+      .split(",")
+      .map((x) => x.trim())
+      .filter(Boolean);
+  function field(k: string, label: string) {
+    const meta = analysis?.fields[k];
     return (
-      <Pressable
-        key={key}
-        accessibilityRole="button"
-        disabled={!!busy}
-        onPress={fn}
-        style={[s.btn, active && { backgroundColor: "#226F6A" }]}
-      >
-        <Text
-          style={{ color: active ? "white" : "#205F5A", fontWeight: "600" }}
-        >
-          {label}
-        </Text>
-      </Pressable>
-    );
-  }
-  function input(key: string, label: string, maxLength = 160) {
-    return (
-      <View style={{ gap: 5 }}>
-        <Text style={s.label}>{label}</Text>
-        <TextInput
-          style={s.input}
+      <View key={k} style={{ gap: 4 }}>
+        <Field
+          label={label}
+          value={values[k] ?? ""}
           editable={!busy}
-          accessibilityLabel={label}
-          multiline={key === "description"}
-          maxLength={maxLength}
-          value={values[key] ?? ""}
-          onChangeText={(x) => set((prev) => ({ ...prev, [key]: x }))}
+          maxLength={k === "title" ? 160 : k === "transcript" ? 10000 : 4000}
+          multiline={["description", "summary", "transcript"].includes(k)}
+          onChangeText={(x) => set((old) => ({ ...old, [k]: x }))}
         />
+        {meta && (
+          <Text style={s.meta}>
+            {meta.value !== v(k)
+              ? l("Düzenlendi", "Edited")
+              : meta.origin === "extracted"
+                ? l("İçerikten", "Extracted")
+                : meta.origin === "inferred"
+                  ? l("Çıkarım", "Inferred")
+                  : l("Öneri", "Suggested")}{" "}
+            · {meta.sourceReference}
+          </Text>
+        )}
       </View>
     );
   }
-  async function pick() {
-    wait(l("Dosya seçiliyor…", "Choosing files…"));
-    fail("");
+  async function digest(file: DocumentPickerAsset, n: number) {
+    const hash = sha256.create();
+    const handle = native ? new File(file.uri).open(FileMode.ReadOnly) : null;
     try {
-      const result = await getDocumentAsync({
-        multiple: true,
-        copyToCacheDirectory: true,
-        base64: false,
-      });
-      if (!result.canceled)
-        attach([
-          ...files,
-          ...result.assets.map((file) => {
-            const nbytes = file.size ?? file.file?.size ?? 0;
-            return {
-              file,
-              nbytes,
-              kind: fileKind(file.name, nbytes),
-              aid: randomUUID(),
-            };
-          }),
-        ]);
+      for (let i = 0; i < n; i += 1048576) {
+        const end = Math.min(n, i + 1048576);
+        hash.update(
+          handle
+            ? await handle.readBytes(end - i)
+            : new Uint8Array(await file.file!.slice(i, end).arrayBuffer()),
+        );
+      }
+      return bytesToHex(hash.digest());
+    } finally {
+      handle?.close();
+    }
+  }
+  async function pick(source = "files") {
+    fail("");
+    wait(l("Dosyalar kontrol ediliyor…", "Checking files…"));
+    try {
+      let picked: DocumentPickerAsset[] = [];
+      if (source === "files") {
+        const result = await getDocumentAsync({
+          multiple: true,
+          copyToCacheDirectory: true,
+          base64: false,
+        });
+        if (!result.canceled) picked = result.assets;
+      } else {
+        if (
+          native &&
+          source === "camera" &&
+          !(await Picker.requestCameraPermissionsAsync()).granted
+        )
+          throw Error();
+        const r =
+          source === "camera"
+            ? await Picker.launchCameraAsync({
+                mediaTypes: ["images", "videos"],
+              })
+            : await Picker.launchImageLibraryAsync({
+                mediaTypes: ["images", "videos"],
+                allowsMultipleSelection: true,
+              });
+        picked = (r.assets ?? []).map((x) => ({
+          lastModified: Date.now(),
+          name: x.fileName ?? x.uri.split("/").pop()!,
+          uri: x.uri,
+          size: x.fileSize ?? x.file?.size,
+          file: x.file,
+          mimeType: x.mimeType,
+        }));
+      }
+      const next = [...files];
+      for (const file of picked) {
+        const nbytes =
+          file.size ??
+          (native ? new File(file.uri).size : file.file?.size) ??
+          0;
+        const kind = fileKind(file.name, nbytes);
+        const hash = await digest(file, nbytes);
+        if (next.some((x) => x.hash === hash)) {
+          tell(l("Aynı dosya bir kez eklendi.", "Duplicate file skipped."));
+          continue;
+        }
+        next.push({
+          hash,
+          file,
+          nbytes,
+          kind,
+          aid: randomUUID(),
+          preview: native ? file.uri : URL.createObjectURL(file.file!),
+        });
+      }
+      if (
+        next.length > 6 ||
+        next.reduce((sum, x) => sum + x.nbytes, 0) > 160000000
+      )
+        throw Error();
+      attach(next);
     } catch {
       fail(
         l(
-          "Dosya türünü ve boyutunu kontrol edin.",
-          "Check the file type and size.",
+          "Dosya türünü ve boyutunu kontrol edin. En fazla 6 dosya, toplam 160 MB.",
+          "Check file type and size. Up to 6 files, 160 MB total.",
         ),
       );
     } finally {
+      wait("");
+    }
+  }
+  async function headers() {
+    const token = (await db?.auth.getSession())?.data.session?.access_token;
+    if (!token) throw Error();
+    return { Authorization: "Bearer " + token };
+  }
+  async function purge() {
+    const id = job.current;
+    job.current = "";
+    if (id)
+      try {
+        await fetch(endpoint + "/" + id, {
+          method: "DELETE",
+          headers: await headers(),
+        });
+      } catch {
+        /* Server TTL also applies. */
+      }
+  }
+  function finish() {
+    void purge();
+    if (!native)
+      files.forEach((x) => x.preview && URL.revokeObjectURL(x.preview));
+  }
+  async function analyze() {
+    ask(false);
+    fail("");
+    tell("");
+    const ctrl = new AbortController();
+    controller.current = ctrl;
+    indicate(true);
+    const signal = ctrl.signal;
+    try {
+      wait(l("İçeriğiniz yükleniyor…", "Uploading…"));
+      let result: Analysis;
+      if (!db) {
+        result = resultSchema.parse(require("../public/sample-analysis.json"));
+      } else {
+        if (!endpoint) throw Error();
+        const body = new FormData();
+        for (const item of files) {
+          if (native)
+            body.append("files", {
+              uri: item.file.uri,
+              name: "file." + item.file.name.split(".").pop(),
+              type: item.kind,
+            } as unknown as Blob);
+          else body.append("files", item.file.file!, "file");
+        }
+        await purge();
+        const req = await fetch(
+          endpoint +
+            "?consent=true&lang=" +
+            (tr ? "tr" : "en") +
+            "&retry=" +
+            !!analysis,
+          { method: "POST", headers: await headers(), body, signal },
+        );
+        if (!req.ok) throw Error();
+        const id = (await req.json()).id;
+        if (!/^[a-zA-Z0-9_-]{12,64}$/.test(id)) throw Error();
+        job.current = id;
+        let n = 0;
+        while (true) {
+          if (signal.aborted || n++ > 360) throw Error();
+          const res = await fetch(endpoint + "/" + id, {
+            headers: await headers(),
+            signal,
+          });
+          if (!res.ok) throw Error();
+          const state = await res.json();
+          if (state.status === "failed") throw Error();
+          if (state.status === "ready") {
+            result = resultSchema.parse(state.result);
+            break;
+          }
+          wait(
+            (state.status === "preparing"
+              ? l(
+                  "Portfolyo bilgilerinizi hazırlıyoruz",
+                  "Preparing your portfolio",
+                )
+              : l(
+                  "İçeriğinizi anlamlandırıyoruz",
+                  "Understanding your files",
+                )) +
+              " · %" +
+              state.progress,
+          );
+          await new Promise((r) => setTimeout(r, 2500));
+        }
+      }
+      const f = result.fields,
+        matches = matchingStudents(students, f.student?.value ?? "");
+      const student = matches.length === 1 ? matches[0] : undefined;
+      if (student) choose(student.id);
+      confirm(
+        (students.length > 1 || !!f.student) &&
+          (!student ||
+            normalize(student.display_name) !== normalize(f.student.value)),
+      );
+      report(result);
+      select(
+        ["certificate", "project", "activity", "memory"].includes(
+          f.category?.value,
+        )
+          ? f.category.value
+          : "memory",
+      );
+      set(
+        Object.fromEntries(
+          Object.entries(f)
+            .filter(([k]) => k !== "student")
+            .map(([k, d]) => [k, d.value]),
+        ),
+      );
+      show(true);
+      tell(l("Portfolyo taslağınız hazır.", "Portfolio draft ready."));
+    } catch {
+      if (!signal.aborted)
+        fail(
+          l(
+            "Analiz tamamlanamadı. Tekrar deneyin veya elle devam edin.",
+            "Analysis failed. Retry or continue manually.",
+          ),
+        );
+    } finally {
+      indicate(false);
       wait("");
     }
   }
   async function save(status: string) {
     const date = dateValue.safeParse(v("date")),
       link = urlValue.safeParse(v("link"));
-    if (!date.success || !link.success || !v("title")) {
+    if (
+      !target &&
+      (!date.success || !link.success || !v("title") || confirmStudent)
+    ) {
       fail(
         l(
-          "Başlığı, tarihi ve HTTPS bağlantısını kontrol edin.",
-          "Check the title, date and HTTPS link.",
+          "Öğrenciyi, başlığı, tarihi ve bağlantıyı kontrol edin.",
+          "Check student, title, date and link.",
         ),
       );
       return;
     }
-    wait(l("Kayıt saklanıyor…", "Saving…"));
+    wait(l("Kaydediliyor…", "Saving…"));
     fail("");
     try {
-      const row = saved ?? {
-        id: randomUUID(),
-        student_id: sid,
-        title: v("title"),
-        description: v("description"),
-        event_date: date.data,
-        link: link.data,
-        category,
-        status,
-        grade: v("grade"),
-        school_year: v("year"),
-        tags: v("tags")
-          .split(",")
-          .map((x) => x.trim())
-          .filter(Boolean),
-      };
+      const facts = Object.fromEntries(
+        [...Object.keys(extra), "skills"]
+          .filter((k) => v(k))
+          .map((k) => [k, v(k)]),
+      );
+      const row: Moment = saved ??
+        target ?? {
+          id: initial?.id ?? randomUUID(),
+          student_id: sid,
+          title: v("title"),
+          description: v("description"),
+          event_date: date.data ?? null,
+          link: link.data ?? null,
+          category,
+          status,
+          grade: v("grade"),
+          school_year: v("year"),
+          tags: chunks("tags"),
+          intelligence: {
+            facts,
+            analysis: analysis
+              ? {
+                  ...analysis,
+                  fields: Object.fromEntries(
+                    Object.entries(analysis.fields).filter(
+                      ([k, meta]) =>
+                        k !== "student" &&
+                        (k === "category" ? category : v(k)) === meta.value,
+                    ),
+                  ),
+                }
+              : undefined,
+            hashes: initial?.intelligence?.hashes ?? [],
+          },
+        };
       if (!db) {
-        onDemo(row);
-        close();
+        finish();
+        done(row);
         return;
       }
-      lock(row);
-      const { error } = await db.from("moments").insert(row);
-      if (error && error.code !== "23505") throw error;
-      for (const [i, item] of files.entries()) {
-        wait(
-          l("Yükleniyor", "Uploading") + " " + (i + 1) + " / " + files.length,
-        );
-        await upload(db, row.id, item, slot, (n) =>
-          wait(i + 1 + " / " + files.length + " · " + n + "%"),
-        );
-        attach((previous) => previous.filter((f) => f.aid !== item.aid));
+      if (initial) {
+        const { id, student_id, ...patch } = row;
+        await db
+          .from("moments")
+          .update(patch)
+          .eq("id", id)
+          .eq("student_id", student_id)
+          .select("id")
+          .single()
+          .throwOnError();
+      } else {
+        lock(row);
+        if (!target) {
+          const { error } = await db.from("moments").insert(row);
+          if (error && error.code !== "23505") throw error;
+        }
+        const known = new Set(row.intelligence?.hashes ?? []);
+        for (const file of files) {
+          if (known.has(file.hash!)) continue;
+          await upload(db, row.id, file, slot, (n) =>
+            wait(l("Yükleniyor ", "Uploading ") + n + "%"),
+          );
+          known.add(file.hash!);
+        }
+        if (files.length) {
+          const info = {
+            ...row.intelligence,
+            facts: row.intelligence?.facts ?? {},
+            hashes: [...known],
+          };
+          await db
+            .from("moments")
+            .update({ intelligence: info })
+            .eq("id", row.id)
+            .select("id")
+            .single()
+            .throwOnError();
+          if (!target) row.intelligence = info;
+        }
       }
-      tell(
-        (row.status === "draft"
-          ? l("Taslak kaydedildi.", "Draft saved.")
-          : l("Aile arşivine kaydedildi.", "Saved to the family archive.")) +
-          (files.length
-            ? l(" Ekler tarama bekliyor.", " Attachments pending scan.")
-            : ""),
-      );
-      close();
-      setPending(undefined);
+      finish();
+      done(row);
     } catch (e) {
       fail(
         (e as Error).message?.includes("quota_exceeded")
-          ? l("Aile depolama kotası doldu.", "Family storage is full.")
+          ? l("Aile kotası doldu.", "Family quota exceeded.")
           : l(
-              "İşlem tamamlanamadı. Bağlantıyı kontrol edip tekrar deneyin.",
-              "Could not finish. Check your connection and retry.",
+              "Kayıt tamamlanamadı. Tekrar deneyin.",
+              "Save incomplete. Retry.",
             ),
       );
     } finally {
       wait("");
     }
   }
-  if (db && !slot) return <Text>{error || "…"}</Text>;
-  if (!sid && pending)
+  function chips(k: string, label: string) {
     return (
-      <View>
-        <Text>
-          {error ||
-            l("Yarım kalmış bir yüklemeniz var.", "An upload was interrupted.")}
-        </Text>
-        {button(busy || l("Yüklemeye devam et", "Resume upload"), retry, true)}
-        {button(l("Yüklemeyi bırak", "Discard transfer"), async () => {
-          await secure.deleteItemAsync(slot);
-          setPending(undefined);
-          fail("");
-        })}
+      <View style={s.stack}>
+        {field(k, label)}
+        <View style={s.wrap}>
+          {chunks(k).map((t, i) => (
+            <Button
+              key={i}
+              text={t + " ×"}
+              press={() =>
+                set({
+                  ...values,
+                  [k]: chunks(k)
+                    .filter((_, j) => j !== i)
+                    .join(", "),
+                })
+              }
+            />
+          ))}
+        </View>
       </View>
     );
-  if (!sid)
+  }
+  if (db && !slot) return <Text style={s.body}>{error || "…"}</Text>;
+  if (!initial && pending)
     return (
-      <>
-        {notice && (
-          <Text accessibilityLiveRegion="polite" style={s.label}>
-            {notice}
-          </Text>
-        )}
-        {button(
-          l("+ Anı ekle", "+ Add a memory"),
-          () => {
-            choose(students[0].id);
-            tell("");
-          },
-          true,
-        )}
-      </>
+      <View style={s.stack}>
+        <Text style={s.body}>
+          {error || busy || l("Yarım kalan yükleme", "Pending upload")}
+        </Text>
+        <Button
+          disabled={!!busy}
+          text={l("Devam et", "Resume")}
+          press={retry}
+        />
+        <Button
+          disabled={!!busy}
+          text={l("Vazgeç", "Discard")}
+          press={async () => {
+            await secure.deleteItemAsync(slot);
+            setPending(undefined);
+          }}
+        />
+      </View>
     );
   return (
-    <View style={{ gap: 12 }}>
-      <Text style={{ fontSize: 20, color: "#20354B", fontWeight: "700" }}>
-        {l("Yeni anı", "New memory")}
+    <View style={s.stack}>
+      <Text style={s.title}>
+        {initial
+          ? l("Kaydı düzenle", "Edit entry")
+          : review
+            ? l("Portfolyo taslağı", "Portfolio draft")
+            : l("Bu anıyı tanıyalım", "Tell your story")}
       </Text>
-      {!saved && (
+      {!review && !busy && (
         <>
-          <View style={s.row}>
-            {students.map((x) =>
-              button(x.display_name, () => choose(x.id), sid === x.id, x.id),
-            )}
-          </View>
-          {input("title", l("Başlık *", "Title *"))}
-          <View style={s.row}>
-            {Object.entries({
-              memory: l("Anı", "Memory"),
-              certificate: l("Belge", "Certificate"),
-              project: l("Proje", "Project"),
-              activity: l("Etkinlik", "Activity"),
-            }).map(([k, label]) =>
-              button(label, () => select(k), category === k),
-            )}
-          </View>
-          {input("description", l("Hikâyesi", "Story"), 4000)}
-          {input(
-            "date",
-            l(
-              "Tarih · 2026, 2026-05 veya 2026-05-12",
-              "Date · 2026, 2026-05 or 2026-05-12",
-            ),
-            10,
-          )}
-          {input("year", l("Eğitim yılı", "School year"), 20)}
-          {input("grade", l("Sınıf", "Grade"), 32)}
-          {input(
-            "tags",
-            l("Etiketler (virgülle ayırın)", "Tags (comma-separated)"),
-          )}
-          {input("link", l("Bağlantı (https://)", "Link (https://)"), 2048)}
-          {db && (
+          <Text style={s.body}>
+            {db
+              ? l(
+                  "Aynı etkinliğe ait belgeleri, fotoğrafları ve kayıtları birlikte seçin.",
+                  "Choose files from one event together.",
+                )
+              : l(
+                  "Demo · Örnek katılım belgesinin yerel model çıktısını inceleyin. Kendi dosyalarınız için giriş yapın.",
+                  "Demo · Review an example local model result. Sign in to upload files.",
+                )}
+          </Text>
+          {db ? (
             <>
-              <Text style={s.label}>
-                JPG, PNG, HEIC, WebP · 20 MB{"\n"}PDF, DOCX, PPTX · 30 MB{"\n"}
-                MP4, MOV · 100 MB
-              </Text>
-              {button(l("+ Dosya seç", "+ Choose files"), pick)}
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => pick()}
+                style={{
+                  borderStyle: "dashed",
+                  borderWidth: 1.5,
+                  borderColor: c.sub,
+                  borderRadius: 20,
+                  padding: 28,
+                  alignItems: "center",
+                  gap: 16,
+                }}
+              >
+                <CloudUpload color={c.ink} size={46} />
+                <Text style={s.label}>
+                  {l(
+                    "Fotoğraf, belge, ses veya video",
+                    "Photo, document, audio or video",
+                  )}
+                </Text>
+                <Text style={s.meta}>
+                  {l(
+                    "Birden fazla dosya seçebilirsiniz.",
+                    "Choose multiple files.",
+                  )}
+                </Text>
+              </Pressable>
+              <View style={s.wrap}>
+                {[
+                  ["camera", "Kamera", "Camera"],
+                  ["gallery", "Galeri", "Gallery"],
+                  ["files", "Dosyalar", "Files"],
+                ].map(([k, a, b]) => (
+                  <Button key={k} text={l(a, b)} press={() => pick(k)} />
+                ))}
+              </View>
+            </>
+          ) : (
+            <Button
+              primary
+              text={l("Örnek belgeyi incele", "Review sample")}
+              press={analyze}
+            />
+          )}
+        </>
+      )}
+      {!db && review && analysis && (
+        <View style={s.card}>
+          <Text style={s.label}>ROBOTICS WORKSHOP</Text>
+          <Text style={s.meta}>
+            Certificate of Participation · Deniz · 2026-05-15 · STEM Club
+          </Text>
+        </View>
+      )}
+      {files.map((x, i) => (
+        <View key={x.aid} style={s.card}>
+          <Preview name={x.file.name} uri={x.preview!} mime={x.kind} />
+          {!saved && !busy && !review && (
+            <Button
+              text={l("Kaldır", "Remove")}
+              press={() => {
+                if (!native) URL.revokeObjectURL(x.preview!);
+                attach(files.filter((_, j) => j !== i));
+              }}
+            />
+          )}
+        </View>
+      ))}
+      {files.length > 1 && (
+        <Text style={s.meta}>
+          {l(
+            "Bu dosyalar tek bir anı olarak kaydedilecek.",
+            "These files will form one entry.",
+          )}
+        </Text>
+      )}
+      {!!busy && (
+        <Text accessibilityLiveRegion="polite" style={s.body}>
+          {busy}
+        </Text>
+      )}
+      {!!notice && <Text style={s.label}>{notice}</Text>}
+      {!!error && (
+        <Text accessibilityRole="alert" style={{ color: c.danger }}>
+          {error}
+        </Text>
+      )}
+      {!busy && !saved && (
+        <>
+          {!!files.length && !review && (
+            <Button
+              primary
+              text={l("AI ile taslak hazırla", "Prepare AI draft")}
+              press={() => ask(true)}
+            />
+          )}
+          {!review ? (
+            <Button
+              text={l("Elle ekle", "Add manually")}
+              press={() => {
+                show(true);
+                fail("");
+              }}
+            />
+          ) : (
+            <>
+              {analysis?.partial && (
+                <Text style={s.meta}>
+                  {l(
+                    "Örneklenmiş içerik. Eksik bölümleri kontrol edin.",
+                    "Sampled content. Review missing details.",
+                  )}
+                </Text>
+              )}
+              {!initial && (
+                <>
+                  <Text style={s.label}>
+                    {confirmStudent
+                      ? l("Öğrenciyi doğrulayın", "Confirm student")
+                      : l("Öğrenci", "Student")}
+                  </Text>
+                  <View style={s.wrap}>
+                    {students.map((x) => (
+                      <Button
+                        key={x.id}
+                        primary={!confirmStudent && sid === x.id}
+                        text={x.display_name}
+                        press={() => {
+                          choose(x.id);
+                          confirm(false);
+                          match("");
+                        }}
+                      />
+                    ))}
+                  </View>
+                </>
+              )}
+              {field("title", l("Başlık", "Title"))}
+              <View style={s.wrap}>
+                {[
+                  ["memory", "Anı", "Memory"],
+                  ["certificate", "Sertifika", "Certificate"],
+                  ["project", "Proje", "Project"],
+                  ["activity", "Etkinlik", "Activity"],
+                ].map(([k, a, b]) => (
+                  <Button
+                    key={k}
+                    primary={category === k}
+                    text={l(a, b)}
+                    press={() => select(k)}
+                  />
+                ))}
+              </View>
+              {field("description", l("Açıklama", "Description"))}
+              {field(
+                "date",
+                l(
+                  "Tarih · 2026, 2026-05 veya 2026-05-12",
+                  "Date · YYYY, YYYY-MM or YYYY-MM-DD",
+                ),
+              )}
+              {analysis && !v("date") && (
+                <Text style={s.meta}>
+                  {l(
+                    "Tarih bulunamadı. Boş bırakabilirsiniz.",
+                    "No date found. Optional.",
+                  )}
+                </Text>
+              )}
+              {chips(
+                "tags",
+                l("Etiketler · virgülle ayırın", "Tags · comma separated"),
+              )}
+              {chips("skills", l("Önerilen beceriler", "Suggested skills"))}
+              <Button
+                text={
+                  more
+                    ? l("Daha az", "Less")
+                    : l("Daha fazla bilgi", "More details")
+                }
+                press={() => expand(!more)}
+              />
+              {more && (
+                <>
+                  {field("year", l("Eğitim yılı", "School year"))}
+                  {field("grade", l("Sınıf", "Grade"))}
+                  {field("link", l("Bağlantı (https://)", "Link (https://)"))}
+                  {Object.entries(extra).map(([k, a]) =>
+                    field(k, a[tr ? 0 : 1]),
+                  )}
+                </>
+              )}
+              {duplicateRow && (
+                <View style={s.card}>
+                  <Text style={s.label}>
+                    {l("Benzer kayıt", "Possible match")} · {duplicateRow.title}
+                  </Text>
+                  {!!files.length && (
+                    <Button
+                      primary={!!target}
+                      text={l("Mevcut kayda ekle", "Attach to existing")}
+                      press={() => match(duplicateRow.id)}
+                    />
+                  )}
+                  <Button
+                    primary={merge === "new"}
+                    text={l("Yeni kayıt oluştur", "Create separate entry")}
+                    press={() => match("new")}
+                  />
+                </View>
+              )}
+              <Button
+                primary
+                disabled={!!duplicateRow && !target && merge !== "new"}
+                text={
+                  initial
+                    ? l("Kaydet", "Save")
+                    : target
+                      ? l("Ekleri kaydet", "Save attachments")
+                      : l("Portfolyoma ekle", "Add to portfolio")
+                }
+                press={() => save("published")}
+              />
+              {own && !duplicateRow && (
+                <Button
+                  text={l("Taslak olarak sakla", "Save draft")}
+                  press={() => save("draft")}
+                />
+              )}
+              {!!files.length && (
+                <Button
+                  text={l("Yeniden analiz et", "Reanalyze")}
+                  press={() => ask(true)}
+                />
+              )}
             </>
           )}
         </>
       )}
-      {files.map((f) => (
-        <View key={f.aid}>
-          <Text>
-            {f.file.name} · {(f.nbytes / 1e6).toFixed(2)} MB
-          </Text>
-          {!saved &&
-            button(l("Kaldır", "Remove"), () =>
-              attach(files.filter((x) => x !== f)),
-            )}
-        </View>
-      ))}
-      {!!error && (
-        <Text accessibilityRole="alert" style={{ color: "#922C29" }}>
-          {error}
-        </Text>
+      {saved && !busy && (
+        <Button
+          primary
+          text={l("Tekrar dene", "Retry")}
+          press={() => save(saved.status)}
+        />
       )}
-      {busy ? (
-        <Text accessibilityLiveRegion="polite">{busy}</Text>
-      ) : saved ? (
-        button(l("Tekrar dene", "Retry"), () => save(saved.status), true)
-      ) : (
-        <>
-          {button(
-            l("Aile arşivine kaydet", "Save to family archive"),
-            () => save("published"),
-            true,
+      {(!busy || (!!analyzing && !saved)) && (
+        <Button
+          text={l("İptal et", "Cancel")}
+          press={() => {
+            controller.current?.abort();
+            finish();
+            cancel();
+          }}
+        />
+      )}
+      <Sheet open={consent} close={() => ask(false)}>
+        <Text style={s.heading}>Everfolio · AI Portfolio Intelligence</Text>
+        <Text style={s.body}>
+          {l(
+            "Seçilen dosyalar analiz sunucusunda işlenir. Sonuçlar 30 dakika tutulabilir. Öğrenci profilleri gönderilmez. Yeni analiz formdaki değişikliklerin yerini alır.",
+            "Selected files are processed on the analysis server. Results may remain for 30 minutes. Student profiles stay on device. New results replace form edits.",
           )}
-          {button(l("Taslak kaydet", "Save draft"), () => save("draft"))}
-        </>
-      )}
-      {button(
-        saved
-          ? l("Kapat · Kaydedilenler kalır", "Close · Saved items remain")
-          : l("Vazgeç", "Cancel"),
-        close,
-      )}
+        </Text>
+        <Button
+          primary
+          text={l("Onayla ve analiz et", "Approve and analyze")}
+          press={analyze}
+        />
+        <Button text={l("Vazgeç", "Cancel")} press={() => ask(false)} />
+      </Sheet>
     </View>
   );
 }
-const s = StyleSheet.create({
-  label: { color: "#20354B", fontSize: 15, lineHeight: 21 },
-  btn: {
-    minHeight: 44,
-    justifyContent: "center",
-    alignItems: "center",
-    paddingHorizontal: 12,
-    borderRadius: 12,
-    backgroundColor: "#E6F1ED",
-  },
-  row: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  input: {
-    borderWidth: 1,
-    borderColor: "#72818B",
-    borderRadius: 10,
-    padding: 12,
-    fontSize: 16,
-    color: "#20354B",
-  },
-});

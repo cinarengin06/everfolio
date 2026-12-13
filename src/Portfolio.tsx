@@ -1,0 +1,1038 @@
+import { useEffect, useState, useRef, type ReactNode } from "react";
+import {
+  View,
+  Text,
+  ScrollView,
+  TextInput,
+  Pressable,
+  Linking,
+  AppState,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import House from "lucide-react-native/icons/house";
+import CircleUserRound from "lucide-react-native/icons/circle-user-round";
+import Plus from "lucide-react-native/icons/plus";
+import Layers from "lucide-react-native/icons/layers";
+import Medal from "lucide-react-native/icons/medal";
+import Orbit from "lucide-react-native/icons/orbit";
+import Palette from "lucide-react-native/icons/palette";
+import BookOpen from "lucide-react-native/icons/book-open";
+import ChevronRight from "lucide-react-native/icons/chevron-right";
+import ArrowLeft from "lucide-react-native/icons/arrow-left";
+import SlidersHorizontal from "lucide-react-native/icons/sliders-horizontal";
+import Search from "lucide-react-native/icons/search";
+import ChevronDown from "lucide-react-native/icons/chevron-down";
+import ArrowUpRight from "lucide-react-native/icons/arrow-up-right";
+import { Cover, useCovers } from "./Media";
+import { Builder } from "./Builder";
+import { Button, Sheet, serif, tokens, useDesign } from "./design";
+import { extra } from "./intelligence";
+import { useTranslation } from "react-i18next";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Student, Database, Moment } from "./auth";
+import { Capture } from "./Capture";
+import { displayDate, filterRows, type Entry } from "./timeline";
+import { Attachments } from "./Attachments";
+const kinds = {
+  project: ["Proje", "Project", Orbit, "#D9EAE6", "#16695C"],
+  certificate: ["Sertifika", "Certificate", Medal, "#FCE9C7", "#955718"],
+  activity: ["Etkinlik", "Activity", Palette, "#F8DDD3", "#A54432"],
+  memory: ["Anı", "Memory", BookOpen, "#E7E4FA", "#6454A1"],
+} as const;
+function storyTitle(name: string) {
+  const lower = name.toLocaleLowerCase("tr");
+  const v = lower.match(/[aeıioöuü]/g)?.pop();
+  if (!v) return name + " · Hikâyem";
+  const suffix = "aı".includes(v)
+    ? "ın"
+    : "ei".includes(v)
+      ? "in"
+      : "ou".includes(v)
+        ? "un"
+        : "ün";
+  return (
+    name + "’" + (/[aeıioöuü]$/.test(lower) ? "n" : "") + suffix + " hikâyesi"
+  );
+}
+function examples(tr: boolean): Entry[] {
+  return [
+    [
+      "0",
+      "project",
+      "2026-12-05",
+      "Güneş sistemi modeli",
+      "Solar system model",
+      "Gezegenleri ölçekli bir çizimle karşılaştırdım.",
+      "I compared the planets with a scale drawing.",
+      "Astronomi",
+    ],
+    [
+      "0",
+      "certificate",
+      "2026-11-18",
+      "Robotik atölyesi",
+      "Robotics workshop",
+      "İlk sensör programımı yazdım.",
+      "I wrote my first sensor program.",
+      "STEM",
+    ],
+    [
+      "0",
+      "activity",
+      "2026-10",
+      "Sonbahar sergisi",
+      "Autumn exhibition",
+      "Suluboya çalışmalarımı sergiledim.",
+      "I exhibited my watercolors.",
+      "Sanat",
+    ],
+    [
+      "0",
+      "memory",
+      "2025",
+      "İlk sahne deneyimim",
+      "My first time on stage",
+      "Okul tiyatrosunda rol aldım.",
+      "I performed in a school play.",
+      "Tiyatro",
+    ],
+    [
+      "1",
+      "activity",
+      "2026-11",
+      "Sınıf konseri",
+      "Class concert",
+      "Piyano ile iki parça çaldım.",
+      "I played two piano pieces.",
+      "Müzik",
+    ],
+    [
+      "1",
+      "project",
+      "2026-09",
+      "Tohum günlüğü",
+      "Seed journal",
+      "Fasulyemin büyümesini gözlemledim.",
+      "I observed a bean sprout.",
+      "Fen",
+    ],
+  ].map(
+    (
+      [student_id, category, event_date, title, en, description, story, tag],
+      i,
+    ) => ({
+      id: "sample" + i,
+      student_id,
+      category,
+      event_date,
+      title: tr ? title : en,
+      description: tr ? description : story,
+      tags: [tag],
+      grade: i === 3 ? "5" : student_id === "0" ? "6" : "4",
+      school_year: i === 3 ? "2025–26" : "2026–27",
+      link: null,
+      status: "published",
+      created_by: "demo",
+    }),
+  );
+}
+type Props = {
+  db: SupabaseClient<Database> | null;
+  students: Student[];
+  writable: boolean;
+  uid: string;
+  exit: () => void;
+  children?: ReactNode;
+  authError?: string;
+  owner?: boolean;
+};
+export function Portfolio({
+  db,
+  students,
+  writable,
+  uid,
+  exit,
+  children,
+  authError,
+  owner,
+}: Props) {
+  const { i18n, t } = useTranslation(),
+    tr = i18n.language === "tr";
+  const l = (a: string, b: string) => (tr ? a : b);
+  const [page, setPage] = useState(0),
+    [selected, choose] = useState(""),
+    [data, setData] = useState<Entry[]>([]);
+  const [query, search] = useState(""),
+    [category, filter] = useState(""),
+    [year, byYear] = useState(""),
+    [grade, byGrade] = useState(""),
+    [expanded, toggle] = useState(false);
+  const [focus, open] = useState(""),
+    [edit, editing] = useState<Entry>(),
+    [state, mark] = useState(""),
+    [refresh, reload] = useState(0);
+  const ref = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const current = students.find((x) => x.id === selected) ?? students[0],
+    id = current?.id;
+  const tab = !id ? 4 : page;
+  const { s, c } = useDesign();
+  const [removed, hide] = useState<string[]>([]);
+  const [sheet, present] = useState("");
+  const [builder, build] = useState(false);
+  const [sessionYear, scope] = useState("");
+  const [deleting, block] = useState(false);
+  const [problem, issue] = useState(false);
+  const [captureActive, retain] = useState(false);
+  const labels = tr
+    ? ["Ana sayfa", "Hikâyem", "Ekle", "Portfolyo", "Profil"]
+    : ["Home", "Timeline", "Add", "Portfolio", "Profile"];
+  const icons = [House, BookOpen, Plus, Layers, CircleUserRound];
+  const all = db
+    ? data
+    : [
+        ...data,
+        ...examples(tr).filter((x) => !data.some((d) => d.id === x.id)),
+      ];
+  const complete = all.filter(
+    (x) => x.student_id === id && !removed.includes(x.id),
+  );
+  const list = complete.filter(
+    (x) => !sessionYear || sessionYear === x.school_year,
+  );
+  const covers = useCovers(
+    db,
+    complete
+      .slice(0, 80)
+      .map((x) => x.id)
+      .join(","),
+  );
+  const featured =
+    list.find((x) => x.status === "published" && covers[x.id]) ??
+    list.find((x) => x.status === "published") ??
+    list[0];
+  const recent = list.filter((x) => x !== featured).slice(0, 3);
+  const item = list.find((x) => x.id === focus);
+  const rows = filterRows(list, query, category, year, grade);
+  const sorted = filterRows(list, "", "", "", "");
+  const kind = (x: Entry) =>
+    kinds[x.category as keyof typeof kinds] ?? kinds.memory;
+  function top() {
+    ref.current?.scrollTo({ y: 0, animated: false });
+  }
+  function clear() {
+    search("");
+    filter("");
+    byYear("");
+    byGrade("");
+    toggle(false);
+  }
+  function go(n: number) {
+    open("");
+    if (n === 2) retain(true);
+    if (edit) retain(false);
+    editing(undefined);
+    build(false);
+    issue(false);
+    setPage(n);
+    clear();
+    top();
+  }
+  function done(row: Moment) {
+    retain(false);
+    scope("");
+    choose(row.student_id);
+    setData((old) => [
+      { created_by: edit?.created_by ?? uid, ...row },
+      ...old.filter((x) => x.id !== row.id),
+    ]);
+    go(1);
+    open(row.id);
+    reload((x) => x + 1);
+  }
+  useEffect(() => {
+    if (!db || !id) return;
+    let live = true;
+    async function load() {
+      mark("loading");
+      const result: Entry[] = [];
+      try {
+        for (let start = 0; ; start += 200) {
+          const { data } = await db!
+            .from("moments")
+            .select("*")
+            .eq("student_id", id)
+            .order("created_at", { ascending: false })
+            .order("id")
+            .range(start, start + 199)
+            .throwOnError();
+          result.push(...data);
+          if (data.length < 200) break;
+        }
+        if (live) {
+          setData(result);
+          mark("");
+        }
+      } catch {
+        if (live) {
+          setData([]);
+          mark("error");
+        }
+      }
+    }
+    void load();
+    const sub = AppState.addEventListener("change", (s) => {
+      if (s === "active") reload((v) => v + 1);
+    });
+    return () => {
+      live = false;
+      sub.remove();
+    };
+  }, [id, db, refresh]);
+
+  async function remove() {
+    if (!item) return;
+    block(true);
+    issue(false);
+    try {
+      if (db) await db.rpc("remove_entry", { mid: item.id }).throwOnError();
+      hide((prev) => [...prev, item.id]);
+      setData((prev) => prev.filter((x) => x.id !== item.id));
+      go(1);
+    } catch {
+      issue(true);
+    } finally {
+      block(false);
+      present("");
+    }
+  }
+  function view(x: Entry) {
+    open(x.id);
+    top();
+  }
+  function cover(x: Entry, height: number) {
+    return <Cover uri={covers[x.id]} height={height} category={x.category} />;
+  }
+  function line(x: Entry, full = false) {
+    const Icon = kind(x)[2];
+    return (
+      <Pressable
+        key={x.id}
+        accessibilityRole="button"
+        onPress={() => view(x)}
+        style={[s.card, { padding: 12 }]}
+      >
+        {full && covers[x.id] && cover(x, 142)}
+        <View style={s.row}>
+          <View
+            style={{ backgroundColor: c.soft, padding: 10, borderRadius: 12 }}
+          >
+            <Icon color={c.accent} size={23} />
+          </View>
+          <View style={{ flex: 1, gap: 4 }}>
+            <Text style={s.label}>{x.title}</Text>
+            <Text style={s.meta}>
+              {[
+                x.status === "draft"
+                  ? l("Taslak", "Draft")
+                  : kind(x)[tr ? 0 : 1],
+                displayDate(x.event_date, tr),
+              ].join(" · ")}
+            </Text>
+          </View>
+          <ChevronRight color={c.sub} size={17} />
+        </View>
+        {full && !!x.description && (
+          <Text style={s.meta} numberOfLines={3}>
+            {x.description}
+          </Text>
+        )}
+      </Pressable>
+    );
+  }
+  function heading(label: string, n: number) {
+    return (
+      <View style={s.between}>
+        <Text style={s.heading}>{label}</Text>
+        <Pressable
+          accessibilityRole="button"
+          style={[s.row, { minHeight: 48 }]}
+          onPress={() => go(n)}
+        >
+          <Text style={s.meta}>{l("Tümünü gör", "See all")}</Text>
+          <ChevronRight size={15} color={c.sub} />
+        </Pressable>
+      </View>
+    );
+  }
+  const years = [
+    ...new Set(complete.map((x) => x.school_year).filter(Boolean)),
+  ];
+  const chapter = (x: Entry) =>
+    [
+      x.school_year || x.event_date?.slice(0, 4) || l("Tarihsiz", "Undated"),
+      x.grade && l(x.grade + ". sınıf", "Grade " + x.grade),
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  const groups = new Map<string, Entry[]>();
+  for (const x of rows) {
+    const key = chapter(x);
+    groups.set(key, [...(groups.get(key) ?? []), x]);
+  }
+  const categoryTabs = (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={{ gap: 7 }}
+    >
+      {["", ...Object.keys(kinds)].map((k) => (
+        <Button
+          key={k}
+          text={
+            k ? kinds[k as keyof typeof kinds][tr ? 0 : 1] : l("Tümü", "All")
+          }
+          primary={category === k}
+          press={() => filter(k)}
+        />
+      ))}
+    </ScrollView>
+  );
+  const selectStudent = (x: Student) => {
+    if (x.id !== id) retain(false);
+    choose(x.id);
+    scope("");
+    clear();
+    present("");
+    top();
+  };
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
+      <ScrollView
+        ref={ref}
+        automaticallyAdjustKeyboardInsets
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{
+          gap: 14,
+          padding: 18,
+          paddingBottom: 48,
+          maxWidth: 600,
+          width: "100%",
+          alignSelf: "center",
+        }}
+      >
+        <View style={s.between}>
+          <Text style={[s.title, { fontSize: 32, letterSpacing: -1.6 }]}>
+            everfolio<Text style={{ color: tokens.gold }}>.</Text>
+          </Text>
+          <View style={s.row}>
+            {!db && (
+              <Pressable
+                accessibilityRole="button"
+                onPress={exit}
+                style={{ paddingVertical: 14 }}
+              >
+                <Text style={s.meta}>{l("Demo · Çık", "Exit demo")}</Text>
+              </Pressable>
+            )}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={labels[4]}
+              style={{ padding: 11 }}
+              onPress={() => go(4)}
+            >
+              <CircleUserRound color={c.ink} strokeWidth={1.5} size={26} />
+            </Pressable>
+          </View>
+        </View>
+        {tab < 2 && !item && current && (
+          <View style={s.row}>
+            <Pressable
+              accessibilityRole="button"
+              style={[
+                s.row,
+                {
+                  flex: 1,
+                  borderRadius: 28,
+                  borderWidth: 1,
+                  borderColor: c.line,
+                  minHeight: 48,
+                  paddingHorizontal: 10,
+                },
+              ]}
+              onPress={() => present("student")}
+            >
+              <Text
+                style={{
+                  padding: 7,
+                  fontWeight: "700",
+                  backgroundColor: c.soft,
+                  color: c.ink,
+                  borderRadius: 20,
+                }}
+              >
+                {current.display_name.slice(0, 1)}
+              </Text>
+              <Text numberOfLines={1} style={[s.label, { flex: 1 }]}>
+                {current.display_name}
+              </Text>
+              <ChevronDown color={c.sub} size={17} />
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              style={[
+                s.row,
+                {
+                  flex: 1.3,
+                  minHeight: 48,
+                  borderRadius: 28,
+                  paddingHorizontal: 12,
+                  borderWidth: 1,
+                  borderColor: c.line,
+                },
+              ]}
+              onPress={() => present("year")}
+            >
+              <Text style={[s.meta, { flex: 1 }]}>
+                {[
+                  sessionYear || l("Tüm yıllar", "All years"),
+                  current.grade &&
+                    !sessionYear &&
+                    l(current.grade + ". sınıf", "Grade " + current.grade),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </Text>
+              <ChevronDown color={c.sub} size={17} />
+            </Pressable>
+          </View>
+        )}
+        {(captureActive || tab === 2) && writable && id && (
+          <View style={{ display: tab === 2 ? "flex" : "none" }}>
+            <Capture
+              key={edit?.id ?? "new"}
+              db={db}
+              students={[current, ...students.filter((x) => x.id !== id)]}
+              initial={edit}
+              own={!edit || edit.created_by === uid}
+              records={complete}
+              done={done}
+              cancel={() => {
+                retain(false);
+                go(0);
+              }}
+            />
+          </View>
+        )}
+        {tab === 4 ? (
+          <>
+            <Text style={s.title}>
+              {id ? labels[4] : l("Ailenizi oluşturun", "Set up your family")}
+            </Text>
+            {!db && (
+              <Text style={s.body}>
+                {l(
+                  "Örnek öğrenci profilleri. Demodaki değişiklikler oturum sonunda silinir.",
+                  "Sample profiles. Demo changes expire with this session.",
+                )}
+              </Text>
+            )}
+            {students.map((x) => (
+              <Button
+                key={x.id}
+                text={x.display_name + (x.grade ? " · " + x.grade : "")}
+                primary={id === x.id}
+                press={() => {
+                  selectStudent(x);
+                  go(0);
+                }}
+              />
+            ))}
+            {children}
+            <Button
+              text={tr ? "English" : "Türkçe"}
+              press={() => void i18n.changeLanguage(tr ? "en" : "tr")}
+            />
+            {!!authError && <Text style={s.body}>{t(authError)}</Text>}
+            <Button
+              text={db ? t("exit") : l("Girişe dön", "Sign in")}
+              press={exit}
+            />
+          </>
+        ) : tab === 2 ? null : state === "error" ? (
+          <>
+            <Text style={s.body}>{t("error")}</Text>
+            <Button
+              text={l("Tekrar dene", "Retry")}
+              press={() => reload((x) => x + 1)}
+            />
+          </>
+        ) : state === "loading" ? (
+          <Text style={s.body}>{l("Yükleniyor…", "Loading…")}</Text>
+        ) : item ? (
+          <>
+            <View style={s.between}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => open("")}
+                style={[s.row, { minHeight: 48 }]}
+              >
+                <ArrowLeft size={19} color={c.ink} />
+                <Text style={s.label}>{labels[tab]}</Text>
+              </Pressable>
+              {writable && (
+                <Button
+                  text={l("Düzenle", "Edit")}
+                  press={() => {
+                    editing(item);
+                    setPage(2);
+                    top();
+                  }}
+                />
+              )}
+            </View>
+            {cover(item, 205)}
+            <Text style={s.meta}>
+              {displayDate(item.event_date, tr)} · {chapter(item)}
+            </Text>
+            <Text style={s.title}>{item.title}</Text>
+            <Text style={s.body}>{item.description}</Text>
+            {!!item.tags.length && (
+              <Text style={s.meta}>
+                {item.tags.map((x) => "#" + x).join("  ")}
+              </Text>
+            )}
+            {Object.entries(item.intelligence?.facts ?? {}).map(([k, v]) => (
+              <View key={k}>
+                <Text style={s.label}>
+                  {k === "skills"
+                    ? l("Önerilen beceriler", "Suggested skills")
+                    : (extra[k]?.[tr ? 0 : 1] ?? k)}
+                </Text>
+                <Text style={s.body}>{v}</Text>
+              </View>
+            ))}
+            {item.link?.startsWith("https://") && (
+              <Pressable
+                accessibilityRole="link"
+                style={s.row}
+                onPress={() => Linking.openURL(item.link!)}
+              >
+                <ArrowUpRight color={c.ink} />
+                <Text style={[s.meta, { flex: 1 }]}>{item.link}</Text>
+              </Pressable>
+            )}
+            {db && (
+              <Attachments
+                key={item.id}
+                db={db}
+                students={[current]}
+                moment={item}
+              />
+            )}
+            <Button
+              text={l("Portfolyoya hazırla", "Prepare portfolio")}
+              press={() => {
+                go(3);
+                build(true);
+              }}
+            />
+            {writable && (owner || uid === item.created_by) && (
+              <Button
+                text={l("Kaydı sil", "Delete entry")}
+                press={() => present("remove")}
+              />
+            )}
+            {problem && <Text style={{ color: c.danger }}>{t("error")}</Text>}
+          </>
+        ) : tab === 0 ? (
+          <>
+            <View style={{ gap: 4 }}>
+              <Text style={s.title}>
+                {tr
+                  ? storyTitle(current.display_name)
+                  : current.display_name + "’s story"}
+              </Text>
+              <Text
+                style={[
+                  s.body,
+                  { fontFamily: serif, fontStyle: "italic", fontSize: 18 },
+                ]}
+              >
+                {l(
+                  "Küçük adımlar, büyük bir gelecek.",
+                  "Small steps, a bright future.",
+                )}
+              </Text>
+            </View>
+            {featured ? (
+              <>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => view(featured)}
+                  style={{
+                    backgroundColor: tokens.navy,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    borderRadius: 20,
+                    overflow: "hidden",
+                  }}
+                >
+                  <View style={{ width: "45%" }}>{cover(featured, 153)}</View>
+                  <View style={{ flex: 1, padding: 14, gap: 10 }}>
+                    <Text
+                      style={{
+                        color: tokens.gold,
+                        fontWeight: "700",
+                        fontSize: 11,
+                        letterSpacing: 1,
+                      }}
+                    >
+                      {l("✧  ÖNE ÇIKAN", "✧  FEATURED")}
+                    </Text>
+                    <Text
+                      style={{
+                        fontFamily: serif,
+                        color: "white",
+                        fontWeight: "bold",
+                        fontSize: 21,
+                      }}
+                    >
+                      {featured.title}
+                    </Text>
+                    <Text style={{ color: "#E6E9EF", fontSize: 13 }}>
+                      {displayDate(featured.event_date, tr)} →
+                    </Text>
+                  </View>
+                </Pressable>
+                {recent.length > 0 && (
+                  <>
+                    {heading(l("Son eklenen anlar", "Recently added"), 3)}
+                    <View style={[s.row, { alignItems: "flex-start" }]}>
+                      {recent.map((x) => (
+                        <Pressable
+                          accessibilityRole="button"
+                          key={x.id}
+                          style={{ flex: 1, gap: 5 }}
+                          onPress={() => view(x)}
+                        >
+                          {cover(x, 78)}
+                          <Text
+                            style={[s.label, { fontSize: 14 }]}
+                            numberOfLines={2}
+                          >
+                            {x.title}
+                          </Text>
+                          <Text style={[s.meta, { fontSize: 12 }]}>
+                            {displayDate(x.event_date, tr)}
+                          </Text>
+                        </Pressable>
+                      ))}
+                    </View>
+                  </>
+                )}
+                {heading(l("Akademik yolculuk", "Academic journey"), 1)}
+                {Array.from(groups, ([key, entries]) => (
+                  <Pressable
+                    key={key}
+                    accessibilityRole="button"
+                    style={[
+                      s.between,
+                      {
+                        minHeight: 52,
+                        borderLeftColor: tokens.gold,
+                        borderLeftWidth: 3,
+                        paddingLeft: 12,
+                      },
+                    ]}
+                    onPress={() => {
+                      go(1);
+                      scope(entries[0].school_year || "");
+                      byGrade(entries[0].grade || "");
+                    }}
+                  >
+                    <Text style={[s.label, { flex: 1 }]}>{key}</Text>
+                    <Text style={s.meta}>
+                      {entries.length} {l("kayıt", "entries")}
+                    </Text>
+                    <ChevronRight size={18} color={c.ink} />
+                  </Pressable>
+                )).slice(0, 3)}
+              </>
+            ) : (
+              <Text style={s.body}>
+                {l(
+                  "Bu dönem için henüz kayıt yok.",
+                  "No entries for this period.",
+                )}
+              </Text>
+            )}
+            {writable && (
+              <Button
+                primary
+                text={l("＋  Yeni içerik ekle", "＋  Add an entry")}
+                press={() => go(2)}
+              />
+            )}
+            {!db && (
+              <Text style={s.meta}>
+                {l(
+                  "Demo · Örnek veriler, yalnızca bu oturumda.",
+                  "Demo · Sample data for this session.",
+                )}
+              </Text>
+            )}
+          </>
+        ) : builder ? (
+          <>
+            <Button
+              text={l("Galeriye dön", "Return to gallery")}
+              press={() => build(false)}
+            />
+            <Builder
+              rows={sorted}
+              name={current.display_name}
+              covers={covers}
+            />
+          </>
+        ) : (
+          <>
+            <Text style={s.title}>{labels[tab]}</Text>
+            {tab === 3 && (
+              <Button
+                primary
+                text={l("Portfolyo oluştur", "Build a portfolio")}
+                press={() => {
+                  build(true);
+                  top();
+                }}
+              />
+            )}
+            {categoryTabs}
+            <View
+              style={[
+                s.row,
+                {
+                  backgroundColor: c.card,
+                  borderRadius: 15,
+                  paddingHorizontal: 12,
+                },
+              ]}
+            >
+              <Search color={c.sub} size={19} />
+              <TextInput
+                accessibilityLabel={l("Kayıt ara", "Search")}
+                style={{ flex: 1, minHeight: 48, color: c.ink, fontSize: 16 }}
+                placeholderTextColor={c.sub}
+                placeholder={l(
+                  "Başlık, hikâye veya etiket",
+                  "Title, story or tag",
+                )}
+                value={query}
+                onChangeText={search}
+              />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={l("Filtreler", "Filters")}
+                style={{ padding: 14 }}
+                onPress={() => toggle(!expanded)}
+              >
+                <SlidersHorizontal size={20} color={c.ink} />
+              </Pressable>
+            </View>
+            {expanded && (
+              <View style={s.wrap}>
+                {[...new Set(list.map((x) => x.grade).filter(Boolean))].map(
+                  (g) => (
+                    <Button
+                      key={g}
+                      text={l(g + ". sınıf", "Grade " + g)}
+                      primary={grade === g}
+                      press={() => byGrade(grade === g ? "" : g)}
+                    />
+                  ),
+                )}
+                {[
+                  ...new Set(
+                    list.map((x) => x.event_date?.slice(0, 4)).filter(Boolean),
+                  ),
+                ].map((y) => (
+                  <Button
+                    key={y}
+                    text={y!}
+                    primary={year === y}
+                    press={() => byYear(y === year ? "" : y!)}
+                  />
+                ))}
+              </View>
+            )}
+            {!!(query || category || grade || year || sessionYear) && (
+              <Button
+                text={l("Filtreleri temizle", "Clear filters")}
+                press={() => {
+                  clear();
+                  scope("");
+                }}
+              />
+            )}
+            {!rows.length && (
+              <Text style={s.body}>
+                {l("Eşleşen kayıt yok.", "No matching entries.")}
+              </Text>
+            )}
+            {tab === 3 ? (
+              <View
+                style={[
+                  s.wrap,
+                  { justifyContent: "space-between", alignItems: "flex-start" },
+                ]}
+              >
+                {rows.map((x) => (
+                  <Pressable
+                    key={x.id}
+                    accessibilityRole="button"
+                    onPress={() => view(x)}
+                    style={{ width: "48%", gap: 7, marginBottom: 12 }}
+                  >
+                    {cover(x, 118)}
+                    <Text style={s.label}>{x.title}</Text>
+                    <Text style={s.meta}>{displayDate(x.event_date, tr)}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            ) : (
+              Array.from(groups, ([key, entries]) => (
+                <View
+                  key={key}
+                  style={{
+                    gap: 14,
+                    borderLeftWidth: 2,
+                    borderLeftColor: tokens.gold,
+                    paddingLeft: 14,
+                  }}
+                >
+                  <Text style={s.heading}>{key}</Text>
+                  {entries.map((x) => line(x, true))}
+                </View>
+              ))
+            )}
+          </>
+        )}
+      </ScrollView>
+      {!!id && (
+        <View
+          style={{
+            backgroundColor: c.bg,
+            flexDirection: "row",
+            maxWidth: 600,
+            width: "100%",
+            alignSelf: "center",
+            borderTopWidth: 1,
+            borderColor: c.line,
+            paddingVertical: 9,
+          }}
+        >
+          {icons.map((Icon, i) => (
+            <Pressable
+              key={i}
+              accessibilityRole="tab"
+              accessibilityLabel={labels[i]}
+              accessibilityState={{
+                selected: i === tab,
+                disabled: i === 2 && !writable,
+              }}
+              disabled={i === 2 && !writable}
+              onPress={() => {
+                if (i === tab) {
+                  if (item) open("");
+                  build(false);
+                  top();
+                } else go(i);
+              }}
+              style={{
+                flex: 1,
+                alignItems: "center",
+                gap: 5,
+                minHeight: 50,
+                opacity: i === 2 && !writable ? 0.35 : 1,
+              }}
+            >
+              <View
+                style={
+                  i === 2
+                    ? {
+                        backgroundColor: tokens.gold,
+                        borderRadius: 26,
+                        padding: 11,
+                        marginTop: -19,
+                      }
+                    : undefined
+                }
+              >
+                <Icon
+                  color={i === 2 ? tokens.navy : tab === i ? c.ink : c.sub}
+                  size={i === 2 ? 26 : 22}
+                  strokeWidth={i === tab ? 2.5 : 1.6}
+                />
+              </View>
+              <Text
+                style={{
+                  color: c.ink,
+                  fontSize: 11,
+                  fontWeight: tab === i ? "700" : "400",
+                }}
+              >
+                {labels[i]}
+              </Text>
+              <View
+                style={{
+                  height: 3,
+                  width: 24,
+                  backgroundColor: i === tab ? tokens.gold : "transparent",
+                }}
+              />
+            </Pressable>
+          ))}
+        </View>
+      )}
+      <Sheet open={!!sheet} close={() => present("")}>
+        {sheet === "student" &&
+          students.map((x) => (
+            <Button
+              key={x.id}
+              text={x.display_name}
+              press={() => selectStudent(x)}
+            />
+          ))}
+        {sheet === "year" &&
+          ["", ...years].map((x) => (
+            <Button
+              key={x}
+              text={x || l("Tüm yıllar", "All years")}
+              press={() => {
+                scope(x);
+                present("");
+                clear();
+              }}
+            />
+          ))}
+        {sheet === "remove" && (
+          <>
+            <Text style={s.body}>
+              {l(
+                "Kayıt ve analiz bilgileri silinir. Dosyalar kalıcı silme sırasına alınır. Bu işlem geri alınamaz.",
+                "Entry and analysis will be deleted and files queued for permanent removal. This cannot be undone.",
+              )}
+            </Text>
+            <Button
+              disabled={deleting}
+              primary
+              text={l("Sil", "Delete")}
+              press={remove}
+            />
+          </>
+        )}
+        <Button text={l("Kapat", "Close")} press={() => present("")} />
+      </Sheet>
+    </SafeAreaView>
+  );
+}

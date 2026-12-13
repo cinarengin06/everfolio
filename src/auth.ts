@@ -36,6 +36,7 @@ type Table<T, I = never, U = never> = {
   Relationships: [];
 };
 export type Moment = {
+  intelligence?: import("./intelligence").Details;
   id: string;
   student_id: string;
   title: string;
@@ -51,7 +52,11 @@ export type Moment = {
 export type Database = {
   public: {
     Tables: {
-      moments: Table<Moment, Moment>;
+      moments: Table<
+        Moment & { created_by: string; created_at: string },
+        Moment,
+        Partial<Omit<Moment, "student_id" | "id">>
+      >;
       assets: Table<{
         id: string;
         moment_id: string;
@@ -76,6 +81,7 @@ export type Database = {
     };
     Views: Record<never, never>;
     Functions: {
+      remove_entry: { Args: { mid: string }; Returns: undefined };
       reserve_asset: {
         Args: { mid: string; aid: string; kind: string; nbytes: number };
         Returns: string;

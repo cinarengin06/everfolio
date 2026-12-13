@@ -1,5 +1,5 @@
-import { Attachments } from "./Attachments";
-import { Capture } from "./Capture";
+import { useDesign, tokens } from "./design";
+import { Portfolio } from "./Portfolio";
 import { useState, useEffect, useCallback } from "react";
 import {
   Text,
@@ -21,7 +21,26 @@ type Group = {
   students: Student[];
   invites: Invite[];
 };
-export function Family({ db }: { db: SupabaseClient<Database> }) {
+export function Family({
+  db,
+  uid,
+  exit,
+  authError,
+}: {
+  db: SupabaseClient<Database>;
+  uid: string;
+  exit: () => void;
+  authError: string;
+}) {
+  const { c, s } = useDesign();
+  const styles = {
+    ...shared,
+    card: s.card,
+    input: s.input,
+    heading: s.heading,
+    text: s.body,
+    button: [shared.button, { backgroundColor: c.soft }],
+  };
   const { i18n, t } = useTranslation();
   const l = (tr: string, en: string) => (i18n.language === "tr" ? tr : en);
   const [groups, set] = useState<Group[]>([]);
@@ -122,9 +141,7 @@ export function Family({ db }: { db: SupabaseClient<Database> }) {
         style={[styles.button, primary && styles.primary]}
         onPress={onPress}
       >
-        <Text
-          style={{ color: primary ? "white" : "#226F6A", fontWeight: "600" }}
-        >
+        <Text style={{ color: primary ? "white" : c.ink, fontWeight: "600" }}>
           {label}
         </Text>
       </Pressable>
@@ -199,8 +216,18 @@ export function Family({ db }: { db: SupabaseClient<Database> }) {
   }
   const canWrite = group && group.role !== "viewer";
   const owner = group?.role === "owner";
+  const active = group?.students.filter((s) => !s.archived_at) ?? [];
   return (
-    <>
+    <Portfolio
+      key={id}
+      uid={uid}
+      db={db}
+      students={active}
+      writable={!!canWrite}
+      owner={owner}
+      exit={exit}
+      authError={authError}
+    >
       {groups.length > 1 && (
         <View style={styles.row}>
           {groups.map((g) =>
@@ -224,14 +251,6 @@ export function Family({ db }: { db: SupabaseClient<Database> }) {
           {!group.students.some((s) => !s.archived_at) && (
             <Text style={styles.text}>{t("empty")}</Text>
           )}
-          {canWrite && group.students.some((s) => !s.archived_at) && (
-            <Capture
-              key={id}
-              db={db}
-              students={group.students.filter((s) => !s.archived_at)}
-            />
-          )}
-          <Attachments key={"files" + id} db={db} students={group.students} />
           {group.students.map((s) => (
             <View key={s.id} style={styles.row}>
               <Text style={[styles.text, { flexGrow: 1 }]}>
@@ -397,23 +416,23 @@ export function Family({ db }: { db: SupabaseClient<Database> }) {
       {group || error
         ? button(l("Yenile", "Refresh"), () => run(async () => {}))
         : null}
-    </>
+    </Portfolio>
   );
 }
-const styles = StyleSheet.create({
+const shared = StyleSheet.create({
   card: { backgroundColor: "white", borderRadius: 18, padding: 18, gap: 12 },
   heading: { fontSize: 19, fontWeight: "700", color: "#20354B" },
   text: { color: "#394F63", fontSize: 16, lineHeight: 23 },
   row: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6 },
   button: {
-    minHeight: 46,
+    minHeight: 48,
     justifyContent: "center",
     alignItems: "center",
     paddingHorizontal: 12,
     borderRadius: 12,
     backgroundColor: "#E6F1ED",
   },
-  primary: { backgroundColor: "#226F6A" },
+  primary: { backgroundColor: tokens.navy },
   input: {
     borderWidth: 1,
     borderColor: "#72818B",

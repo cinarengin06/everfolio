@@ -21,6 +21,8 @@ for (const path of [
   "migrations/20261213000100_family.sql",
   "migrations/20261213000200_onboarding.sql",
   "migrations/20261213000300_capture.sql",
+  "migrations/20261213000400_timeline.sql",
+  "migrations/20261213000500_intelligence.sql",
   "seed.sql",
 ])
   await run(readFileSync("supabase/" + path, "utf8"));
@@ -199,6 +201,41 @@ await deny(reserve());
 console.log(
   "PASS partial date, limits, quota, retry, storage policies, quarantine",
 );
+const edit = "update moments set title='Updated' returning id";
+assert.deepEqual(await rows(edit), []);
+await login(3);
+assert.deepEqual(await rows(edit), []);
+await login(1);
+assert.equal((await rows(edit)).length, 1);
+await deny("update moments set student_id=student_id");
+await run("update moments set status='draft'");
+await login(3);
+assert.deepEqual(await rows(objects), []);
+await login(1);
+await run("update moments set status='published'");
+await run(
+  "reset role; update family_members set status='active' where role='editor' and family_id='20000000-0000-4000-8000-000000000001'",
+);
+await login(4);
+assert.equal((await rows(edit)).length, 1);
+await deny("update moments set status='draft'");
+await run("update students set archived_at=now()");
+assert.deepEqual(await rows(edit), []);
+console.log("PASS editing, viewer isolation, archive and draft privacy");
+const erase = "select remove_entry('" + mid + "')";
+await deny(erase);
+await login(2);
+await deny(erase);
+await login(3);
+await deny(erase);
+await login(1);
+await run(erase);
+assert.deepEqual(await rows(objects), []);
+assert.deepEqual(await rows("select * from moments"), []);
+await deny("select * from erasure_queue");
+await run("reset role");
+assert.equal((await rows("select * from erasure_queue")).length, 1);
+console.log("PASS erasure, queue isolation and revoked object access");
 await db.close();
 console.log(
   "PASS anonymous, two families, viewer, escalation, editor, revocation, owner RPC",

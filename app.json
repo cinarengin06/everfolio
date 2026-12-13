@@ -4,8 +4,25 @@
     "slug": "everfolio",
     "scheme": "everfolio",
     "version": "0.1.0",
-    "plugins": ["expo-router", "expo-secure-store"],
-    "ios": { "bundleIdentifier": "app.everfolio.dev" },
-    "android": { "package": "app.everfolio.dev" }
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Seçtiğiniz anıları portfolyonuza eklemek için galeri erişimi gerekir.",
+          "cameraPermission": "Bir belge veya etkinlik fotoğrafı çekmek için kamerayı açın.",
+          "microphonePermission": "Video kaydında ses için mikrofon izni gerekir."
+        }
+      ],
+      "expo-video"
+    ],
+    "ios": {
+      "bundleIdentifier": "app.everfolio.dev"
+    },
+    "android": {
+      "package": "app.everfolio.dev"
+    },
+    "userInterfaceStyle": "automatic"
   }
 }

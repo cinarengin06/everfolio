@@ -1,0 +1,40 @@
+import type { Moment } from "./auth";
+export type Entry = Moment & { created_by?: string; created_at?: string };
+export function filterRows(
+  rows: Entry[],
+  q: string,
+  category: string,
+  year: string,
+  grade: string,
+) {
+  const fold = (s: string) =>
+    s
+      .toLocaleLowerCase("tr")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replaceAll("ı", "i");
+  const terms = fold(q.trim()).split(/\s+/);
+  return rows
+    .filter((r) => {
+      const text = fold(
+        [r.title, r.description, r.school_year, r.grade, ...r.tags].join(" "),
+      );
+      return (
+        (!category || r.category === category) &&
+        (!year || r.event_date?.slice(0, 4) === year) &&
+        (!grade || r.grade === grade) &&
+        terms.every((t) => text.includes(t))
+      );
+    })
+    .sort((a, b) => (b.event_date ?? "").localeCompare(a.event_date ?? ""));
+}
+export function displayDate(d: string | null, tr: boolean) {
+  if (!d) return tr ? "Tarihsiz" : "Undated";
+  if (d.length === 4) return d;
+  const [, m, day] = d.split("-");
+  const month = new Date(2000, Number(m) - 1, 1).toLocaleString(
+    tr ? "tr-TR" : "en-US",
+    { month: "long" },
+  );
+  return (day ? Number(day) + " " : "") + month + " " + d.slice(0, 4);
+}

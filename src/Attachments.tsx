@@ -1,3 +1,5 @@
+import { Preview } from "./Media";
+import { useDesign } from "./design";
 import { useState } from "react";
 import { Text, View, Pressable, Linking } from "react-native";
 import { useTranslation } from "react-i18next";
@@ -14,27 +16,33 @@ type Entry = {
 export function Attachments({
   db,
   students,
+  moment,
 }: {
   db: SupabaseClient<Database>;
   students: Student[];
+  moment?: { id: string; title: string };
 }) {
   const { i18n } = useTranslation();
   const l = (tr: string, en: string) => (i18n.language === "tr" ? tr : en);
+  const { s, c } = useDesign();
+  const [urls, update] = useState<Record<string, string>>({});
   const [rows, set] = useState<Entry[]>();
   const [error, fail] = useState(false);
   async function load() {
     fail(false);
     try {
-      const { data: m } = await db
-        .from("moments")
-        .select("id,title")
-        .in(
-          "student_id",
-          students.map((x) => x.id),
-        )
-        .order("created_at", { ascending: false })
-        .limit(20)
-        .throwOnError();
+      const { data: m } = moment
+        ? { data: [moment] }
+        : await db
+            .from("moments")
+            .select("id,title")
+            .in(
+              "student_id",
+              students.map((x) => x.id),
+            )
+            .order("created_at", { ascending: false })
+            .limit(20)
+            .throwOnError();
       if (!m.length) {
         set([]);
         return;
@@ -48,6 +56,21 @@ export function Attachments({
         )
         .in("status", ["ready", "rejected", "quarantine"])
         .throwOnError();
+      if (moment) {
+        const pairs = await Promise.all(
+          a
+            .filter((x) => x.status === "ready")
+            .map(async (x) => [
+              x.id,
+              (
+                await db.storage
+                  .from("everfolio")
+                  .createSignedUrl(x.storage_key, 180)
+              ).data?.signedUrl,
+            ]),
+        );
+        update(Object.fromEntries(pairs));
+      }
       set(
         m.flatMap((x) =>
           a
@@ -78,18 +101,23 @@ export function Attachments({
         style={{ paddingVertical: 14 }}
         onPress={() => (rows ? set(undefined) : load())}
       >
-        <Text style={{ color: "#226F6A", fontWeight: "600" }}>
+        <Text style={{ color: c.ink, fontWeight: "600" }}>
           {rows
             ? l("Ekleri kapat", "Hide files")
-            : l("Son 20 kaydın ekleri", "Files from the last 20 entries")}
+            : moment
+              ? l("Ekleri göster", "Show files")
+              : l("Son 20 kaydın ekleri", "Files from the last 20 entries")}
         </Text>
       </Pressable>
       {rows?.length === 0 && (
-        <Text>{l("Henüz ek yok.", "No attachments yet.")}</Text>
+        <Text style={s.body}>{l("Henüz ek yok.", "No attachments yet.")}</Text>
       )}
       {rows?.map((item) => (
         <View key={item.id} style={{ paddingVertical: 8, gap: 4 }}>
-          <Text>
+          {urls[item.id] && (
+            <Preview uri={urls[item.id]} name={item.title} mime={item.mime} />
+          )}
+          <Text style={s.body}>
             {item.title} · {(item.bytes / 1e6).toFixed(2)} MB
           </Text>
           {item.status === "ready" ? (
@@ -98,12 +126,12 @@ export function Attachments({
               style={{ paddingVertical: 12 }}
               onPress={() => download(item)}
             >
-              <Text style={{ color: "#226F6A" }}>
+              <Text style={{ color: c.ink }}>
                 {l("Orijinali indir", "Download original")}
               </Text>
             </Pressable>
           ) : (
-            <Text>
+            <Text style={s.body}>
               {item.status === "rejected"
                 ? l("Reddedildi", "Rejected")
                 : l("Tarama bekliyor", "Pending scan")}

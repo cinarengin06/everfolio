@@ -10,3 +10,6 @@ android/
 *.p8
 *.jks
 *.p12
+__pycache__/
+.pytest_cache/
+.venv/

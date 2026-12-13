@@ -20,6 +20,12 @@ const types: Record<string, string> = {
   webp: "image/webp",
   heic: "image/heic",
   mp4: "video/mp4",
+  webm: "video/webm",
+  mp3: "audio/mpeg",
+  wav: "audio/wav",
+  m4a: "audio/mp4",
+  ogg: "audio/ogg",
+  flac: "audio/flac",
   mov: "video/quicktime",
   pdf: "application/pdf",
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -29,7 +35,7 @@ export function fileKind(name: string, size: number) {
   const ext = name.toLowerCase().split(".").pop()!;
   if (!name.includes(".") || !Object.hasOwn(types, ext)) throw Error("file");
   const mime = types[ext];
-  const max = mime.startsWith("video/")
+  const max = /^(audio|video)\//.test(mime)
     ? 100
     : mime.startsWith("image/")
       ? 20
