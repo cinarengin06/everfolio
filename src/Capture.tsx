@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { resume, type Checkpoint } from "./resume";
+import * as secure from "expo-secure-store";
+import { useState, useEffect } from "react";
 import {
   Pressable,
   Text,
@@ -9,7 +11,7 @@ import {
 } from "react-native";
 import { useTranslation } from "react-i18next";
 import { randomUUID } from "expo-crypto";
-import { File } from "expo-file-system";
+import { File, FileMode } from "expo-file-system";
 import {
   getDocumentAsync,
   type DocumentPickerAsset,
@@ -18,45 +20,131 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Student, Moment } from "./auth";
 import { dateValue, urlValue, fileKind } from "./captureRules";
 type Item = {
+  state?: Checkpoint;
   aid: string;
   file: DocumentPickerAsset;
   kind: string;
   nbytes: number;
 };
 type DB = SupabaseClient<Database>;
-async function upload(db: DB, mid: string, { aid, file, kind, nbytes }: Item) {
+const native = Platform.OS !== "web";
+type Pending = { mid: string; item: Item };
+async function upload(
+  db: DB,
+  mid: string,
+  item: Item,
+  slot: string,
+  progress: (n: number) => void,
+) {
+  const { aid, file, kind, nbytes } = item;
+  const {
+    data: { session },
+  } = await db.auth.getSession();
+  if (!session || !slot.endsWith(session.user.id)) throw Error("session");
   const { data: path } = await db
     .rpc("reserve_asset", { mid, aid, kind, nbytes })
     .throwOnError();
-  if (!path) return;
-  try {
-    const body =
-      Platform.OS === "web"
-        ? file.file!
-        : await new File(file.uri).arrayBuffer();
-    await db.storage
-      .from("everfolio")
-      .upload(path, body, { contentType: kind, upsert: false });
-  } finally {
+  if (path) {
+    const state = (item.state ??= {});
+    async function persist() {
+      if (native)
+        await secure.setItemAsync(
+          slot,
+          JSON.stringify({
+            mid,
+            item: {
+              ...item,
+              file: { name: "Upload", uri: file.uri, size: nbytes },
+            },
+          }),
+        );
+    }
+    await persist();
+
+    await resume({
+      base: process.env.EXPO_PUBLIC_SUPABASE_URL!,
+      token: session.access_token,
+      key: path,
+      mime: kind,
+      size: nbytes,
+      state,
+      progress,
+      persist,
+      read: async (start, end) => {
+        if (!native) return file.file!.slice(start, end).arrayBuffer();
+        const handle = new File(file.uri).open(FileMode.ReadOnly);
+        try {
+          handle.offset = start;
+          return (await handle.readBytes(end - start)).slice().buffer;
+        } finally {
+          handle.close();
+        }
+      },
+    });
     const { data } = await db
       .rpc("finish_asset", { aid, object_key: path })
       .throwOnError();
     if (!["quarantine", "ready"].includes(data)) throw Error("upload");
   }
+  if (native) await secure.deleteItemAsync(slot);
 }
 export function Capture({ db, students }: { db: DB; students: Student[] }) {
   const { i18n } = useTranslation();
   const l = (a: string, b: string) => (i18n.language === "tr" ? a : b);
+  const [error, fail] = useState("");
+  const family = students[0].family_id;
+  const [slot, setSlot] = useState("");
+  const [pending, setPending] = useState<Pending>();
+  useEffect(() => {
+    let active = true;
+    async function init() {
+      const {
+        data: { session },
+      } = await db.auth.getSession();
+      if (!session) return;
+      const key = "ev.upload." + family + "." + session.user.id;
+      const saved = native ? await secure.getItemAsync(key) : null;
+      if (active) {
+        setSlot(key);
+        if (saved) setPending(JSON.parse(saved));
+      }
+    }
+    init().catch(() => fail("Session unavailable"));
+    return () => {
+      active = false;
+    };
+  }, [family, db]);
+  async function retry() {
+    if (!pending) return;
+    wait("…");
+    fail("");
+    try {
+      await upload(db, pending.mid, pending.item, slot, (n) => wait(n + "%"));
+      setPending(undefined);
+      tell(l("Ek tarama bekliyor.", "Attachment pending scan."));
+    } catch {
+      fail(
+        l(
+          "Yükleme tamamlanamadı. Dosya önbellekten silinmiş olabilir.",
+          "Could not resume. The cached file may be missing.",
+        ),
+      );
+    } finally {
+      wait("");
+    }
+  }
   const [sid, choose] = useState("");
   const [values, set] = useState<Record<string, string>>({});
   const [files, attach] = useState<Item[]>([]);
   const [saved, lock] = useState<Moment>();
   const [busy, wait] = useState("");
-  const [error, fail] = useState("");
+
   const [notice, tell] = useState("");
   const [category, select] = useState("memory");
   const v = (k: string) => values[k]?.trim() || "";
   function close() {
+    if (native && saved && files[0]?.state)
+      setPending({ mid: saved.id, item: files[0] });
     choose("");
     set({});
     attach([]);
@@ -168,7 +256,9 @@ export function Capture({ db, students }: { db: DB; students: Student[] }) {
         wait(
           l("Yükleniyor", "Uploading") + " " + (i + 1) + " / " + files.length,
         );
-        await upload(db, row.id, item);
+        await upload(db, row.id, item, slot, (n) =>
+          wait(i + 1 + " / " + files.length + " · " + n + "%"),
+        );
         attach((previous) => previous.filter((f) => f.aid !== item.aid));
       }
       tell(
@@ -180,6 +270,7 @@ export function Capture({ db, students }: { db: DB; students: Student[] }) {
             : ""),
       );
       close();
+      setPending(undefined);
     } catch (e) {
       fail(
         (e as Error).message?.includes("quota_exceeded")
@@ -193,6 +284,22 @@ export function Capture({ db, students }: { db: DB; students: Student[] }) {
       wait("");
     }
   }
+  if (!slot) return <Text>{error || "…"}</Text>;
+  if (!sid && pending)
+    return (
+      <View>
+        <Text>
+          {error ||
+            l("Yarım kalmış bir yüklemeniz var.", "An upload was interrupted.")}
+        </Text>
+        {button(busy || l("Yüklemeye devam et", "Resume upload"), retry, true)}
+        {button(l("Yüklemeyi bırak", "Discard transfer"), async () => {
+          await secure.deleteItemAsync(slot);
+          setPending(undefined);
+          fail("");
+        })}
+      </View>
+    );
   if (!sid)
     return (
       <>
