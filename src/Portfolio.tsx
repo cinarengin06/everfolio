@@ -1,3 +1,4 @@
+import { examples, demoCovers, DemoEvidence } from "./Demo";
 import { useEffect, useState, useRef, type ReactNode } from "react";
 import {
   View,
@@ -52,88 +53,6 @@ function storyTitle(name: string) {
         : "ün";
   return (
     name + "’" + (/[aeıioöuü]$/.test(lower) ? "n" : "") + suffix + " hikâyesi"
-  );
-}
-function examples(tr: boolean): Entry[] {
-  return [
-    [
-      "0",
-      "project",
-      "2026-12-05",
-      "Güneş sistemi modeli",
-      "Solar system model",
-      "Gezegenleri ölçekli bir çizimle karşılaştırdım.",
-      "I compared the planets with a scale drawing.",
-      "Astronomi",
-    ],
-    [
-      "0",
-      "certificate",
-      "2026-11-18",
-      "Robotik atölyesi",
-      "Robotics workshop",
-      "İlk sensör programımı yazdım.",
-      "I wrote my first sensor program.",
-      "STEM",
-    ],
-    [
-      "0",
-      "activity",
-      "2026-10",
-      "Sonbahar sergisi",
-      "Autumn exhibition",
-      "Suluboya çalışmalarımı sergiledim.",
-      "I exhibited my watercolors.",
-      "Sanat",
-    ],
-    [
-      "0",
-      "memory",
-      "2025",
-      "İlk sahne deneyimim",
-      "My first time on stage",
-      "Okul tiyatrosunda rol aldım.",
-      "I performed in a school play.",
-      "Tiyatro",
-    ],
-    [
-      "1",
-      "activity",
-      "2026-11",
-      "Sınıf konseri",
-      "Class concert",
-      "Piyano ile iki parça çaldım.",
-      "I played two piano pieces.",
-      "Müzik",
-    ],
-    [
-      "1",
-      "project",
-      "2026-09",
-      "Tohum günlüğü",
-      "Seed journal",
-      "Fasulyemin büyümesini gözlemledim.",
-      "I observed a bean sprout.",
-      "Fen",
-    ],
-  ].map(
-    (
-      [student_id, category, event_date, title, en, description, story, tag],
-      i,
-    ) => ({
-      id: "sample" + i,
-      student_id,
-      category,
-      event_date,
-      title: tr ? title : en,
-      description: tr ? description : story,
-      tags: [tag],
-      grade: i === 3 ? "5" : student_id === "0" ? "6" : "4",
-      school_year: i === 3 ? "2025–26" : "2026–27",
-      link: null,
-      status: "published",
-      created_by: "demo",
-    }),
   );
 }
 type Props = {
@@ -199,13 +118,14 @@ export function Portfolio({
   const list = complete.filter(
     (x) => !sessionYear || sessionYear === x.school_year,
   );
-  const covers = useCovers(
+  const remoteCovers = useCovers(
     db,
     complete
       .slice(0, 80)
       .map((x) => x.id)
       .join(","),
   );
+  const covers = db ? remoteCovers : demoCovers;
   const featured =
     list.find((x) => x.status === "published" && covers[x.id]) ??
     list.find((x) => x.status === "published") ??
@@ -597,6 +517,7 @@ export function Portfolio({
             </Text>
             <Text style={s.title}>{item.title}</Text>
             <Text style={s.body}>{item.description}</Text>
+            {!db && <DemoEvidence key={item.id} id={item.id} tr={tr} />}
             {!!item.tags.length && (
               <Text style={s.meta}>
                 {item.tags.map((x) => "#" + x).join("  ")}

@@ -15,7 +15,7 @@ export function Builder({
 }: {
   rows: Moment[];
   name: string;
-  covers: Record<string, string>;
+  covers: Record<string, string | number>;
 }) {
   const { i18n } = useTranslation(),
     tr = i18n.language === "tr",

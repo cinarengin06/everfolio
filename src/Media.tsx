@@ -79,7 +79,7 @@ export function Cover({
   video = false,
 }: {
   category: string;
-  uri?: string;
+  uri?: string | number;
   height?: number;
   video?: boolean;
 }) {
@@ -99,7 +99,7 @@ export function Cover({
           i18n.language === "tr" ? "Kayıt görseli" : "Entry image"
         }
         style={{ width: "100%", height, borderRadius: 13 }}
-        source={{ uri }}
+        source={typeof uri === "string" ? { uri } : uri}
       />
     );
   const dark = category === "project" || category === "memory";
