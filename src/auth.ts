@@ -123,3 +123,10 @@ export async function logout(auth: SupabaseClient["auth"]) {
   const { error } = await auth.signOut({ scope: "local" });
   if (error) throw error;
 }
+export function signInError(e: unknown) {
+  if (e instanceof z.ZodError) return "invalidInput";
+  const err = e as { status?: number; code?: string };
+  if (err?.code === "over_email_send_rate_limit") return "mailLimit";
+  if (err?.status === 429) return "slowDown";
+  return "error";
+}

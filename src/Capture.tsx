@@ -10,7 +10,7 @@ import {
   Platform,
 } from "react-native";
 import { useTranslation } from "react-i18next";
-import { randomUUID } from "expo-crypto";
+import { randomUUID as nativeUUID } from "expo-crypto";
 import { File, FileMode } from "expo-file-system";
 import {
   getDocumentAsync,
@@ -19,6 +19,17 @@ import {
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Student, Moment } from "./auth";
 import { dateValue, urlValue, fileKind } from "./captureRules";
+function randomUUID() {
+  if (Platform.OS !== "web") return nativeUUID();
+  const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 15) | 64;
+  bytes[8] = (bytes[8] & 63) | 128;
+  return Array.from(
+    bytes,
+    (x, i) =>
+      ([4, 6, 8, 10].includes(i) ? "-" : "") + x.toString(16).padStart(2, "0"),
+  ).join("");
+}
 type Item = {
   state?: Checkpoint;
   aid: string;
@@ -88,7 +99,13 @@ async function upload(
   }
   if (native) await secure.deleteItemAsync(slot);
 }
-export function Capture({ db, students }: { db: DB; students: Student[] }) {
+export function Capture({
+  db,
+  students,
+  onDemo,
+}: { students: Student[] } & (
+  { db: DB; onDemo?: never } | { db: null; onDemo: (row: Moment) => void }
+)) {
   const { i18n } = useTranslation();
   const l = (a: string, b: string) => (i18n.language === "tr" ? a : b);
   const [error, fail] = useState("");
@@ -98,6 +115,7 @@ export function Capture({ db, students }: { db: DB; students: Student[] }) {
   useEffect(() => {
     let active = true;
     async function init() {
+      if (!db) return;
       const {
         data: { session },
       } = await db.auth.getSession();
@@ -115,7 +133,7 @@ export function Capture({ db, students }: { db: DB; students: Student[] }) {
     };
   }, [family, db]);
   async function retry() {
-    if (!pending) return;
+    if (!pending || !db) return;
     wait("…");
     fail("");
     try {
@@ -249,6 +267,11 @@ export function Capture({ db, students }: { db: DB; students: Student[] }) {
           .map((x) => x.trim())
           .filter(Boolean),
       };
+      if (!db) {
+        onDemo(row);
+        close();
+        return;
+      }
       lock(row);
       const { error } = await db.from("moments").insert(row);
       if (error && error.code !== "23505") throw error;
@@ -284,7 +307,7 @@ export function Capture({ db, students }: { db: DB; students: Student[] }) {
       wait("");
     }
   }
-  if (!slot) return <Text>{error || "…"}</Text>;
+  if (db && !slot) return <Text>{error || "…"}</Text>;
   if (!sid && pending)
     return (
       <View>
@@ -357,11 +380,15 @@ export function Capture({ db, students }: { db: DB; students: Student[] }) {
             l("Etiketler (virgülle ayırın)", "Tags (comma-separated)"),
           )}
           {input("link", l("Bağlantı (https://)", "Link (https://)"), 2048)}
-          <Text style={s.label}>
-            JPG, PNG, HEIC, WebP · 20 MB{"\n"}PDF, DOCX, PPTX · 30 MB{"\n"}MP4,
-            MOV · 100 MB
-          </Text>
-          {button(l("+ Dosya seç", "+ Choose files"), pick)}
+          {db && (
+            <>
+              <Text style={s.label}>
+                JPG, PNG, HEIC, WebP · 20 MB{"\n"}PDF, DOCX, PPTX · 30 MB{"\n"}
+                MP4, MOV · 100 MB
+              </Text>
+              {button(l("+ Dosya seç", "+ Choose files"), pick)}
+            </>
+          )}
         </>
       )}
       {files.map((f) => (

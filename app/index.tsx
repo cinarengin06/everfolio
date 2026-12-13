@@ -14,7 +14,9 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { client } from "../src/client";
-import { authenticate, logout } from "../src/auth";
+import { Capture } from "../src/Capture";
+import type { Moment } from "../src/auth";
+import { authenticate, logout, signInError } from "../src/auth";
 
 const web = Platform.OS === "web";
 const navy = "#20354B",
@@ -26,7 +28,14 @@ export default function Home() {
   const [email, setEmail] = useState("");
   const [code, setCode] = useState<string>();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState("");
+  const [demo, openDemo] = useState(
+    () =>
+      web &&
+      typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).get("demo") === "1",
+  );
+  const [records, update] = useState<Moment[]>([]);
   const [expired, setExpired] = useState(
     () =>
       web &&
@@ -42,7 +51,7 @@ export default function Home() {
       if (event === "SIGNED_OUT" || session) {
         setCode(undefined);
         setEmail("");
-        setError(false);
+        setError("");
       }
     });
     const refresh = (state: string) => {
@@ -64,7 +73,7 @@ export default function Home() {
     if (!client || busy) return;
     setBusy(true);
     setExpired(false);
-    setError(false);
+    setError("");
     try {
       if (signed) await logout(client.auth);
       else {
@@ -76,13 +85,72 @@ export default function Home() {
         );
         if (code === undefined) setCode("");
       }
-    } catch {
-      setError(true);
+    } catch (e) {
+      setError(signInError(e));
     } finally {
       setBusy(false);
     }
   }
   const tr = i18n.language === "tr";
+  if (demo && signed === false) {
+    const students = ["Deniz", "Ege"].map((display_name, i) => ({
+      display_name,
+      id: String(i),
+      family_id: "demo",
+      school: null,
+      grade: null,
+      archived_at: null,
+    }));
+    return (
+      <SafeAreaView style={s.page}>
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={s.content}
+        >
+          <View style={s.row}>
+            <Text style={s.brand}>Everfolio · Demo</Text>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                update([]);
+                openDemo(false);
+                setError("");
+                if (web) window.history.replaceState(null, "", "/");
+              }}
+            >
+              <Text style={s.link}>{tr ? "Girişe dön" : "Sign in"}</Text>
+            </Pressable>
+          </View>
+          <Text style={s.title}>{t("home")}</Text>
+          <Text style={s.body}>
+            {tr
+              ? "Örnek öğrencilerle anı eklemeyi deneyin. Dosya yükleme kapalı. Kayıtlar demodan çıkınca silinir."
+              : "Try adding memories for sample students. Uploads are disabled. Entries disappear when you leave."}
+          </Text>
+          <Capture
+            db={null}
+            students={students}
+            onDemo={(r) => update((prev) => [r, ...prev])}
+          />
+          {records.map((r) => (
+            <View key={r.id} style={s.input}>
+              <Text style={s.brand}>{r.title}</Text>
+              <Text style={s.body}>
+                {[
+                  students[Number(r.student_id)].display_name,
+                  r.event_date,
+                  r.status === "draft" ? (tr ? "Taslak" : "Draft") : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </Text>
+              <Text style={s.body}>{r.description}</Text>
+            </View>
+          ))}
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
   const waiting = web && code !== undefined && !signed;
   const label = code === undefined ? t("email") : t("code");
   return (
@@ -138,7 +206,7 @@ export default function Home() {
         {!client && <Text style={s.body}>{t("missing")}</Text>}
         {error && (
           <Text accessibilityRole="alert" style={{ color: "#922C29" }}>
-            {t("error")}
+            {t(error)}
           </Text>
         )}
         {signed !== null && !waiting && (
@@ -166,13 +234,26 @@ export default function Home() {
             </Text>
           </Pressable>
         )}
+        {signed === false && (
+          <Pressable
+            accessibilityRole="button"
+            disabled={busy}
+            onPress={() => openDemo(true)}
+          >
+            <Text style={[s.link, { textAlign: "center" }]}>
+              {tr
+                ? "Giriş yapmadan demoyu dene"
+                : "Try the demo without signing in"}
+            </Text>
+          </Pressable>
+        )}
         {code !== undefined && (
           <Pressable
             accessibilityRole="button"
             disabled={busy}
             onPress={() => {
               setCode(undefined);
-              setError(false);
+              setError("");
             }}
           >
             <Text style={s.link}>{t(web ? "retryLink" : "back")}</Text>

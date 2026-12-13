@@ -62,3 +62,12 @@ test("web requests return to the preview instead of the default localhost", asyn
   await authenticate(auth, "demo@example.invalid", undefined, redirect);
   assert.equal(actual, redirect);
 });
+import { signInError } from "../src/auth";
+test("rate limits have actionable messages", () => {
+  assert.equal(
+    signInError({ status: 429, code: "over_email_send_rate_limit" }),
+    "mailLimit",
+  );
+  assert.equal(signInError({ status: 429 }), "slowDown");
+  assert.equal(signInError(new Error()), "error");
+});
