@@ -12,7 +12,8 @@ export const client = env.success
   ? createClient<Database>(env.data.url, env.data.key, {
       auth: {
         persistSession: native,
-        detectSessionInUrl: false,
+        flowType: "implicit",
+        detectSessionInUrl: !native,
         autoRefreshToken: true,
         lock: processLock,
         storage: native

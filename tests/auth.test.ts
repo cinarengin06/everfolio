@@ -47,3 +47,18 @@ test("OTP validation, SDK verification and local sign-out with simulated HTTP", 
     "/auth/v1/logout",
   ]);
 });
+test("web requests return to the preview instead of the default localhost", async () => {
+  const redirect = "http://192.168.1.12:8792/";
+  let actual: string | null = null;
+  const { auth } = createClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: {
+      fetch: async (input) => {
+        actual = new URL(String(input)).searchParams.get("redirect_to");
+        return Response.json({});
+      },
+    },
+  });
+  await authenticate(auth, "demo@example.invalid", undefined, redirect);
+  assert.equal(actual, redirect);
+});

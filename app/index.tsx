@@ -16,6 +16,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { client } from "../src/client";
 import { authenticate, logout } from "../src/auth";
 
+const web = Platform.OS === "web";
 const navy = "#20354B",
   teal = "#226F6A";
 export default function Home() {
@@ -26,6 +27,12 @@ export default function Home() {
   const [code, setCode] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
+  const [expired, setExpired] = useState(
+    () =>
+      web &&
+      typeof window !== "undefined" &&
+      /[?#&]error(_code)?=/.test(window.location.href),
+  );
   useEffect(() => {
     if (!client) return;
     const auth = client.auth;
@@ -56,11 +63,17 @@ export default function Home() {
   async function submit() {
     if (!client || busy) return;
     setBusy(true);
+    setExpired(false);
     setError(false);
     try {
       if (signed) await logout(client.auth);
       else {
-        await authenticate(client.auth, email, code);
+        await authenticate(
+          client.auth,
+          email,
+          web ? undefined : code,
+          web ? window.location.origin + "/" : undefined,
+        );
         if (code === undefined) setCode("");
       }
     } catch {
@@ -70,6 +83,7 @@ export default function Home() {
     }
   }
   const tr = i18n.language === "tr";
+  const waiting = web && code !== undefined && !signed;
   const label = code === undefined ? t("email") : t("code");
   return (
     <SafeAreaView style={s.page}>
@@ -93,9 +107,18 @@ export default function Home() {
         {signed && client ? (
           <Family key={uid} db={client} />
         ) : (
-          <Text style={s.body}>{t(signed === null ? "loading" : "body")}</Text>
+          <Text style={s.body}>
+            {t(signed === null ? "loading" : waiting ? "checkLink" : "body", {
+              email: email.trim(),
+            })}
+          </Text>
         )}
-        {signed === false && (
+        {expired && !signed && (
+          <Text accessibilityRole="alert" style={s.body}>
+            {t("expired")}
+          </Text>
+        )}
+        {signed === false && !waiting && (
           <>
             <Text style={s.label}>{label}</Text>
             <TextInput
@@ -118,7 +141,7 @@ export default function Home() {
             {t("error")}
           </Text>
         )}
-        {signed !== null && (
+        {signed !== null && !waiting && (
           <Pressable
             accessibilityRole="button"
             disabled={!client || busy}
@@ -131,7 +154,15 @@ export default function Home() {
             <Text style={signed ? s.link : s.white}>
               {busy
                 ? "…"
-                : t(signed ? "exit" : code === undefined ? "send" : "verify")}
+                : t(
+                    signed
+                      ? "exit"
+                      : web
+                        ? "sendLink"
+                        : code === undefined
+                          ? "send"
+                          : "verify",
+                  )}
             </Text>
           </Pressable>
         )}
@@ -144,7 +175,7 @@ export default function Home() {
               setError(false);
             }}
           >
-            <Text style={s.link}>{t("back")}</Text>
+            <Text style={s.link}>{t(web ? "retryLink" : "back")}</Text>
           </Pressable>
         )}
       </ScrollView>

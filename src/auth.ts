@@ -103,11 +103,12 @@ export async function authenticate(
   auth: SupabaseClient["auth"],
   address: string,
   code?: string,
+  emailRedirectTo?: string,
 ) {
   const email = z.email().parse(address.trim());
   const result =
     code === undefined
-      ? await auth.signInWithOtp({ email })
+      ? await auth.signInWithOtp({ email, options: { emailRedirectTo } })
       : await auth.verifyOtp({
           email,
           token: z

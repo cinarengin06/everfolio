@@ -4,6 +4,11 @@ const tr = {
   title: "Her adımın bir hikâyesi var.",
   body: "Çocuğunuzun okul anılarını ve çalışmalarını aile arşivinizde saklayın.",
   email: "Veli e-posta adresi",
+  sendLink: "Giriş bağlantısı gönder",
+  checkLink:
+    "{{email}} adresine bir bağlantı gönderdik. En son e-postadaki bağlantıyı bu telefonda açın. Giriş yeni sekmede tamamlanacak.",
+  retryLink: "Yeniden gönder veya adresi değiştir",
+  expired: "Bağlantı geçersiz veya süresi dolmuş. Yeni bir bağlantı isteyin.",
   send: "Giriş kodu gönder",
   verify: "Giriş yap",
   code: "E-postanıza gelen kod",
@@ -19,6 +24,11 @@ const en: Record<keyof typeof tr, string> = {
   title: "Every step has a story.",
   body: "Keep school memories and projects in your private family archive.",
   email: "Parent email address",
+  sendLink: "Send sign-in link",
+  checkLink:
+    "We sent a link to {{email}}. Open the latest email link on this phone to sign in in a new tab.",
+  retryLink: "Resend or change email",
+  expired: "This link is invalid or expired. Request a new link.",
   send: "Send sign-in code",
   verify: "Sign in",
   code: "Code from your email",
