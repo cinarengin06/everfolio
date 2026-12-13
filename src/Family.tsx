@@ -1,0 +1,425 @@
+import { Attachments } from "./Attachments";
+import { Capture } from "./Capture";
+import { useState, useEffect, useCallback } from "react";
+import {
+  Text,
+  TextInput,
+  Pressable,
+  View,
+  StyleSheet,
+  AppState,
+} from "react-native";
+import { useTranslation } from "react-i18next";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database, Student, Invite } from "./auth";
+import { z } from "zod";
+
+type Group = {
+  id: string;
+  name: string;
+  role: string;
+  students: Student[];
+  invites: Invite[];
+};
+export function Family({ db }: { db: SupabaseClient<Database> }) {
+  const { i18n, t } = useTranslation();
+  const l = (tr: string, en: string) => (i18n.language === "tr" ? tr : en);
+  const [groups, set] = useState<Group[]>([]);
+  const [selected, select] = useState("");
+  const [busy, wait] = useState(true),
+    [error, fail] = useState(false);
+  const [mode, show] = useState("");
+  const [fields, write] = useState<Record<string, string>>({});
+  const [editor, edit] = useState(false);
+  const [token, give] = useState("");
+  const [confirm, ask] = useState("");
+  const [asOf, stamp] = useState(0);
+  const group = selected ? groups.find((g) => g.id === selected) : groups[0];
+  const id = group?.id ?? "";
+  function reset(next = "") {
+    show(next);
+    write({});
+    edit(false);
+    give("");
+    ask("");
+    fail(false);
+  }
+  const load = useCallback(async () => {
+    const [f, m, s, i] = await Promise.all([
+      db.from("families").select("id,name").order("created_at").throwOnError(),
+      db.from("family_members").select("family_id,role").throwOnError(),
+      db.from("students").select("*").order("created_at").throwOnError(),
+      db
+        .from("invitations")
+        .select("id,family_id,label,role,expires_at,used_at,revoked_at")
+        .is("revoked_at", null)
+        .throwOnError(),
+    ]);
+    stamp(Date.now());
+    select((previous) =>
+      f.data.some((x) => x.id === previous) ? previous : (f.data[0]?.id ?? ""),
+    );
+    show((current) => (["invite", "add"].includes(current) ? "" : current));
+    set(
+      f.data.map((row) => ({
+        ...row,
+        role: m.data.find((x) => x.family_id === row.id)?.role ?? "viewer",
+        students: s.data.filter((x) => x.family_id === row.id),
+        invites: i.data.filter((x) => x.family_id === row.id),
+      })),
+    );
+  }, [db]);
+  useEffect(() => {
+    let live = true;
+    const refresh = () => {
+      wait(true);
+      load()
+        .catch(() => {
+          if (live) {
+            set([]);
+            fail(true);
+          }
+        })
+        .finally(() => {
+          if (live) wait(false);
+        });
+    };
+    refresh();
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") refresh();
+    });
+    return () => {
+      live = false;
+      sub.remove();
+    };
+  }, [load]);
+  async function run(action: () => Promise<string | void>) {
+    if (busy) return;
+    wait(true);
+    fail(false);
+    try {
+      const result = await action();
+      reset();
+      if (result) give(result);
+      await load();
+    } catch {
+      fail(true);
+    } finally {
+      wait(false);
+    }
+  }
+  function button(
+    label: string,
+    onPress: () => void,
+    primary = false,
+    key = label,
+  ) {
+    return (
+      <Pressable
+        key={key}
+        accessibilityRole="button"
+        disabled={busy}
+        style={[styles.button, primary && styles.primary]}
+        onPress={onPress}
+      >
+        <Text
+          style={{ color: primary ? "white" : "#226F6A", fontWeight: "600" }}
+        >
+          {label}
+        </Text>
+      </Pressable>
+    );
+  }
+  function input(key: string, label: string, maxLength = 80) {
+    return (
+      <View style={{ gap: 6 }}>
+        <Text style={styles.text}>{label}</Text>
+        <TextInput
+          accessibilityLabel={label}
+          style={styles.input}
+          editable={!busy}
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType={key === "email" ? "email-address" : "default"}
+          maxLength={maxLength}
+          value={fields[key] ?? ""}
+          onChangeText={(v) => write((prev) => ({ ...prev, [key]: v }))}
+        />
+      </View>
+    );
+  }
+  const value = (key: string) => fields[key]?.trim() || "";
+  const required = (key: string) => z.string().min(1).parse(value(key));
+  const role = (r: string) =>
+    r === "owner"
+      ? l("Aile sahibi", "Owner")
+      : r === "editor"
+        ? l("Düzenleyici", "Editor")
+        : l("Görüntüleyici", "Viewer");
+  function save() {
+    return run(async () => {
+      if (mode === "create")
+        select(
+          (
+            await db
+              .rpc("create_family", { family_name: required("name") })
+              .throwOnError()
+          ).data,
+        );
+      if (mode === "join")
+        select(
+          (
+            await db
+              .rpc("join_family", { code: required("code") })
+              .throwOnError()
+          ).data,
+        );
+      if (mode === "add")
+        await db
+          .from("students")
+          .insert({
+            family_id: id,
+            display_name: required("name"),
+            school: value("school") || null,
+            grade: value("grade") || null,
+          })
+          .throwOnError();
+      if (mode === "invite")
+        return (
+          await db
+            .rpc("invite_adult", {
+              fid: id,
+              nickname: required("name"),
+              address: z.email().parse(value("email")),
+              access_role: editor ? "editor" : "viewer",
+            })
+            .throwOnError()
+        ).data;
+    });
+  }
+  const canWrite = group && group.role !== "viewer";
+  const owner = group?.role === "owner";
+  return (
+    <>
+      {groups.length > 1 && (
+        <View style={styles.row}>
+          {groups.map((g) =>
+            button(
+              g.name,
+              () => {
+                reset();
+                select(g.id);
+              },
+              id === g.id,
+              g.id,
+            ),
+          )}
+        </View>
+      )}
+      {group && (
+        <View style={styles.card}>
+          <Text style={styles.heading}>
+            {group.name} · {role(group.role)}
+          </Text>
+          {!group.students.some((s) => !s.archived_at) && (
+            <Text style={styles.text}>{t("empty")}</Text>
+          )}
+          {canWrite && group.students.some((s) => !s.archived_at) && (
+            <Capture
+              key={id}
+              db={db}
+              students={group.students.filter((s) => !s.archived_at)}
+            />
+          )}
+          <Attachments key={"files" + id} db={db} students={group.students} />
+          {group.students.map((s) => (
+            <View key={s.id} style={styles.row}>
+              <Text style={[styles.text, { flexGrow: 1 }]}>
+                {[
+                  s.display_name,
+                  s.school,
+                  s.grade,
+                  s.archived_at && l("Arşivde", "Archived"),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </Text>
+              {canWrite &&
+                button(
+                  s.archived_at
+                    ? l("Geri al", "Restore")
+                    : l("Arşivle", "Archive"),
+                  () =>
+                    run(async () => {
+                      await db
+                        .from("students")
+                        .update({
+                          archived_at: s.archived_at
+                            ? null
+                            : new Date().toISOString(),
+                        })
+                        .eq("id", s.id)
+                        .select("id")
+                        .single()
+                        .throwOnError();
+                    }),
+                )}
+            </View>
+          ))}
+          {canWrite &&
+            button(
+              l("+ Öğrenci ekle", "+ Add student"),
+              () => reset("add"),
+              true,
+            )}
+        </View>
+      )}
+      {owner && (
+        <View style={styles.card}>
+          <Text style={styles.heading}>
+            {l("Aile erişimi", "Family access")}
+          </Text>
+          {group.invites.map((i) => (
+            <View key={i.id}>
+              <Text style={styles.text}>
+                {i.label} · {role(i.role)} ·{" "}
+                {i.used_at
+                  ? l("Aktif", "Active")
+                  : Date.parse(i.expires_at) <= asOf
+                    ? l("Süresi doldu", "Expired")
+                    : l("Bekliyor", "Pending")}
+              </Text>
+              {confirm === i.id ? (
+                <View style={styles.row}>
+                  {button(
+                    l("Onayla", "Confirm"),
+                    () =>
+                      run(async () => {
+                        await db
+                          .rpc("cancel_access", { invite_id: i.id })
+                          .throwOnError();
+                      }),
+                    true,
+                  )}
+                  {button(l("Vazgeç", "Cancel"), () => ask(""))}
+                </View>
+              ) : (
+                button(
+                  i.used_at
+                    ? l("Erişimi kaldır", "Revoke access")
+                    : l("Daveti iptal et", "Cancel invitation"),
+                  () => ask(i.id),
+                )
+              )}
+            </View>
+          ))}
+          {button(l("+ Yetişkin davet et", "+ Invite an adult"), () =>
+            reset("invite"),
+          )}
+        </View>
+      )}
+      {token && (
+        <View style={styles.card}>
+          <Text style={styles.text}>
+            {l(
+              "Bu tek kullanımlık kodu kopyalayıp davet ettiğiniz kişiye özel olarak gönderin. 48 saat geçerlidir.",
+              "Copy and share this single-use code privately with the invited adult. Valid for 48 hours.",
+            )}
+          </Text>
+          <Text selectable style={styles.heading}>
+            {token}
+          </Text>
+          {button(l("Kapat", "Close"), () => give(""))}
+        </View>
+      )}
+      {!mode && !busy && (
+        <View style={styles.row}>
+          {button(
+            l("Aile oluştur", "Create family"),
+            () => reset("create"),
+            !group,
+          )}
+          {button(l("Davet koduyla katıl", "Join with code"), () =>
+            reset("join"),
+          )}
+        </View>
+      )}
+      {mode !== "" && (
+        <View style={styles.card}>
+          {mode === "create" && input("name", l("Aile adı", "Family name"))}
+          {mode === "join" && input("code", l("Davet kodu", "Invitation code"))}
+          {mode === "add" && (
+            <>
+              {input(
+                "name",
+                l("Öğrenci adı veya takma adı", "Student name or nickname"),
+              )}
+              {input(
+                "school",
+                l("Okul (isteğe bağlı)", "School (optional)"),
+                120,
+              )}
+              {input(
+                "grade",
+                l("Sınıf (isteğe bağlı)", "Grade (optional)"),
+                32,
+              )}
+            </>
+          )}
+          {mode === "invite" && (
+            <>
+              {input("name", l("Davetlinin adı", "Invitee name"))}
+              {input("email", l("Davetlinin e-postası", "Invitee email"), 254)}
+              <View style={styles.row}>
+                {button(role("viewer"), () => edit(false), !editor)}
+                {button(role("editor"), () => edit(true), editor)}
+              </View>
+            </>
+          )}
+          {button(
+            mode === "invite"
+              ? l("Kod oluştur", "Generate code")
+              : mode === "join"
+                ? l("Katıl", "Join")
+                : l("Kaydet", "Save"),
+            save,
+            true,
+          )}
+          {button(l("Vazgeç", "Cancel"), () => reset())}
+        </View>
+      )}
+      {busy && <Text>{l("Yükleniyor…", "Loading…")}</Text>}
+      {error && (
+        <Text accessibilityRole="alert" style={{ color: "#922C29" }}>
+          {t("error")}
+        </Text>
+      )}
+      {group || error
+        ? button(l("Yenile", "Refresh"), () => run(async () => {}))
+        : null}
+    </>
+  );
+}
+const styles = StyleSheet.create({
+  card: { backgroundColor: "white", borderRadius: 18, padding: 18, gap: 12 },
+  heading: { fontSize: 19, fontWeight: "700", color: "#20354B" },
+  text: { color: "#394F63", fontSize: 16, lineHeight: 23 },
+  row: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6 },
+  button: {
+    minHeight: 46,
+    justifyContent: "center",
+    alignItems: "center",
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    backgroundColor: "#E6F1ED",
+  },
+  primary: { backgroundColor: "#226F6A" },
+  input: {
+    borderWidth: 1,
+    borderColor: "#72818B",
+    borderRadius: 12,
+    padding: 14,
+    color: "#20354B",
+    fontSize: 16,
+  },
+});

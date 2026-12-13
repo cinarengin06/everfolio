@@ -1,0 +1,124 @@
+import { z } from "zod";
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+export const config = z.object({
+  url: z.string().regex(/^https:\/\/[a-z0-9]{20}\.supabase\.co\/?$/),
+  key: z.string().regex(/^sb_publishable_[a-zA-Z0-9_-]{12,}$/),
+});
+type Row = {
+  id: string;
+  name: string;
+  owner_id: string;
+  created_at: string;
+  updated_at: string;
+};
+export type Student = {
+  id: string;
+  family_id: string;
+  display_name: string;
+  school: string | null;
+  grade: string | null;
+  archived_at: string | null;
+};
+export type Invite = {
+  id: string;
+  family_id: string;
+  role: string;
+  label: string;
+  used_at: string | null;
+  expires_at: string;
+  revoked_at: string | null;
+};
+type Table<T, I = never, U = never> = {
+  Row: T;
+  Insert: I;
+  Update: U;
+  Relationships: [];
+};
+export type Moment = {
+  id: string;
+  student_id: string;
+  title: string;
+  description: string;
+  category: string;
+  event_date: string | null;
+  grade: string;
+  school_year: string;
+  tags: string[];
+  link: string | null;
+  status: string;
+};
+export type Database = {
+  public: {
+    Tables: {
+      moments: Table<Moment, Moment>;
+      assets: Table<{
+        id: string;
+        moment_id: string;
+        storage_key: string;
+        status: string;
+        mime: string;
+        bytes: number;
+      }>;
+      students: Table<
+        Student,
+        Omit<Student, "id" | "archived_at">,
+        Partial<Omit<Student, "id" | "family_id">>
+      >;
+      family_members: Table<{
+        family_id: string;
+        role: string;
+        user_id: string;
+        status: string;
+      }>;
+      invitations: Table<Invite>;
+      families: { Row: Row; Insert: never; Update: never; Relationships: [] };
+    };
+    Views: Record<never, never>;
+    Functions: {
+      reserve_asset: {
+        Args: { mid: string; aid: string; kind: string; nbytes: number };
+        Returns: string;
+      };
+      finish_asset: {
+        Args: { aid: string; object_key: string };
+        Returns: string;
+      };
+      invite_adult: {
+        Args: {
+          fid: string;
+          address: string;
+          nickname: string;
+          access_role: string;
+        };
+        Returns: string;
+      };
+      join_family: { Args: { code: string }; Returns: string };
+      cancel_access: { Args: { invite_id: string }; Returns: undefined };
+      create_family: { Args: { family_name: string }; Returns: string };
+    };
+  };
+};
+export async function authenticate(
+  auth: SupabaseClient["auth"],
+  address: string,
+  code?: string,
+) {
+  const email = z.email().parse(address.trim());
+  const result =
+    code === undefined
+      ? await auth.signInWithOtp({ email })
+      : await auth.verifyOtp({
+          email,
+          token: z
+            .string()
+            .regex(/^\d{6,10}$/)
+            .parse(code.trim()),
+          type: "email",
+        });
+  if (result.error) throw result.error;
+}
+export async function logout(auth: SupabaseClient["auth"]) {
+  const { error } = await auth.signOut({ scope: "local" });
+  if (error) throw error;
+}

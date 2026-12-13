@@ -1,0 +1,11 @@
+{
+  "expo": {
+    "name": "Everfolio",
+    "slug": "everfolio",
+    "scheme": "everfolio",
+    "version": "0.1.0",
+    "plugins": ["expo-router", "expo-secure-store"],
+    "ios": { "bundleIdentifier": "app.everfolio.dev" },
+    "android": { "package": "app.everfolio.dev" }
+  }
+}
