@@ -42,6 +42,35 @@ test("PDF uses edited text without source URLs or HTML injection", () => {
   assert.match(html, /Yeni başlık/);
   assert.doesNotMatch(html, /private.invalid|<img|Robotik/);
 });
+test("A4 only embeds selected JPEG data, never storage URLs", () => {
+  const photos = new Map([
+    ["1", "AQID"],
+    ["2", "BAUG"],
+  ]);
+  const html = exportHtml("Yıllık", "Çağrı", 2, [x], true, photos);
+  assert.match(html, /size:A4/);
+  assert.match(html, /Çağrı/);
+  assert.equal(html.match(/data:image\/jpeg;base64,AQID/g)?.length, 2);
+  assert.doesNotMatch(html, /BAUG|private.invalid/);
+  photos.set("1", 'https://private.invalid/" onerror="bad');
+  assert.doesNotMatch(
+    exportHtml("A", "B", 1, [x], false, photos),
+    /<img|private.invalid/,
+  );
+});
+test("100 entries retain order, long text and missing covers", () => {
+  const rows = Array.from({ length: 100 }, (_, i) => ({
+    ...x,
+    id: String(i),
+    title: "Entry " + i,
+    description: "ş".repeat(5000),
+  }));
+  const html = exportHtml("A", "B", 0, rows, false);
+  assert.equal(html.match(/<section>/g)?.length, 100);
+  assert.ok(html.indexOf("Entry 10") < html.indexOf("Entry 99"));
+  assert.ok(html.includes(rows[0].description));
+  assert.doesNotMatch(html, /<img/);
+});
 test("audio limits and schema failure", () => {
   assert.equal(fileKind("a.mp3", 100000000), "audio/mpeg");
   assert.throws(() => fileKind("a.wav", 100000001));

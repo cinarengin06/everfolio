@@ -1,3 +1,4 @@
+import { pdfPhotos } from "./pdfPhotos";
 import { useState } from "react";
 import { View, Text, Platform, ScrollView, Pressable } from "react-native";
 import * as Print from "expo-print";
@@ -50,6 +51,9 @@ export function Builder({
     rows.filter((r) => r.id === id).map((r) => ({ ...r, ...patch[id] })),
   );
   const cover = selected[0];
+  const [photos, include] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const count = selected.filter((r) => covers[r.id]).length;
   const templates = tr
     ? ["Editoryal", "Minimal", "Klasik"]
     : ["Editorial", "Minimal", "Classic"];
@@ -74,27 +78,40 @@ export function Builder({
   async function output(share: boolean) {
     ask(false);
     fail(false);
+    setBusy(true);
+    const w = Platform.OS === "web" ? window.open("", "_blank") : null;
     try {
-      const html = exportHtml(title, name, theme, selected, tr);
+      if (Platform.OS === "web" && !w) throw Error();
+      if (w) w.opener = null;
+      const images = photos
+        ? await pdfPhotos(
+            selected.map((r) => r.id),
+            covers,
+          )
+        : new Map<string, string>();
+      const html = exportHtml(title, name, theme, selected, tr, images);
+      const options = { html, width: 595, height: 842 };
       if (Platform.OS === "web") {
-        const w = window.open("", "_blank");
         if (!w) throw Error();
-        w.opener = null;
         w.document.write(html);
         w.document.close();
+        await Promise.all(Array.from(w.document.images, (img) => img.decode()));
         w.focus();
         w.print();
       } else if (share) {
-        const { uri } = await Print.printToFileAsync({ html });
+        const { uri } = await Print.printToFileAsync(options);
         try {
           await Sharing.shareAsync(uri, { mimeType: "application/pdf" });
         } finally {
           const { File } = await import("expo-file-system");
           new File(uri).delete();
         }
-      } else await Print.printAsync({ html });
+      } else await Print.printAsync(options);
     } catch {
+      w?.close();
       fail(true);
+    } finally {
+      setBusy(false);
     }
   }
   return (
@@ -107,7 +124,7 @@ export function Builder({
           borderRadius: 21,
         }}
       >
-        {cover && (
+        {cover && (!preview || photos) && covers[cover.id] && (
           <Cover uri={covers[cover.id]} category={cover.category} height={97} />
         )}
         <Text style={{ color: tokens.gold, fontWeight: "700" }}>
@@ -127,6 +144,15 @@ export function Builder({
           />
           <Text style={s.label}>{tr ? "Tasarım şablonu" : "Template"}</Text>
           {chips(templates, templates[theme], style)}
+          <Button
+            primary={photos}
+            text={
+              (tr ? "Fotoğrafları ekle" : "Include photos") +
+              " · " +
+              (photos ? (tr ? "Açık" : "On") : tr ? "Kapalı" : "Off")
+            }
+            press={() => include(!photos)}
+          />
           <Text style={s.heading}>
             {tr ? "Kayıtları seç" : "Select entries"}
           </Text>
@@ -167,6 +193,9 @@ export function Builder({
           {preview ? (
             <>
               <Text style={s.heading}>{r.title}</Text>
+              {photos && covers[r.id] && (
+                <Cover uri={covers[r.id]} category={r.category} height={166} />
+              )}
               <Text style={s.body}>{r.description}</Text>
               <Text style={s.meta}>{displayDate(r.event_date, tr)}</Text>
             </>
@@ -221,17 +250,21 @@ export function Builder({
         <>
           <Text style={s.meta}>
             {tr
-              ? "PDF yalnızca metin içerir. Fotoğraflar ve özel bağlantılar eklenmez."
-              : "Text-only PDF. No photos or private links."}
+              ? "A4 · Özel bağlantılar eklenmez. Görselli kayıt sayısı " +
+                (photos ? count : 0)
+              : "A4 · No private links. Entries with photos " +
+                (photos ? count : 0)}
           </Text>
           <Button
             primary
             text={tr ? "PDF oluştur / Yazdır" : "Create PDF / Print"}
+            disabled={busy}
             press={() => output(false)}
           />
           {Platform.OS !== "web" && (
             <Button
               text={tr ? "PDF paylaş" : "Share PDF"}
+              disabled={busy}
               press={() => ask(true)}
             />
           )}
@@ -239,15 +272,15 @@ export function Builder({
       )}
       <Button
         primary={!preview}
-        disabled={!selected.length || !title.trim()}
+        disabled={busy || !selected.length || !title.trim()}
         text={preview ? (tr ? "Düzenle" : "Edit") : tr ? "Önizleme" : "Preview"}
         press={() => show(!preview)}
       />
       {error && (
         <Text style={s.body}>
           {tr
-            ? "Çıktı açılamadı. Açılır pencere iznini kontrol edin."
-            : "Export failed. Check pop-up permissions."}
+            ? "Çıktı açılamadı. Açılır pencere iznini kontrol edin veya fotoğrafsız deneyin."
+            : "Export failed. Check pop-up permissions or try without photos."}
         </Text>
       )}
       <Sheet open={confirm} close={() => ask(false)}>

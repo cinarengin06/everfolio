@@ -814,6 +814,7 @@ export function Portfolio({
               press={() => build(false)}
             />
             <Builder
+              key={current.id}
               rows={sorted}
               name={current.display_name}
               covers={covers}

@@ -63,9 +63,29 @@ fs.mkdirSync(out, { recursive: true });
       await click("○ Robotik atölye katılımı", "checkbox");
       await click("○ Robotik atölyesi", "checkbox");
       await click("Kapak yap");
+      await click("Fotoğrafları ekle · Kapalı");
       await click("Önizleme");
       await p.getByText("PDF oluştur / Yazdır").waitFor();
       await capture("builder");
+      const popup = p.waitForEvent("popup");
+      await click("PDF oluştur / Yazdır");
+      const print = await popup;
+      await print.locator("section img").first().waitFor({ timeout: 8000 });
+      assert.equal(await print.locator("section").count(), 2);
+      assert(
+        await print.evaluate(() =>
+          Array.from(document.images).every(
+            (img) =>
+              img.src.startsWith("data:image/jpeg;base64,") &&
+              img.naturalWidth > 0,
+          ),
+        ),
+      );
+      await print.pdf({
+        path: out + "/" + width + "-portfolio.pdf",
+        preferCSSPageSize: true,
+      });
+      await print.close();
       await tab("Profil");
       await capture("profile");
       await tab("Ana sayfa");
