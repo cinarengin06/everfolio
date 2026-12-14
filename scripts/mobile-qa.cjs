@@ -21,8 +21,6 @@ fs.mkdirSync(out, { recursive: true });
         colorScheme: theme,
       });
       p.setDefaultTimeout(10000);
-      p.on("pageerror", e => console.error(e.message));
-      p.on("domcontentloaded", () => setTimeout(async () => { if (!p.isClosed()) console.log((await p.locator("body").innerText().catch(() => "")).slice(0,500)) }, 1800));
       const flags = [];
       p.on("pageerror", (e) => flags.push(e.message));
       const capture = async (name) => {
@@ -74,6 +72,52 @@ fs.mkdirSync(out, { recursive: true });
       await click("D Deniz");
       await click("Ege");
       await p.getByText("Sınıf konseri", { exact: true }).first().waitFor();
+      await tab("Profil");
+      await click("Öğrenci ekle");
+      const nickname = p.getByRole("textbox", { name: "Ad veya takma ad" });
+      await nickname.fill("   ");
+      assert(
+        await p.getByRole("button", { name: "Profil oluştur" }).isDisabled(),
+      );
+      await nickname.fill("Ada");
+      await capture("new-profile");
+      await click("Profil oluştur");
+      await p.getByText("İlk anıyı ekle").waitFor();
+      await capture("first-memory");
+      assert.equal(
+        await p.getByText("Sınıf konseri", { exact: true }).count(),
+        0,
+      );
+      await tab("Profil");
+      await p
+        .getByRole("button", { name: "Düzenle", exact: true })
+        .last()
+        .click();
+      assert.equal(await nickname.inputValue(), "Ada");
+      await nickname.fill("Ada Su");
+      await p.getByRole("textbox", { name: "Sınıf", exact: true }).fill("5");
+      await click("Değişiklikleri kaydet");
+      await click("İlk anıyı ekle");
+      await click("Elle ekle");
+      const step = p.getByText(/3 \/ 3.*Kontrol et/);
+      await step.waitFor();
+      await click("Ege");
+      await step.waitFor({ state: "hidden" });
+      await click("Ada Su");
+      await p.getByText(/3 \/ 3.*Kontrol et/).waitFor();
+      await p
+        .getByRole("textbox", { name: "Başlık", exact: true })
+        .fill("İlk çizimim");
+      await click("Portfolyoma ekle");
+      await p.getByText("İlk çizimim", { exact: true }).first().waitFor();
+      await tab("Ana sayfa");
+      await click("A Ada Su");
+      await click("Ege");
+      await p.getByText("Sınıf konseri", { exact: true }).first().waitFor();
+      assert.equal(
+        await p.getByText("İlk çizimim", { exact: true }).count(),
+        0,
+      );
       assert.deepEqual(flags, []);
       console.log("PASS", width, theme);
       await p.close();

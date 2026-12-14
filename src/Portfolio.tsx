@@ -1,3 +1,5 @@
+import { withProfile, type ProfileFields } from "./profiles";
+import { StudentForm } from "./StudentForm";
 import { examples, demoCovers, DemoEvidence } from "./Demo";
 import { useEffect, useState, useRef, type ReactNode } from "react";
 import {
@@ -58,6 +60,7 @@ function storyTitle(name: string) {
 type Props = {
   db: SupabaseClient<Database> | null;
   students: Student[];
+  saveProfile?: (values: ProfileFields, student?: Student) => Promise<Student>;
   writable: boolean;
   uid: string;
   exit: () => void;
@@ -67,7 +70,8 @@ type Props = {
 };
 export function Portfolio({
   db,
-  students,
+  students: supplied,
+  saveProfile,
   writable,
   uid,
   exit,
@@ -78,6 +82,9 @@ export function Portfolio({
   const { i18n, t } = useTranslation(),
     tr = i18n.language === "tr";
   const l = (a: string, b: string) => (tr ? a : b);
+  const [local, setLocal] = useState(supplied);
+  const students = db ? supplied : local;
+  const [profile, setProfile] = useState<Student | "new" | null>(null);
   const [page, setPage] = useState(0),
     [selected, choose] = useState(""),
     [data, setData] = useState<Entry[]>([]);
@@ -147,6 +154,7 @@ export function Portfolio({
     toggle(false);
   }
   function go(n: number) {
+    setProfile(null);
     open("");
     if (n === 2) retain(true);
     if (edit) retain(false);
@@ -318,6 +326,7 @@ export function Portfolio({
     </ScrollView>
   );
   const selectStudent = (x: Student) => {
+    open("");
     if (x.id !== id) retain(false);
     choose(x.id);
     scope("");
@@ -430,12 +439,14 @@ export function Portfolio({
         {(captureActive || tab === 2) && writable && id && (
           <View style={{ display: tab === 2 ? "flex" : "none" }}>
             <Capture
-              key={edit?.id ?? "new"}
+              key={edit?.id ?? id}
               db={db}
               students={[current, ...students.filter((x) => x.id !== id)]}
               initial={edit}
               own={!edit || edit.created_by === uid}
-              records={complete}
+              records={
+                db ? complete : all.filter((x) => !removed.includes(x.id))
+              }
               done={done}
               cancel={() => {
                 retain(false);
@@ -444,10 +455,39 @@ export function Portfolio({
             />
           </View>
         )}
-        {tab === 4 ? (
+        {tab === 4 && writable && profile ? (
+          <StudentForm
+            tr={tr}
+            student={profile === "new" ? undefined : profile}
+            cancel={() => setProfile(null)}
+            save={async (values) => {
+              const existing = profile === "new" ? undefined : profile;
+              let row: Student;
+              if (db) {
+                if (!saveProfile) throw Error();
+                row = await saveProfile(values, existing);
+              } else {
+                row = {
+                  ...values,
+                  id: existing?.id ?? "demo-" + students.length,
+                  family_id: "demo",
+                  archived_at: null,
+                };
+                setLocal((old) => withProfile(old, row));
+              }
+              selectStudent(row);
+              go(0);
+            }}
+          />
+        ) : tab === 4 ? (
           <>
             <Text style={s.title}>
-              {id ? labels[4] : l("Ailenizi oluşturun", "Set up your family")}
+              {id
+                ? labels[4]
+                : l(
+                    "Her başarı bir hikâye.",
+                    "Every achievement tells a story.",
+                  )}
             </Text>
             {!db && (
               <Text style={s.body}>
@@ -458,16 +498,60 @@ export function Portfolio({
               </Text>
             )}
             {students.map((x) => (
-              <Button
+              <View
                 key={x.id}
-                text={x.display_name + (x.grade ? " · " + x.grade : "")}
-                primary={id === x.id}
+                style={[s.card, id === x.id && { borderColor: c.accent }]}
+              >
+                <Text style={[s.meta, { color: c.accent }]}>
+                  {id === x.id
+                    ? l("Aktif öğrenci", "Active student")
+                    : l("Öğrenci", "Student")}
+                </Text>
+                <Text style={s.heading}>{x.display_name}</Text>
+                {!!(x.grade || x.school) && (
+                  <Text style={s.body}>
+                    {[
+                      x.grade &&
+                        (/^\d+$/.test(x.grade)
+                          ? l(x.grade + ". sınıf", "Grade " + x.grade)
+                          : x.grade),
+                      x.school,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </Text>
+                )}
+                <View style={s.wrap}>
+                  <Button
+                    text={l("Hikâyeyi aç", "Open story")}
+                    primary={id === x.id}
+                    press={() => {
+                      selectStudent(x);
+                      go(0);
+                    }}
+                  />
+                  {writable && (
+                    <Button
+                      text={l("Düzenle", "Edit")}
+                      press={() => {
+                        setProfile(x);
+                        top();
+                      }}
+                    />
+                  )}
+                </View>
+              </View>
+            ))}
+            {writable && (
+              <Button
+                text={l("Öğrenci ekle", "Add student")}
+                primary={!students.length}
                 press={() => {
-                  selectStudent(x);
-                  go(0);
+                  setProfile("new");
+                  top();
                 }}
               />
-            ))}
+            )}
             {children}
             <Button
               text={tr ? "English" : "Türkçe"}
@@ -680,6 +764,21 @@ export function Portfolio({
                   </Pressable>
                 )).slice(0, 3)}
               </>
+            ) : !complete.length && writable ? (
+              <View style={s.card}>
+                <Text style={[s.label, { color: c.accent }]}>
+                  {l("2 / 3   ·   İlk anı", "2 / 3   ·   First memory")}
+                </Text>
+                <Text style={s.heading}>
+                  {l("İlk anınızla başlayın", "Begin with a memory")}
+                </Text>
+                <Text style={s.body}>
+                  {l(
+                    "Bir fotoğraf, sertifika veya proje seçin. Kaydetmeden önce taslağı gözden geçirebilirsiniz.",
+                    "Choose a photo, certificate or project. Review your draft before saving.",
+                  )}
+                </Text>
+              </View>
             ) : (
               <Text style={s.body}>
                 {l(
@@ -691,7 +790,11 @@ export function Portfolio({
             {writable && (
               <Button
                 primary
-                text={l("＋  Yeni içerik ekle", "＋  Add an entry")}
+                text={
+                  !complete.length
+                    ? l("İlk anıyı ekle", "Add first memory")
+                    : l("＋  Yeni içerik ekle", "＋  Add an entry")
+                }
                 press={() => go(2)}
               />
             )}

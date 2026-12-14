@@ -1,6 +1,8 @@
 import { useDesign, tokens } from "./design";
+import { withProfile, type ProfileFields } from "./profiles";
+import { StudentForm } from "./StudentForm";
 import { Portfolio } from "./Portfolio";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import {
   Text,
   TextInput,
@@ -43,7 +45,9 @@ export function Family({
   };
   const { i18n, t } = useTranslation();
   const l = (tr: string, en: string) => (i18n.language === "tr" ? tr : en);
+  const pendingFamily = useRef("");
   const [groups, set] = useState<Group[]>([]);
+  const [manage, toggleManage] = useState(false);
   const [selected, select] = useState("");
   const [busy, wait] = useState(true),
     [error, fail] = useState(false);
@@ -74,11 +78,12 @@ export function Family({
         .is("revoked_at", null)
         .throwOnError(),
     ]);
+    fail(false);
     stamp(Date.now());
     select((previous) =>
       f.data.some((x) => x.id === previous) ? previous : (f.data[0]?.id ?? ""),
     );
-    show((current) => (["invite", "add"].includes(current) ? "" : current));
+
     set(
       f.data.map((row) => ({
         ...row,
@@ -191,16 +196,6 @@ export function Family({
               .throwOnError()
           ).data,
         );
-      if (mode === "add")
-        await db
-          .from("students")
-          .insert({
-            family_id: id,
-            display_name: required("name"),
-            school: value("school") || null,
-            grade: value("grade") || null,
-          })
-          .throwOnError();
       if (mode === "invite")
         return (
           await db
@@ -217,17 +212,75 @@ export function Family({
   const canWrite = group && group.role !== "viewer";
   const owner = group?.role === "owner";
   const active = group?.students.filter((s) => !s.archived_at) ?? [];
+  async function saveProfile(values: ProfileFields, student?: Student) {
+    if (!id && !pendingFamily.current) {
+      pendingFamily.current = (
+        await db
+          .rpc("create_family", { family_name: l("Ailem", "My family") })
+          .throwOnError()
+      ).data;
+    }
+    const family_id = id || pendingFamily.current;
+    const table = db.from("students");
+    const { data: row } = await (
+      student
+        ? table
+            .update(values)
+            .eq("id", student.id)
+            .eq("family_id", family_id)
+            .is("archived_at", null)
+        : table.insert({ ...values, family_id })
+    )
+      .select("*")
+      .single()
+      .throwOnError();
+    if (!id) {
+      set([
+        {
+          id: family_id,
+          name: l("Ailem", "My family"),
+          role: "owner",
+          students: [row],
+          invites: [],
+        },
+      ]);
+      select(family_id);
+      pendingFamily.current = "";
+    } else {
+      set((old) =>
+        old.map((g) =>
+          g.id !== family_id
+            ? g
+            : {
+                ...g,
+                students: withProfile(g.students, row),
+              },
+        ),
+      );
+    }
+    return row;
+  }
   return (
     <Portfolio
       key={id}
       uid={uid}
       db={db}
       students={active}
+      saveProfile={saveProfile}
       writable={!!canWrite}
       owner={owner}
       exit={exit}
       authError={authError}
     >
+      {!group && !busy && !error && !mode && (
+        <StudentForm
+          first
+          tr={i18n.language === "tr"}
+          save={async (values) => {
+            await saveProfile(values);
+          }}
+        />
+      )}
       {groups.length > 1 && (
         <View style={styles.row}>
           {groups.map((g) =>
@@ -251,46 +304,50 @@ export function Family({
           {!group.students.some((s) => !s.archived_at) && (
             <Text style={styles.text}>{t("empty")}</Text>
           )}
-          {group.students.map((s) => (
-            <View key={s.id} style={styles.row}>
-              <Text style={[styles.text, { flexGrow: 1 }]}>
-                {[
-                  s.display_name,
-                  s.school,
-                  s.grade,
-                  s.archived_at && l("Arşivde", "Archived"),
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </Text>
-              {canWrite &&
-                button(
-                  s.archived_at
-                    ? l("Geri al", "Restore")
-                    : l("Arşivle", "Archive"),
-                  () =>
-                    run(async () => {
-                      await db
-                        .from("students")
-                        .update({
-                          archived_at: s.archived_at
-                            ? null
-                            : new Date().toISOString(),
-                        })
-                        .eq("id", s.id)
-                        .select("id")
-                        .single()
-                        .throwOnError();
-                    }),
-                )}
-            </View>
-          ))}
           {canWrite &&
+            group.students.length > 0 &&
             button(
-              l("+ Öğrenci ekle", "+ Add student"),
-              () => reset("add"),
-              true,
+              manage
+                ? l("Kapat", "Close")
+                : l("Arşivle veya geri al", "Archive or restore"),
+              () => toggleManage(!manage),
             )}
+          {canWrite &&
+            manage &&
+            group.students.map((s) => (
+              <View key={s.id} style={styles.row}>
+                <Text style={[styles.text, { flexGrow: 1, flexShrink: 1 }]}>
+                  {[
+                    s.display_name,
+                    s.school,
+                    s.grade,
+                    s.archived_at && l("Arşivde", "Archived"),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </Text>
+                {canWrite &&
+                  button(
+                    s.archived_at
+                      ? l("Geri al", "Restore")
+                      : l("Arşivle", "Archive"),
+                    () =>
+                      run(async () => {
+                        await db
+                          .from("students")
+                          .update({
+                            archived_at: s.archived_at
+                              ? null
+                              : new Date().toISOString(),
+                          })
+                          .eq("id", s.id)
+                          .select("id")
+                          .single()
+                          .throwOnError();
+                      }),
+                  )}
+              </View>
+            ))}
         </View>
       )}
       {owner && (
@@ -353,11 +410,12 @@ export function Family({
       )}
       {!mode && !busy && (
         <View style={styles.row}>
-          {button(
-            l("Aile oluştur", "Create family"),
-            () => reset("create"),
-            !group,
-          )}
+          {group &&
+            button(
+              l("Aile oluştur", "Create family"),
+              () => reset("create"),
+              !group,
+            )}
           {button(l("Davet koduyla katıl", "Join with code"), () =>
             reset("join"),
           )}
@@ -367,24 +425,6 @@ export function Family({
         <View style={styles.card}>
           {mode === "create" && input("name", l("Aile adı", "Family name"))}
           {mode === "join" && input("code", l("Davet kodu", "Invitation code"))}
-          {mode === "add" && (
-            <>
-              {input(
-                "name",
-                l("Öğrenci adı veya takma adı", "Student name or nickname"),
-              )}
-              {input(
-                "school",
-                l("Okul (isteğe bağlı)", "School (optional)"),
-                120,
-              )}
-              {input(
-                "grade",
-                l("Sınıf (isteğe bağlı)", "Grade (optional)"),
-                32,
-              )}
-            </>
-          )}
           {mode === "invite" && (
             <>
               {input("name", l("Davetlinin adı", "Invitee name"))}
@@ -407,9 +447,9 @@ export function Family({
           {button(l("Vazgeç", "Cancel"), () => reset())}
         </View>
       )}
-      {busy && <Text>{l("Yükleniyor…", "Loading…")}</Text>}
+      {busy && <Text style={s.meta}>{l("Yükleniyor…", "Loading…")}</Text>}
       {error && (
-        <Text accessibilityRole="alert" style={{ color: "#922C29" }}>
+        <Text accessibilityRole="alert" style={{ color: c.danger }}>
           {t("error")}
         </Text>
       )}

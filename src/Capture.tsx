@@ -1,3 +1,4 @@
+import { studentRecords } from "./profiles";
 import { resume, type Checkpoint } from "./resume";
 import * as secure from "expo-secure-store";
 
@@ -199,7 +200,7 @@ export function Capture({
   const [consent, ask] = useState(false);
   const [merge, match] = useState("");
   const [confirmStudent, confirm] = useState(false);
-  const [memory, remember] = useState<Moment[]>([]);
+  const [memory, remember] = useState<{ id: string; rows: Moment[] }>();
   const { s, c } = useDesign();
   const tr = i18n.language === "tr";
   const job = useRef("");
@@ -215,16 +216,23 @@ export function Capture({
       ? "/intelligence"
       : "";
   useEffect(() => {
-    if (db && sid)
-      db.from("moments")
-        .select("*")
-        .eq("student_id", sid)
-        .then(({ data }) => remember(data ?? []));
+    if (!db || !sid) return;
+    let active = true;
+    db.from("moments")
+      .select("*")
+      .eq("student_id", sid)
+      .then(({ data }) => {
+        if (active && data) remember({ id: sid, rows: data });
+      });
+    return () => {
+      active = false;
+    };
   }, [db, sid]);
   useEffect(() => () => controller.current?.abort(), []);
   const v = (k: string) => values[k]?.trim() ?? "";
   const hashes = files.map((x) => x.hash!);
-  const existing = (db ? memory : records).filter((x) => x.student_id === sid);
+  const loaded = memory?.id === sid ? memory.rows : undefined;
+  const existing = studentRecords(loaded ?? records, sid);
   const duplicateRow = !initial
     ? duplicate(existing, v("title"), v("date"), hashes, v("event"))
     : undefined;
@@ -257,7 +265,8 @@ export function Capture({
                   ? l("Çıkarım", "Inferred")
                   : l("Öneri", "Suggested")}
             {meta.value === v(k) && meta.sourceReference
-              ? l(" · Kaynak ", " · Source ") + meta.sourceReference.replace(/\s*·\s*/g, " / ")
+              ? l(" · Kaynak ", " · Source ") +
+                meta.sourceReference.replace(/\s*·\s*/g, " / ")
               : ""}
           </Text>
         )}
@@ -646,6 +655,11 @@ export function Capture({
     );
   return (
     <View style={s.stack}>
+      {!initial && review && (!db || loaded) && existing.length === 0 && (
+        <Text style={[s.label, { color: c.accent }]}>
+          {l("3 / 3   ·   Kontrol et ve kaydet", "3 / 3   ·   Review and save")}
+        </Text>
+      )}
       <Text style={s.title}>
         {initial
           ? l("Kaydı düzenle", "Edit entry")
