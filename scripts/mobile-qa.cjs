@@ -81,10 +81,15 @@ fs.mkdirSync(out, { recursive: true });
           ),
         ),
       );
-      await print.pdf({
+      // window.print() owns the popup's print job. Render the same standalone
+      // document separately so Chromium never runs two jobs on one page.
+      const proof = await browser.newPage();
+      await proof.setContent(await print.content());
+      await proof.pdf({
         path: out + "/" + width + "-portfolio.pdf",
         preferCSSPageSize: true,
       });
+      await proof.close();
       await print.close();
       await tab("Profil");
       await capture("profile");
