@@ -1,4 +1,4 @@
-import { pdfPhotos } from "./pdfPhotos";
+import { loadPdfPhotoSources, pdfPhotos } from "./pdfPhotos";
 import { useState } from "react";
 import { View, Text, Platform, ScrollView, Pressable } from "react-native";
 import * as Print from "expo-print";
@@ -13,10 +13,12 @@ export function Builder({
   rows,
   name,
   covers,
+  db,
 }: {
   rows: Moment[];
   name: string;
   covers: Record<string, string | number>;
+  db: Parameters<typeof loadPdfPhotoSources>[0] | null;
 }) {
   const { i18n } = useTranslation(),
     tr = i18n.language === "tr",
@@ -46,14 +48,13 @@ export function Builder({
     [preview, show] = useState(false),
     [patch, change] = useState<Record<string, Partial<Moment>>>({}),
     [confirm, ask] = useState(false),
-    [error, fail] = useState(false);
+    [error, fail] = useState("");
   const selected = ids.flatMap((id) =>
     rows.filter((r) => r.id === id).map((r) => ({ ...r, ...patch[id] })),
   );
   const cover = selected[0];
-  const [photos, include] = useState(false);
+  const [photos, include] = useState(true);
   const [busy, setBusy] = useState(false);
-  const count = selected.filter((r) => covers[r.id]).length;
   const templates = tr
     ? ["Editoryal", "Minimal", "Klasik"]
     : ["Editorial", "Minimal", "Classic"];
@@ -77,18 +78,20 @@ export function Builder({
   }
   async function output(share: boolean) {
     ask(false);
-    fail(false);
+    fail("");
     setBusy(true);
     const w = Platform.OS === "web" ? window.open("", "_blank") : null;
     try {
       if (Platform.OS === "web" && !w) throw Error();
       if (w) w.opener = null;
+      const selectedIds = selected.map((r) => r.id);
       const images = photos
         ? await pdfPhotos(
-            selected.map((r) => r.id),
+            selectedIds,
             covers,
+            db ? await loadPdfPhotoSources(db, selectedIds) : undefined,
           )
-        : new Map<string, string>();
+        : undefined;
       const html = exportHtml(title, name, theme, selected, tr, images);
       const options = { html, width: 595, height: 842 };
       if (Platform.OS === "web") {
@@ -101,15 +104,26 @@ export function Builder({
       } else if (share) {
         const { uri } = await Print.printToFileAsync(options);
         try {
-          await Sharing.shareAsync(uri, { mimeType: "application/pdf" });
+          await Sharing.shareAsync(uri, {
+            mimeType: "application/pdf",
+            UTI: "com.adobe.pdf",
+          });
         } finally {
           const { File } = await import("expo-file-system");
           new File(uri).delete();
         }
       } else await Print.printAsync(options);
-    } catch {
+    } catch (cause) {
       w?.close();
-      fail(true);
+      fail(
+        cause instanceof Error && cause.message === "pending photos"
+          ? tr
+            ? "Seçili anılardan birinin fotoğrafı hâlâ yükleniyor veya tarama bekliyor. Fotoğraf hazır olduğunda tekrar dene."
+            : "A selected photo is still uploading or awaiting scanning. Try again once it is ready."
+          : tr
+            ? "PDF hazırlanamadı veya paylaşılamadı. Tekrar dene."
+            : "The PDF could not be created or shared. Try again.",
+      );
     } finally {
       setBusy(false);
     }
@@ -249,11 +263,13 @@ export function Builder({
       {preview && (
         <>
           <Text style={s.meta}>
-            {tr
-              ? "A4 · Özel bağlantılar eklenmez. Görselli kayıt sayısı " +
-                (photos ? count : 0)
-              : "A4 · No private links. Entries with photos " +
-                (photos ? count : 0)}
+            {photos
+              ? tr
+                ? "A4 · Renkli, fotoğraflı PDF"
+                : "A4 · Color PDF with photos"
+              : tr
+                ? "A4 · Fotoğrafsız PDF"
+                : "A4 · PDF without photos"}
           </Text>
           <Button
             primary
@@ -276,13 +292,7 @@ export function Builder({
         text={preview ? (tr ? "Düzenle" : "Edit") : tr ? "Önizleme" : "Preview"}
         press={() => show(!preview)}
       />
-      {error && (
-        <Text style={s.body}>
-          {tr
-            ? "Çıktı açılamadı. Açılır pencere iznini kontrol edin veya fotoğrafsız deneyin."
-            : "Export failed. Check pop-up permissions or try without photos."}
-        </Text>
-      )}
+      {error && <Text style={s.body}>{error}</Text>}
       <Sheet open={confirm} close={() => ask(false)}>
         <Text style={s.body}>
           {tr

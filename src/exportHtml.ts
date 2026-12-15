@@ -12,24 +12,29 @@ export function exportHtml(
   theme: number,
   entries: Moment[],
   tr: boolean,
-  photos: ReadonlyMap<string, string> = new Map(),
+  photos: ReadonlyMap<string, string | string[]> = new Map(),
 ) {
   const [ink, accent, font] = [
     ["#20354B", "#AC803D", "Georgia, serif"],
     ["#273A40", "#267D78", "Arial, sans-serif"],
     ["#563D29", "#A86D43", "Palatino, serif"],
   ][theme] ?? ["#20354B", "#AC803D", "Georgia, serif"];
-  function photo(r: Moment) {
-    const data = photos.get(r.id);
-    return data && /^[A-Za-z0-9+/]+={0,2}$/.test(data)
-      ? `<img alt="${esc(r.title)}" src="data:image/jpeg;base64,${data}">`
-      : "";
+  function photo(r: Moment, cover = false) {
+    const source = photos.get(r.id);
+    const images = typeof source === "string" ? [source] : (source ?? []);
+    return (cover ? images.slice(0, 1) : images)
+      .map((data) =>
+        /^[A-Za-z0-9+/]+={0,2}$/.test(data)
+          ? `<img alt="${esc(r.title)}" src="data:image/jpeg;base64,${data}">`
+          : "",
+      )
+      .join("");
   }
   return `<!doctype html><html lang="${tr ? "tr" : "en"}"><head><meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">
   <title>${esc(title)}</title><style>
   @page{size:A4;margin:18mm;@bottom-right{content:counter(page);font:10pt Arial}}
-  body{margin:0;color:${ink};font:12pt/1.55 ${font};overflow-wrap:anywhere}
+  body{margin:0;color:${ink};font:12pt/1.55 ${font};overflow-wrap:anywhere;print-color-adjust:exact;-webkit-print-color-adjust:exact}
   header,section{border-top:3pt solid ${accent};padding-top:7mm}
   header{text-align:${theme === 2 ? "center" : "left"}}
   section{break-before:page}
@@ -40,7 +45,7 @@ export function exportHtml(
   p{white-space:pre-wrap;widows:3;orphans:3}
   </style></head><body><header><small>EVERFOLIO</small>
   <h1>${esc(title)}</h1><h2>${esc(name)}</h2>
-  ${entries.length ? photo(entries[0]) + "<p>" + (tr ? "Kapak" : "Cover") + " · " + esc(entries[0].title) + "</p>" : ""}
+  ${entries.length ? photo(entries[0], true) + "<p>" + (tr ? "Kapak" : "Cover") + " · " + esc(entries[0].title) + "</p>" : ""}
   </header>${entries
     .map(
       (r, i) => `<section>

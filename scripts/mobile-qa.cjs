@@ -63,7 +63,6 @@ fs.mkdirSync(out, { recursive: true });
       await click("○ Robotik atölye katılımı", "checkbox");
       await click("○ Robotik atölyesi", "checkbox");
       await click("Kapak yap");
-      await click("Fotoğrafları ekle · Kapalı");
       await click("Önizleme");
       await p.getByText("PDF oluştur / Yazdır").waitFor();
       await capture("builder");

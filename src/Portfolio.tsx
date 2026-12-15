@@ -818,6 +818,7 @@ export function Portfolio({
               rows={sorted}
               name={current.display_name}
               covers={covers}
+              db={db}
             />
           </>
         ) : (

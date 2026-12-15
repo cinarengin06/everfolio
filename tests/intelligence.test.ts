@@ -58,6 +58,19 @@ test("A4 only embeds selected JPEG data, never storage URLs", () => {
     /<img|private.invalid/,
   );
 });
+test("color PDF embeds every photo for the selected moment", () => {
+  const html = exportHtml(
+    "A",
+    "B",
+    0,
+    [x],
+    true,
+    new Map([[x.id, ["AQID", "BAUG"]]]),
+  );
+  assert.match(html, /print-color-adjust:exact/);
+  assert.equal(html.match(/base64,AQID/g)?.length, 2);
+  assert.equal(html.match(/base64,BAUG/g)?.length, 1);
+});
 test("100 entries retain order, long text and missing covers", () => {
   const rows = Array.from({ length: 100 }, (_, i) => ({
     ...x,

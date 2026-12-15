@@ -2,42 +2,80 @@ import { Asset } from "expo-asset";
 import { Platform } from "react-native";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import { File } from "expo-file-system";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "./auth";
 
-// Re-encode one cover at a time. Never interpolate a storage URL in the PDF.
+export async function loadPdfPhotoSources(
+  db: SupabaseClient<Database>,
+  ids: string[],
+) {
+  const sources = new Map<string, string[]>();
+  for (const id of ids) {
+    const { data, error } = await db
+      .from("assets")
+      .select("storage_key,status")
+      .eq("moment_id", id)
+      .like("mime", "image/%")
+      .in("status", ["ready", "quarantine", "reserved"])
+      .order("storage_key");
+    if (error) throw error;
+    const photos: string[] = [];
+    for (const asset of data) {
+      if (asset.status !== "ready") throw new Error("pending photos");
+      const result = await db.storage
+        .from("everfolio")
+        .createSignedUrl(asset.storage_key, 180);
+      if (result.error) throw result.error;
+      photos.push(result.data.signedUrl);
+    }
+    sources.set(id, photos);
+  }
+  return sources;
+}
+
+// Re-encode photos one at a time. Storage URLs stay outside the document.
 export async function pdfPhotos(
   ids: string[],
   covers: Record<string, string | number>,
+  sources?: ReadonlyMap<string, string[]>,
 ) {
-  const photos = new Map<string, string>();
+  const photos = new Map<string, string[]>();
   let size = 0;
   for (const id of ids) {
-    const source = covers[id];
-    if (!source) continue;
-    const uri =
-      typeof source === "number" ? Asset.fromModule(source).uri : source;
-    const context = ImageManipulator.manipulate(uri, {
-      maxWidth: 1440,
-      maxHeight: 1440,
-    });
-    try {
-      const image = await context.renderAsync();
+    const cover = covers[id];
+    const encoded: string[] = [];
+    for (const source of sources
+      ? (sources.get(id) ?? [])
+      : cover
+        ? [cover]
+        : []) {
+      const uri =
+        typeof source === "number" ? Asset.fromModule(source).uri : source;
+      const context = ImageManipulator.manipulate(uri, {
+        maxWidth: 1440,
+        maxHeight: 1440,
+      });
       try {
-        const result = await image.saveAsync({
-          format: SaveFormat.JPEG,
-          compress: 0.8,
-          base64: true,
-        });
-        if (Platform.OS === "web") URL.revokeObjectURL(result.uri);
-        else new File(result.uri).delete();
-        if (!result.base64 || (size += result.base64.length) > 16_000_000)
-          throw Error("PDF image budget");
-        photos.set(id, result.base64);
+        const image = await context.renderAsync();
+        try {
+          const result = await image.saveAsync({
+            format: SaveFormat.JPEG,
+            compress: 0.8,
+            base64: true,
+          });
+          if (Platform.OS === "web") URL.revokeObjectURL(result.uri);
+          else new File(result.uri).delete();
+          if (!result.base64 || (size += result.base64.length) > 16_000_000)
+            throw Error("PDF image budget");
+          encoded.push(result.base64);
+        } finally {
+          image.release();
+        }
       } finally {
-        image.release();
+        context.release();
       }
-    } finally {
-      context.release();
     }
+    photos.set(id, encoded);
   }
   return photos;
 }
