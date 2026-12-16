@@ -427,9 +427,9 @@ export function Portfolio({
           <Svg width="100%" height="100%">
             <Defs>
               <LinearGradient id="paper" x1="0%" y1="0%" x2="0%" y2="100%">
-                <Stop offset="0" stopColor="#FFFAF6" />
-                <Stop offset=".66" stopColor="#FFF5E9" />
-                <Stop offset="1" stopColor="#FFECD5" />
+                <Stop offset="0" stopColor="#FAFBFC" />
+                <Stop offset=".66" stopColor="#F5F6F8" />
+                <Stop offset="1" stopColor="#EFF2F6" />
               </LinearGradient>
             </Defs>
             <Rect width="100%" height="100%" fill="url(#paper)" />
@@ -1098,7 +1098,7 @@ export function Portfolio({
                       </Text>
                       <View
                         style={{
-                          backgroundColor: "#FFFAF0",
+                          backgroundColor: "#FFFFFF",
                           padding: 6,
                           borderRadius: 20,
                           alignSelf: "flex-end",

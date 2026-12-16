@@ -19,7 +19,7 @@ function Root() {
     InterSemi: require("@expo-google-fonts/inter/600SemiBold/Inter_600SemiBold.ttf"),
   });
   const { dark, ready } = useTheme();
-  const backgroundColor = dark ? "#101723" : "#FFF4E6";
+  const backgroundColor = dark ? "#101723" : "#F5F6F8";
   const [launch, setLaunch] = useState(true);
   useEffect(() => {
     const timer = setTimeout(() => setLaunch(false), 1300);

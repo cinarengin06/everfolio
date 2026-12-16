@@ -39,6 +39,7 @@ export async function pdfPhotos(
   covers: Record<string, string | number>,
   sources?: ReadonlyMap<string, string[]>,
   maxPhotos = Infinity,
+  dimension = 1440,
 ) {
   const photos = new Map<string, string[]>();
   let size = 0;
@@ -55,8 +56,8 @@ export async function pdfPhotos(
       const uri =
         typeof source === "number" ? Asset.fromModule(source).uri : source;
       const context = ImageManipulator.manipulate(uri, {
-        maxWidth: 1440,
-        maxHeight: 1440,
+        maxWidth: dimension,
+        maxHeight: dimension,
       });
       try {
         const image = await context.renderAsync();

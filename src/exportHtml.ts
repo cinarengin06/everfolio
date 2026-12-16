@@ -1,7 +1,7 @@
 import type { Moment } from "./auth";
 import { displayDate } from "./timeline";
 export const portfolioPalettes = [
-  { ink: "#0F2B4C", accent: "#A5372F", cover: "#FFF4E6" },
+  { ink: "#0F2B4C", accent: "#A5372F", cover: "#F5F6F8" },
   { ink: "#193C33", accent: "#267D78", cover: "#E8F4ED" },
   { ink: "#563D29", accent: "#A86D43", cover: "#FFE4D3" },
 ] as const;

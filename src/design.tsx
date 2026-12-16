@@ -16,7 +16,7 @@ import {
 import type { ReactNode } from "react";
 import { useRef, useEffect } from "react";
 export const headingFont = "NunitoBlack";
-export const lift = { boxShadow: "0 5px 13px rgba(117, 70, 22, 0.105)" };
+export const lift = { boxShadow: "0 5px 13px rgba(27, 45, 70, 0.105)" };
 export const tones = [
   ["#FFF6EC", "#983621", "#FF704E"],
   ["#E8F1F7", "#2D607F", "#489AD3"],
@@ -31,7 +31,7 @@ export const tokens = {
   gold: "#FFD166",
   peach: "#FFB27D",
   secondary: "#64748B",
-  ivory: "#FFF4E6",
+  ivory: "#F5F6F8",
   slate: "#E9EEF6",
   coral: "#FF6F61",
   text: "#343434",
@@ -40,13 +40,13 @@ export const tokens = {
   radius: 18,
 };
 const light = {
-  bg: "#FFF8F0",
+  bg: "#F5F6F8",
   ink: tokens.navy,
   body: "#303D4B",
-  card: "#FFFCF8",
+  card: "#FFFFFF",
   sub: "#526177",
-  line: "#F1E2D1",
-  soft: "#FFECE1",
+  line: "#DFE3EA",
+  soft: "#EAEFF5",
   accent: "#B43C25",
   danger: "#99382D",
 };

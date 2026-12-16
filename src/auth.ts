@@ -36,6 +36,9 @@ export type SavedPortfolio = {
   created_at: string;
 };
 export type PublishedPortfolio = {
+  gallery?: string[];
+  thumbnail?: string | null;
+  theme?: number;
   id: string;
   title: string;
   description: string;
@@ -81,7 +84,12 @@ export type Database = {
       published_portfolios: Table<
         PublishedPortfolio,
         Omit<PublishedPortfolio, "published_at">,
-        Partial<Pick<PublishedPortfolio, "title" | "description">>
+        Partial<
+          Pick<
+            PublishedPortfolio,
+            "title" | "description" | "gallery" | "thumbnail" | "theme"
+          >
+        >
       >;
       portfolio_votes: Table<
         { portfolio_id: string; voter_id: string; value: number },

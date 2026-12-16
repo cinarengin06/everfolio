@@ -21,7 +21,7 @@
         {
           "image": "./assets/brand/splash.png",
           "imageWidth": 196,
-          "backgroundColor": "#FFF4E6"
+          "backgroundColor": "#F5F6F8"
         }
       ]
     ],
@@ -32,7 +32,7 @@
       "package": "app.everfolio.dev",
       "adaptiveIcon": {
         "foregroundImage": "./assets/brand/adaptive.png",
-        "backgroundColor": "#FFF4E6"
+        "backgroundColor": "#F5F6F8"
       }
     },
     "userInterfaceStyle": "automatic",
