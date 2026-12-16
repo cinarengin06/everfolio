@@ -1240,18 +1240,34 @@ export function Portfolio({
             </>
           ) : (
             <>
-              {tab === 3 && <Text style={s.title}>{labels[tab]}</Text>}
               {tab === 3 && (
-                <Button
-                  primary
-                  text={l("Portfolyo oluştur", "Build a portfolio")}
-                  press={() => {
-                    setInitialId(undefined);
-                    setSavedPortfolio(undefined);
-                    build(true);
-                    top();
-                  }}
-                />
+                <View style={s.between}>
+                  <Text style={s.title}>{labels[tab]}</Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={l(
+                      "Portfolyo oluştur",
+                      "Create portfolio",
+                    )}
+                    style={({ pressed }) => ({
+                      width: 46,
+                      height: 46,
+                      borderRadius: 23,
+                      backgroundColor: c.ink,
+                      alignItems: "center",
+                      justifyContent: "center",
+                      opacity: pressed ? 0.7 : 1,
+                    })}
+                    onPress={() => {
+                      setInitialId(undefined);
+                      setSavedPortfolio(undefined);
+                      build(true);
+                      top();
+                    }}
+                  >
+                    <Plus size={24} color={c.bg} strokeWidth={2} />
+                  </Pressable>
+                </View>
               )}
               {tab === 3 && (
                 <PortfolioLibrary

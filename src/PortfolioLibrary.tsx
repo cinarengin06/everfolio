@@ -1,8 +1,14 @@
+import ThumbsUp from "lucide-react-native/icons/thumbs-up";
+import ThumbsDown from "lucide-react-native/icons/thumbs-down";
+import Pencil from "lucide-react-native/icons/pencil";
+import EyeOff from "lucide-react-native/icons/eye-off";
+import BookOpen from "lucide-react-native/icons/book-open";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { AlbumArt } from "./AlbumArt";
 import { Cover } from "./Media";
 import { portfolioPalettes } from "./exportHtml";
 import { useEffect, useState } from "react";
-import { Text, View, Pressable } from "react-native";
+import { Text, View, Pressable, Modal, ScrollView } from "react-native";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
   Database,
@@ -11,6 +17,58 @@ import type {
   SavedPortfolio,
 } from "./auth";
 import { Button, Field, useDesign, Loading } from "./design";
+
+function PortfolioCard({
+  title,
+  description,
+  meta,
+  theme = 0,
+  image,
+  onOpen,
+}: {
+  title: string;
+  description: string;
+  meta: string;
+  theme?: number;
+  image?: string | number;
+  onOpen: () => void;
+}) {
+  const { s } = useDesign();
+  const palette = portfolioPalettes[theme] ?? portfolioPalettes[0];
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={title + ", " + meta}
+      onPress={onOpen}
+      style={({ pressed }) => ({ gap: 12, opacity: pressed ? 0.76 : 1 })}
+    >
+      <View style={s.row}>
+        <View
+          style={{
+            backgroundColor: palette.cover,
+            borderRadius: 14,
+            padding: 11,
+          }}
+        >
+          <BookOpen color={palette.ink} size={23} />
+        </View>
+        <View style={{ flex: 1, gap: 3 }}>
+          <Text style={s.heading} numberOfLines={2}>
+            {title}
+          </Text>
+          <Text style={s.meta}>{meta}</Text>
+        </View>
+        <Text style={[s.meta, { fontSize: 24 }]}>›</Text>
+      </View>
+      {!!description.trim() && (
+        <Text style={[s.body, { lineHeight: 23 }]} numberOfLines={4}>
+          {description.trim()}
+        </Text>
+      )}
+      {!!image && <Cover category="memory" height={190} uri={image} />}
+    </Pressable>
+  );
+}
 
 export function PortfolioLibrary({
   db,
@@ -33,7 +91,9 @@ export function PortfolioLibrary({
   open: (portfolio: SavedPortfolio) => void;
   moments: Moment[];
 }) {
-  const { s } = useDesign();
+  const { s, c } = useDesign();
+  const [reading, read] = useState<PublishedPortfolio>();
+  const close = () => read(undefined);
   const l = (a: string, b: string) => (tr ? a : b);
   const [feed, setFeed] = useState(publicOnly);
   const [mine, setMine] = useState<SavedPortfolio[]>([]);
@@ -45,6 +105,7 @@ export function PortfolioLibrary({
   const [draft, setDraft] =
     useState<Pick<PublishedPortfolio, "id" | "title" | "description">>();
   const [loading, wait] = useState(true);
+  const [removing, setRemoving] = useState<string>();
   const [saving, setSaving] = useState(false);
   const [error, fail] = useState(false);
   const [revision, refresh] = useState(0);
@@ -111,7 +172,7 @@ export function PortfolioLibrary({
       setMine(saved);
       setPages(published);
       const own =
-        feed && uid && published.length
+        uid && published.length
           ? (
               await db
                 .from("portfolio_votes")
@@ -163,30 +224,114 @@ export function PortfolioLibrary({
       setSaving(false);
     }
   }
+  const footer = [
+    s.row,
+    { borderTopWidth: 1, borderTopColor: c.line, paddingTop: 6, gap: 4 },
+  ];
+  function reactions(p: PublishedPortfolio) {
+    if (!db) return null;
+    return ([1, -1] as const).map((value) => {
+      const Icon = value === 1 ? ThumbsUp : ThumbsDown;
+      const active = votes[p.id] === value;
+      const color = active ? c.accent : c.sub;
+      const count = scores[p.id]?.[value === 1 ? "likes" : "dislikes"] ?? 0;
+      const label =
+        value === 1 ? l("Beğen", "Like") : l("Beğenmedim", "Dislike");
+      return (
+        <Pressable
+          key={value}
+          accessibilityRole="button"
+          accessibilityLabel={label + ", " + count}
+          accessibilityState={{ selected: active }}
+          disabled={saving || !uid}
+          style={({ pressed }) => [
+            s.row,
+            {
+              minHeight: 44,
+              paddingHorizontal: 12,
+              borderRadius: 22,
+              backgroundColor: active || pressed ? c.soft : "transparent",
+            },
+          ]}
+          onPress={() =>
+            void update(async () => {
+              const table = db.from("portfolio_votes");
+              if (votes[p.id] === value)
+                await table
+                  .delete()
+                  .eq("portfolio_id", p.id)
+                  .eq("voter_id", uid)
+                  .throwOnError();
+              else if (votes[p.id])
+                await table
+                  .update({ value })
+                  .eq("portfolio_id", p.id)
+                  .eq("voter_id", uid)
+                  .throwOnError();
+              else
+                await table
+                  .insert({ portfolio_id: p.id, value })
+                  .throwOnError();
+            })
+          }
+        >
+          <Icon size={19} color={color} fill={active ? color : "none"} />
+          <Text style={[s.label, { color }]}>{count}</Text>
+        </Pressable>
+      );
+    });
+  }
   return (
     <View style={s.stack}>
-      <View style={s.wrap}>
-        {!publicOnly && (
-          <Button
-            text={l("Portfolyolarım", "My portfolios")}
-            primary={!feed}
-            press={() => {
-              setFeed(false);
-              setDraft(undefined);
-            }}
-          />
-        )}
-        {!!db && (
-          <Button
-            text={l("Herkese Açık Portfolyolar", "Public portfolios")}
-            primary={feed}
-            press={() => {
-              setFeed(true);
-              setDraft(undefined);
-            }}
-          />
-        )}
-      </View>
+      {!publicOnly && !!db && (
+        <View
+          accessibilityRole="tablist"
+          style={{
+            flexDirection: "row",
+            backgroundColor: c.soft,
+            padding: 4,
+            borderRadius: 18,
+          }}
+        >
+          {[false, true].map((shared) => {
+            const active = feed === shared;
+            return (
+              <Pressable
+                key={String(shared)}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: active }}
+                onPress={() => {
+                  if (!active) {
+                    setDraft(undefined);
+                    setRemoving(undefined);
+                    setFeed(shared);
+                  }
+                }}
+                style={({ pressed }) => ({
+                  flex: 1,
+                  minHeight: 44,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  borderRadius: 14,
+                  backgroundColor: active ? c.card : "transparent",
+                  opacity: pressed ? 0.7 : 1,
+                })}
+              >
+                <Text
+                  style={[
+                    s.label,
+                    { textAlign: "center", color: active ? c.ink : c.sub },
+                  ]}
+                >
+                  {shared
+                    ? l("Paylaşılanlar", "Shared")
+                    : l("Benimkiler", "Mine")}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      )}
       {publicOnly && (
         <Text style={s.meta}>
           {l("Oy vermek için giriş yapın.", "Sign in to vote.")}
@@ -240,89 +385,99 @@ export function PortfolioLibrary({
             .join("\n\n");
           return (
             <View style={s.card} key={p.id}>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => open(p)}
-                style={[
-                  s.row,
-                  {
-                    backgroundColor: portfolioPalettes[p.settings.theme]?.cover,
-                    padding: 12,
-                    borderRadius: 16,
-                  },
-                ]}
-              >
-                <View style={{ width: "30%" }}>
-                  <Cover
-                    category="memory"
-                    height={85}
-                    uri={
-                      p.settings.photos ? covers[p.settings.ids[0]] : undefined
+              <PortfolioCard
+                title={p.title}
+                description={page?.description || excerpts}
+                theme={p.settings.theme}
+                image={
+                  p.settings.photos ? covers[p.settings.ids[0]] : undefined
+                }
+                meta={[
+                  p.settings.ids.length + " " + l("anı", "entries"),
+                  page ? l("Herkese açık", "Public") : l("Özel", "Private"),
+                ].join(" · ")}
+                onOpen={() => open(p)}
+              />
+              {!!uid &&
+                db &&
+                (page ? (
+                  <View style={footer}>
+                    {reactions(page)}
+                    <View style={{ flex: 1 }} />
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={l(
+                        "Yayını düzenle",
+                        "Edit publication",
+                      )}
+                      disabled={saving}
+                      onPress={() => setDraft({ ...page })}
+                      style={({ pressed }) => ({
+                        padding: 12,
+                        borderRadius: 22,
+                        backgroundColor: pressed ? c.soft : "transparent",
+                      })}
+                    >
+                      <Pencil size={19} color={c.sub} />
+                    </Pressable>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={l("Yayını kaldır", "Unpublish")}
+                      disabled={saving}
+                      onPress={() => setRemoving(p.id)}
+                      style={({ pressed }) => ({
+                        padding: 12,
+                        borderRadius: 22,
+                        backgroundColor: pressed ? c.soft : "transparent",
+                      })}
+                    >
+                      <EyeOff size={19} color={c.sub} />
+                    </Pressable>
+                  </View>
+                ) : (
+                  <Button
+                    disabled={saving}
+                    text={l("Herkese açık yap", "Make public")}
+                    press={() =>
+                      setDraft({
+                        id: p.id,
+                        title: p.title,
+                        description: excerpts.slice(0, 4000),
+                      })
                     }
                   />
-                </View>
-                <Text
-                  style={[
-                    s.heading,
-                    {
-                      flex: 1,
-                      color: portfolioPalettes[p.settings.theme]?.ink,
-                    },
-                  ]}
-                >
-                  {p.title}
-                </Text>
-              </Pressable>
-              <Text style={s.meta}>
-                {p.settings.ids.length} {l("anı", "entries")} ·{" "}
-                {page ? l("Herkese açık", "Public") : l("Özel", "Private")}
-                {page
-                  ? "   👍 " +
-                    (scores[p.id]?.likes ?? 0) +
-                    "   👎 " +
-                    (scores[p.id]?.dislikes ?? 0)
-                  : ""}
-              </Text>
-              <View style={s.wrap}>
-                <Button
-                  text={l("Sunumu aç", "Open presentation")}
-                  press={() => open(p)}
-                />
-                {!!uid && db && (
-                  <>
+                ))}
+              {db && page && removing === p.id && (
+                <View style={s.stack}>
+                  <Text style={s.body}>
+                    {l(
+                      "Yayın ve aldığı oylar kaldırılsın mı? Portfolyon sende kalacak.",
+                      "Remove the publication and its votes? Your portfolio will remain private.",
+                    )}
+                  </Text>
+                  <View style={s.wrap}>
                     <Button
                       disabled={saving}
-                      text={
-                        page
-                          ? l("Yayını kaldır", "Unpublish")
-                          : l("Herkese açık yap", "Make public")
-                      }
-                      press={() => {
-                        if (page)
-                          void update(async () => {
-                            await db
-                              .from("published_portfolios")
-                              .delete()
-                              .eq("id", p.id)
-                              .throwOnError();
-                          });
-                        else
-                          setDraft({
-                            id: p.id,
-                            title: p.title,
-                            description: excerpts.slice(0, 4000),
-                          });
-                      }}
+                      text={l("İptal", "Cancel")}
+                      press={() => setRemoving(undefined)}
                     />
-                    {page && (
-                      <Button
-                        text={l("Yayını düzenle", "Edit publication")}
-                        press={() => setDraft({ ...page })}
-                      />
-                    )}
-                  </>
-                )}
-              </View>
+                    <Button
+                      disabled={saving}
+                      text={l("Yayını kaldır", "Unpublish")}
+                      press={() =>
+                        void update(async () => {
+                          await db
+                            .from("published_portfolios")
+                            .delete()
+                            .eq("id", p.id)
+                            .throwOnError();
+                          setRemoving(undefined);
+                        })
+                      }
+                    />
+                  </View>
+                </View>
+              )}
               {db && draft?.id === p.id && (
                 <>
                   <Text style={s.body}>
@@ -397,54 +552,75 @@ export function PortfolioLibrary({
         feed &&
         db &&
         pages.map((p) => (
-          <View
-            style={[s.card, { borderTopWidth: 4, borderTopColor: "#FFB27D" }]}
-            key={p.id}
-          >
-            {mine.some((book) => book.id === p.id) && (
-              <Text style={s.meta}>{l("Portfolyom", "My portfolio")}</Text>
-            )}
-            <Text style={s.heading}>{p.title}</Text>
-            <Text style={s.body}>{p.description}</Text>
-            <View style={s.wrap}>
-              {([1, -1] as const).map((value) => (
-                <Button
-                  key={value}
-                  disabled={saving || !uid}
-                  primary={votes[p.id] === value}
-                  text={
-                    (value === 1
-                      ? l("👍 Beğen", "👍 Like")
-                      : l("👎 Beğenmedim", "👎 Dislike")) +
-                    " · " +
-                    (scores[p.id]?.[value === 1 ? "likes" : "dislikes"] ?? 0)
-                  }
-                  press={() =>
-                    void update(async () => {
-                      const table = db.from("portfolio_votes");
-                      if (votes[p.id] === value)
-                        await table
-                          .delete()
-                          .eq("portfolio_id", p.id)
-                          .eq("voter_id", uid)
-                          .throwOnError();
-                      else if (votes[p.id])
-                        await table
-                          .update({ value })
-                          .eq("portfolio_id", p.id)
-                          .eq("voter_id", uid)
-                          .throwOnError();
-                      else
-                        await table
-                          .insert({ portfolio_id: p.id, value })
-                          .throwOnError();
-                    })
-                  }
-                />
-              ))}
-            </View>
+          <View style={s.card} key={p.id}>
+            <PortfolioCard
+              title={p.title}
+              description={p.description}
+              theme={mine.find((book) => book.id === p.id)?.settings.theme ?? 0}
+              meta={[
+                mine.some((book) => book.id === p.id)
+                  ? l("Portfolyom", "My portfolio")
+                  : l("Herkese açık", "Public"),
+                new Date(p.published_at).toLocaleDateString(
+                  tr ? "tr-TR" : "en-US",
+                ),
+              ].join(" · ")}
+              onOpen={() => read(p)}
+            />
+            <View style={footer}>{reactions(p)}</View>
           </View>
         ))}
+      {reading && (
+        <Modal visible animationType="slide" onRequestClose={close}>
+          <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
+            <View
+              style={{
+                paddingHorizontal: 16,
+                paddingVertical: 8,
+                alignItems: "flex-start",
+              }}
+            >
+              <Button text={l("‹ Paylaşılanlar", "‹ Shared")} press={close} />
+            </View>
+            <ScrollView
+              contentContainerStyle={{
+                width: "100%",
+                maxWidth: 600,
+                alignSelf: "center",
+                padding: 16,
+                paddingBottom: 48,
+                gap: 16,
+              }}
+            >
+              <View style={[s.card, { backgroundColor: c.soft, padding: 24 }]}>
+                <Text style={[s.meta, { color: c.accent }]}>
+                  EVERFOLIO ·{" "}
+                  {new Date(reading.published_at).toLocaleDateString(
+                    tr ? "tr-TR" : "en-US",
+                  )}
+                </Text>
+                <Text style={s.title}>{reading.title}</Text>
+              </View>
+              {reading.description
+                .split(/\n\s*\n/)
+                .filter((part) => part.trim())
+                .map((part, index) => {
+                  const [heading, ...body] = part.trim().split("\n");
+                  return (
+                    <View key={index} style={s.card}>
+                      {body.length > 0 && (
+                        <Text style={s.heading}>{heading}</Text>
+                      )}
+                      <Text selectable style={s.body}>
+                        {body.length ? body.join("\n") : heading}
+                      </Text>
+                    </View>
+                  );
+                })}
+            </ScrollView>
+          </SafeAreaView>
+        </Modal>
+      )}
       {!loading && !error && (feed ? !pages.length : !mine.length) && (
         <View style={s.card}>
           <AlbumArt />

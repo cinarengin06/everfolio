@@ -1,3 +1,7 @@
+import MonitorUp from "lucide-react-native/icons/monitor-up";
+import FileUp from "lucide-react-native/icons/file-up";
+import Printer from "lucide-react-native/icons/printer";
+import Pencil from "lucide-react-native/icons/pencil";
 import { loadPdfPhotoSources, pdfPhotos } from "./pdfPhotos";
 import { useEffect, useState } from "react";
 import { View, Text, Platform, ScrollView, Pressable } from "react-native";
@@ -373,51 +377,6 @@ export function Builder({
           {title}
         </Text>
       </View>
-      {preview ? (
-        <View style={s.stack}>
-          <Button
-            primary
-            disabled={busy || !selected.length}
-            text={
-              Platform.OS === "web"
-                ? tr
-                  ? "Dijital sunumu indir"
-                  : "Download presentation"
-                : tr
-                  ? "Dijital sunumu paylaş"
-                  : "Share digital presentation"
-            }
-            press={() => ask("digital")}
-          />
-          <View style={s.wrap}>
-            <Button
-              disabled={busy || !selected.length}
-              text={
-                Platform.OS === "web"
-                  ? tr
-                    ? "PDF kaydet"
-                    : "Save PDF"
-                  : tr
-                    ? "PDF paylaş"
-                    : "Share PDF"
-              }
-              press={() => ask("pdf")}
-            />
-            <Button
-              disabled={busy}
-              text={tr ? "Düzenle" : "Edit"}
-              press={() => show(false)}
-            />
-          </View>
-          {!!error && (
-            <Text accessibilityRole="alert" style={{ color: c.danger }}>
-              {error}
-            </Text>
-          )}
-        </View>
-      ) : (
-        actions
-      )}
       {!preview ? (
         <>
           {chips(purposes, title, (i) => setTitle(purposes[i]))}
@@ -697,28 +656,104 @@ export function Builder({
                 ? "A4 · Fotoğrafsız PDF"
                 : "A4 · PDF without photos"}
           </Text>
-          <Button
-            primary
-            text={tr ? "PDF oluştur / Yazdır" : "Create PDF / Print"}
-            disabled={busy}
-            press={() => output(false)}
-          />
-          {Platform.OS !== "web" && (
-            <Button
-              text={tr ? "PDF paylaş" : "Share PDF"}
-              disabled={busy}
-              press={() => ask("pdf")}
-            />
+          <View
+            style={[
+              s.card,
+              { flexDirection: "row", paddingHorizontal: 4, gap: 0 },
+            ]}
+          >
+            {[
+              {
+                Icon: MonitorUp,
+                label: tr ? "Sunum" : "Slides",
+                hint:
+                  Platform.OS === "web"
+                    ? tr
+                      ? "Dijital sunumu indir"
+                      : "Download presentation"
+                    : tr
+                      ? "Dijital sunumu paylaş"
+                      : "Share presentation",
+                run: () => ask("digital"),
+              },
+              {
+                Icon: FileUp,
+                label:
+                  Platform.OS === "web"
+                    ? tr
+                      ? "PDF kaydet"
+                      : "Save PDF"
+                    : tr
+                      ? "PDF paylaş"
+                      : "Share PDF",
+                run: () => ask("pdf"),
+              },
+              {
+                Icon: Printer,
+                label: tr ? "Yazdır" : "Print",
+                run: () => void output(false),
+              },
+              {
+                Icon: Pencil,
+                label: tr ? "Düzenle" : "Edit",
+                run: () => show(false),
+              },
+            ].map(({ Icon, label, hint, run }) => {
+              const disabled = busy || (!selected.length && Icon !== Pencil);
+              return (
+                <Pressable
+                  key={label}
+                  accessibilityRole="button"
+                  accessibilityLabel={hint ?? label}
+                  disabled={disabled}
+                  accessibilityState={{ disabled }}
+                  onPress={run}
+                  style={({ pressed }) => ({
+                    flex: 1,
+                    alignItems: "center",
+                    gap: 7,
+                    minHeight: 54,
+                    opacity: disabled ? 0.4 : pressed ? 0.65 : 1,
+                  })}
+                >
+                  <View
+                    style={{
+                      backgroundColor: c.soft,
+                      borderRadius: 18,
+                      padding: 10,
+                    }}
+                  >
+                    <Icon size={21} color={c.accent} />
+                  </View>
+                  <Text
+                    style={[
+                      s.meta,
+                      { textAlign: "center", fontSize: 12, color: c.ink },
+                    ]}
+                  >
+                    {label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          {!!error && (
+            <Text accessibilityRole="alert" style={{ color: c.danger }}>
+              {error}
+            </Text>
           )}
         </>
       )}
-      <Button
-        primary={!preview}
-        disabled={busy || (!preview && (!selected.length || !title.trim()))}
-        text={preview ? (tr ? "Düzenle" : "Edit") : tr ? "Önizleme" : "Preview"}
-        press={() => show(!preview)}
-      />
-      {!preview && actions}
+      {!preview && (
+        <>
+          <Button
+            disabled={busy || !selected.length || !title.trim()}
+            text={tr ? "Önizleme" : "Preview"}
+            press={() => show(true)}
+          />
+          {actions}
+        </>
+      )}
       <Sheet open={!!confirm} close={() => ask(false)}>
         <Text style={s.body}>
           {confirm === "digital"
