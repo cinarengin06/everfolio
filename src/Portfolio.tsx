@@ -3,7 +3,7 @@ import FlaskConical from "lucide-react-native/icons/flask-conical";
 import Volleyball from "lucide-react-native/icons/volleyball";
 import CalendarDays from "lucide-react-native/icons/calendar-days";
 import Images from "lucide-react-native/icons/images";
-import Svg, { Defs, LinearGradient, Stop, Rect } from "react-native-svg";
+import Svg, { Path, Defs, LinearGradient, Stop, Rect } from "react-native-svg";
 import { withProfile, type ProfileFields } from "./profiles";
 import { StudentForm } from "./StudentForm";
 import { examples, demoCovers, DemoEvidence } from "./Demo";
@@ -43,7 +43,6 @@ import {
   Button,
   Sheet,
   Brand,
-  Journey,
   Fade,
   Loading,
   tones,
@@ -1125,7 +1124,6 @@ export function Portfolio({
                 </>
               ) : !complete.length && writable ? (
                 <View style={s.card}>
-                  <Journey />
                   <Text style={[s.label, { color: c.accent }]}>
                     {l("2 / 3   ·   İlk anı", "2 / 3   ·   First memory")}
                   </Text>
@@ -1147,7 +1145,6 @@ export function Portfolio({
                   )}
                 </Text>
               )}
-              {!featured && shortcuts}
               {writable && (
                 <Button
                   primary
@@ -1159,6 +1156,7 @@ export function Portfolio({
                   press={() => go(2)}
                 />
               )}
+              {!featured && shortcuts}
               {!db && (
                 <Text style={s.meta}>
                   {l(

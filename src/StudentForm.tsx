@@ -3,7 +3,7 @@ import { View, Text, Image, Platform } from "react-native";
 import * as Picker from "expo-image-picker";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import { File } from "expo-file-system";
-import { Button, Field, useDesign, Journey } from "./design";
+import { Button, Field, useDesign } from "./design";
 import type { Student } from "./auth";
 import { profileFields, type ProfileFields } from "./profiles";
 
@@ -90,7 +90,6 @@ export function StudentForm({
   }
   return (
     <View style={s.card}>
-      {first && <Journey />}
       {first && (
         <Text style={[s.label, { color: c.accent }]}>
           {l("1 / 3   ·   Öğrenci profili", "1 / 3   ·   Student profile")}

@@ -283,7 +283,7 @@ export function Brand() {
     </View>
   );
 }
-export function Journey() {
+export function Journey({ height = 120 }: { height?: number }) {
   return (
     <Image
       accessible={false}
@@ -292,7 +292,7 @@ export function Journey() {
       style={{
         width: "100%",
         maxWidth: 420,
-        aspectRatio: 2,
+        height,
         alignSelf: "center",
       }}
     />

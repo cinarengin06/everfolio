@@ -1,3 +1,4 @@
+import { useState, useEffect } from "react";
 import { Stack } from "expo-router";
 import { useFonts } from "expo-font";
 import { Image, View, useColorScheme } from "react-native";
@@ -11,26 +12,11 @@ export default function Layout() {
   });
   const dark = useColorScheme() === "dark";
   const backgroundColor = dark ? "#101723" : "#FFF4E6";
-  if (!loaded && !error)
-    return (
-      <View
-        style={{
-          flex: 1,
-          backgroundColor,
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        <Image
-          style={{ width: 196, height: 196 }}
-          source={
-            dark
-              ? require("../assets/brand/splash-dark.png")
-              : require("../assets/brand/splash.png")
-          }
-        />
-      </View>
-    );
+  const [launch, setLaunch] = useState(true);
+  useEffect(() => {
+    const timer = setTimeout(() => setLaunch(false), 1300);
+    return () => clearTimeout(timer);
+  }, []);
   return (
     <>
       <StatusBar style="auto" />
@@ -40,6 +26,29 @@ export default function Layout() {
           contentStyle: { backgroundColor },
         }}
       />
+      {(launch || (!loaded && !error)) && (
+        <View
+          accessibilityViewIsModal
+          style={{
+            position: "absolute",
+            inset: 0,
+            backgroundColor,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <Image
+            accessibilityLabel="Everfolio"
+            resizeMode="contain"
+            style={{ width: 226, height: 226 }}
+            source={
+              dark
+                ? require("../assets/brand/splash-dark.png")
+                : require("../assets/brand/splash.png")
+            }
+          />
+        </View>
+      )}
     </>
   );
 }

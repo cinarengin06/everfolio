@@ -205,6 +205,8 @@ export function Capture({
   );
   const [files, attach] = useState<Item[]>([]);
   const [saved, lock] = useState<Moment>();
+  const pendingInsert = useRef<string | undefined>(undefined);
+  const saving = useRef(false);
   const [busy, wait] = useState("");
   const [notice, tell] = useState("");
   const [category, select] = useState(initial?.category ?? "memory");
@@ -513,7 +515,13 @@ export function Capture({
     }
   }
   async function save(status: string) {
-    const date = dateValue.safeParse(v("date")),
+    if (saving.current) return;
+    const rawDate = v("date").replace(
+      /^(\d{1,2})[./](\d{1,2})[./](\d{4})$/,
+      (_, day, month, year) =>
+        year + "-" + month.padStart(2, "0") + "-" + day.padStart(2, "0"),
+    );
+    const date = dateValue.safeParse(rawDate),
       link = urlValue.safeParse(v("link"));
     if (
       !target &&
@@ -527,6 +535,8 @@ export function Capture({
       );
       return;
     }
+    saving.current = true;
+    let persisted = !!saved || !!target;
     wait(l("Kaydediliyor…", "Saving…"));
     fail("");
     try {
@@ -537,7 +547,7 @@ export function Capture({
       );
       const row: Moment = saved ??
         target ?? {
-          id: initial?.id ?? randomUUID(),
+          id: initial?.id ?? (pendingInsert.current ??= randomUUID()),
           student_id: sid,
           title: v("title"),
           description: v("description"),
@@ -576,22 +586,39 @@ export function Capture({
         );
         return;
       }
-      if (initial) {
-        const { id, student_id, ...patch } = row;
-        await db
-          .from("moments")
-          .update(patch)
-          .eq("id", id)
-          .eq("student_id", student_id)
-          .select("id")
-          .single()
-          .throwOnError();
-      } else {
-        lock(row);
-        if (!target) {
+      if (!saved) {
+        if (initial) {
+          const { id, student_id, ...patch } = row;
+          await db
+            .from("moments")
+            .update(patch)
+            .eq("id", id)
+            .eq("student_id", student_id)
+            .select("id")
+            .single()
+            .throwOnError();
+        } else if (!target) {
           const { error } = await db.from("moments").insert(row);
-          if (error && error.code !== "23505") throw error;
+          if (error) {
+            if (error.code !== "23505") throw error;
+            // A previous request may have committed before its response was lost.
+            const { data: existingRow } = await db
+              .from("moments")
+              .select("*")
+              .eq("id", row.id)
+              .eq("student_id", row.student_id)
+              .single()
+              .throwOnError();
+            if (
+              existingRow.title !== row.title ||
+              existingRow.description !== row.description ||
+              existingRow.event_date !== row.event_date
+            )
+              throw error;
+          }
         }
+        persisted = true;
+        if (files.length) lock(row);
       }
       if (files.length) {
         const known = new Set(row.intelligence?.hashes ?? []);
@@ -621,15 +648,36 @@ export function Capture({
       finish();
       done(row);
     } catch (e) {
+      const err = e as { code?: string; message?: string };
+      const detail = err.message?.includes("quota_exceeded")
+        ? l("Aile kotası doldu.", "Family quota exceeded.")
+        : err.message?.includes("moments_event_date_check") ||
+            err.code === "22008"
+          ? l(
+              "Tarihi kontrol edin veya boş bırakın.",
+              "Check the date or leave it blank.",
+            )
+          : err.code === "42501"
+            ? l("Bu işlem için erişim izni yok.", "Permission denied.")
+            : err.code === "23505"
+              ? l(
+                  "Bu anı daha önce kaydedilmiş olabilir. Hikâyem bölümünü kontrol edin.",
+                  "This memory may already be saved. Check the timeline.",
+                )
+              : l(
+                  "Bağlantınızı kontrol edip tekrar deneyin.",
+                  "Check your connection and retry.",
+                );
       fail(
-        (e as Error).message?.includes("quota_exceeded")
-          ? l("Aile kotası doldu.", "Family quota exceeded.")
-          : l(
-              "Kayıt tamamlanamadı. Tekrar deneyin.",
-              "Save incomplete. Retry.",
-            ),
+        (persisted
+          ? l(
+              "Anı kayıtlı. Ekler tamamlanamadı. ",
+              "Memory saved. Attachments incomplete. ",
+            )
+          : l("Anı kaydedilemedi. ", "Could not save memory. ")) + detail,
       );
     } finally {
+      saving.current = false;
       wait("");
     }
   }
@@ -808,7 +856,7 @@ export function Capture({
           {notice}
         </Text>
       )}
-      {!!error && (
+      {!!error && (!review || !!saved) && (
         <Text accessibilityRole="alert" style={{ color: c.danger }}>
           {error}
         </Text>
@@ -884,8 +932,8 @@ export function Capture({
               {field(
                 "date",
                 l(
-                  "Tarih · 2026, 2026-05 veya 2026-05-12",
-                  "Date · YYYY, YYYY-MM or YYYY-MM-DD",
+                  "Tarih (isteğe bağlı) · 12.05.2026, 2026-05-12, 2026-05 veya 2026",
+                  "Optional date · YYYY, YYYY-MM or YYYY-MM-DD",
                 ),
               )}
               {analysis && !v("date") && (
@@ -938,6 +986,14 @@ export function Capture({
                   />
                 </View>
               )}
+              {!!error && (
+                <Text
+                  accessibilityRole="alert"
+                  style={[s.body, { color: c.danger }]}
+                >
+                  {error}
+                </Text>
+              )}
               <Button
                 primary
                 disabled={!!duplicateRow && !target && merge !== "new"}
@@ -969,7 +1025,7 @@ export function Capture({
       {saved && !busy && (
         <Button
           primary
-          text={l("Tekrar dene", "Retry")}
+          text={l("Ekleri yeniden dene", "Retry attachments")}
           press={() => save(saved.status)}
         />
       )}

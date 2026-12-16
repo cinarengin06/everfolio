@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { useEffect, useState } from "react";
 import {
   AppState,
+  useWindowDimensions,
   Platform,
   Pressable,
   ScrollView,
@@ -16,7 +17,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { client } from "../src/client";
-import { PortfolioLibrary } from "../src/PortfolioLibrary";
+
 import { Portfolio } from "../src/Portfolio";
 
 import { authenticate, logout, signInError } from "../src/auth";
@@ -35,7 +36,8 @@ export default function Home() {
     body: ds.body,
   };
   const { t, i18n } = useTranslation();
-  const [browse, setBrowse] = useState(false);
+  const { height, width, fontScale } = useWindowDimensions();
+  const compact = height < 735 || width < 360 || fontScale > 1.15;
   const [uid, setUid] = useState("");
   const [signed, setSigned] = useState<boolean | null>(client ? null : false);
   const [email, setEmail] = useState("");
@@ -140,32 +142,6 @@ export default function Home() {
     return (
       <Family key={uid} db={client} uid={uid} exit={submit} authError={error} />
     );
-  if (browse && client && signed === false)
-    return (
-      <SafeAreaView style={s.page}>
-        <ScrollView contentContainerStyle={{ gap: 18, padding: 20 }}>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setBrowse(false)}
-            style={{ paddingVertical: 14 }}
-          >
-            <Text style={s.link}>
-              {tr ? "← Girişe dön" : "← Back to sign in"}
-            </Text>
-          </Pressable>
-          <PortfolioLibrary
-            publicOnly
-            db={client}
-            studentId=""
-            uid=""
-            tr={tr}
-            moments={[]}
-            localBooks={[]}
-            open={() => {}}
-          />
-        </ScrollView>
-      </SafeAreaView>
-    );
   if (demo && signed === false)
     return (
       <Portfolio
@@ -194,7 +170,8 @@ export default function Home() {
       <ScrollView
         automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={s.content}
+        contentContainerStyle={[s.content, { gap: compact ? 8 : 12 }]}
+        keyboardDismissMode="on-drag"
       >
         <View style={s.row}>
           <Brand />
@@ -208,15 +185,25 @@ export default function Home() {
 
         <Text
           accessibilityRole="header"
-          style={[s.title, { textAlign: "center", fontSize: 30 }]}
+          style={[
+            s.title,
+            { textAlign: "center", fontSize: compact ? 22 : 26 },
+          ]}
         >
           {waiting ? t("code") : t(signed ? "home" : "title")}
         </Text>
-        {!waiting && <Journey />}
+        {!waiting && !compact && (
+          <Journey height={Math.min(160, height * 0.17)} />
+        )}
         {signed === null ? (
           <Loading label={t("loading")} />
         ) : (
-          <Text style={s.body}>
+          <Text
+            style={[
+              s.body,
+              { textAlign: "center", fontSize: 15, lineHeight: 21 },
+            ]}
+          >
             {t(waiting ? "checkLink" : "body", {
               email: email.trim(),
             })}
@@ -242,6 +229,7 @@ export default function Home() {
                   : (v) => setCode(v.replace(/\D/g, "").slice(0, 6))
               }
               maxLength={waiting ? 6 : 254}
+              textContentType={waiting ? "oneTimeCode" : "emailAddress"}
               autoCorrect={false}
               autoCapitalize="none"
               keyboardType={code === undefined ? "email-address" : "number-pad"}
@@ -276,28 +264,15 @@ export default function Home() {
             </Text>
           </Pressable>
         )}
-        {signed === false && client && (
-          <Pressable
-            accessibilityRole="button"
-            disabled={busy}
-            onPress={() => setBrowse(true)}
-            style={{ paddingVertical: 10 }}
-          >
-            <Text style={[s.link, { textAlign: "center" }]}>
-              {tr ? "Herkese Açık Portfolyolar" : "Public portfolios"}
-            </Text>
-          </Pressable>
-        )}
-        {signed === false && (
+        {signed === false && !waiting && (
           <Pressable
             accessibilityRole="button"
             disabled={busy}
             onPress={() => openDemo(true)}
+            style={{ minHeight: 48, justifyContent: "center" }}
           >
-            <Text style={[s.link, { textAlign: "center" }]}>
-              {tr
-                ? "Giriş yapmadan demoyu dene"
-                : "Try the demo without signing in"}
+            <Text style={[s.link, { textAlign: "center", color: c.accent }]}>
+              {tr ? "Demo Sürüm" : "Demo"}
             </Text>
           </Pressable>
         )}
@@ -335,8 +310,10 @@ const shared = StyleSheet.create({
     width: "100%",
     maxWidth: 520,
     alignSelf: "center",
-    padding: 20,
-    gap: 16,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    flexGrow: 1,
+    justifyContent: "center",
   },
   row: {
     flexDirection: "row",
