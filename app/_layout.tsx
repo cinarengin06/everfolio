@@ -80,7 +80,7 @@ function Root() {
             </Svg>
           </View>
           <Image
-            accessibilityLabel="Everfolio. Little moments. Lasting memories."
+            accessibilityLabel="Everfolio. Moments that last forever."
             resizeMode="contain"
             style={{ width: "84%", maxWidth: 320, aspectRatio: 1 }}
             source={

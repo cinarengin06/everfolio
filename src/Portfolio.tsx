@@ -535,7 +535,7 @@ export function Portfolio({
                     color: c.ink,
                   }}
                 >
-                  Little moments. Lasting memories.
+                  Moments that last forever.
                 </Text>
               )}
             </View>
