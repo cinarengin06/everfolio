@@ -1,3 +1,6 @@
+import Trophy from "lucide-react-native/icons/trophy";
+import FlaskConical from "lucide-react-native/icons/flask-conical";
+import Volleyball from "lucide-react-native/icons/volleyball";
 import CalendarDays from "lucide-react-native/icons/calendar-days";
 import Images from "lucide-react-native/icons/images";
 import Svg, { Defs, LinearGradient, Stop, Rect } from "react-native-svg";
@@ -44,6 +47,7 @@ import {
   Fade,
   Loading,
   tones,
+  yearColors,
   Tile,
   lift,
   tokens,
@@ -62,10 +66,10 @@ const kinds = {
   activity: ["Etkinlik", "Activity", Palette, "#F8DDD3", "#A54432"],
   memory: ["Anı", "Memory", BookOpen, "#E7E4FA", "#6454A1"],
 } as const;
-function storyTitle(name: string) {
+function possessive(name: string) {
   const lower = name.toLocaleLowerCase("tr");
   const v = lower.match(/[aeıioöuü]/g)?.pop();
-  if (!v) return name + " · Hikâyem";
+  if (!v) return name + " ·";
   const suffix = "aı".includes(v)
     ? "ın"
     : "ei".includes(v)
@@ -73,9 +77,7 @@ function storyTitle(name: string) {
       : "ou".includes(v)
         ? "un"
         : "ün";
-  return (
-    name + "’" + (/[aeıioöuü]$/.test(lower) ? "n" : "") + suffix + " hikâyesi"
-  );
+  return name + "’" + (/[aeıioöuü]$/.test(lower) ? "n" : "") + suffix;
 }
 type Props = {
   db: SupabaseClient<Database> | null;
@@ -138,7 +140,7 @@ export function Portfolio({
   const [problem, issue] = useState(false);
   const [captureActive, retain] = useState(false);
   const labels = tr
-    ? ["Ana sayfa", "Hikâyem", "Ekle", "Portfolyo", "Profil"]
+    ? ["Ana Sayfa", "Hikâyem", "Ekle", "Portfolyo", "Profil"]
     : ["Home", "Timeline", "Add", "Portfolio", "Profile"];
   const icons = [House, BookOpen, Plus, Layers, CircleUserRound];
   const all = db
@@ -298,10 +300,12 @@ export function Portfolio({
           { padding: 8, gap: 12, opacity: pressed ? 0.75 : 1 },
         ]}
       >
-        <View style={{ width: "36%" }}>{cover(x, 100)}</View>
+        <View style={{ width: "42%" }}>{cover(x, 96)}</View>
         <View style={{ flex: 1, gap: 4, paddingVertical: 4 }}>
-          <Text style={s.label}>{x.title}</Text>
-          <Text style={[s.meta, { fontSize: 12, color: c.accent }]}>
+          <Text style={[s.label, { fontFamily: "NunitoBlack", fontSize: 16 }]}>
+            {x.title}
+          </Text>
+          <Text style={[s.meta, { fontSize: 12, color: c.sub }]}>
             {x.status === "draft" ? l("Taslak · ", "Draft · ") : ""}
             {displayDate(x.event_date, tr)}
           </Text>
@@ -309,7 +313,6 @@ export function Portfolio({
             {x.description || kind(x)[tr ? 0 : 1]}
           </Text>
         </View>
-        <ChevronRight size={15} color={c.sub} />
       </Pressable>
     );
   }
@@ -350,16 +353,62 @@ export function Portfolio({
       contentContainerStyle={{ gap: 7 }}
     >
       {["", ...Object.keys(kinds)].map((k) => (
-        <Button
+        <Pressable
           key={k}
-          text={
-            k ? kinds[k as keyof typeof kinds][tr ? 0 : 1] : l("Tümü", "All")
-          }
-          primary={category === k}
-          press={() => filter(k)}
-        />
+          accessibilityRole="button"
+          accessibilityState={{ selected: category === k }}
+          onPress={() => filter(k)}
+          style={{ minHeight: 48, justifyContent: "center" }}
+        >
+          <Text
+            style={[
+              s.label,
+              {
+                paddingHorizontal: 14,
+                paddingVertical: 9,
+                fontSize: 14,
+                overflow: "hidden",
+                borderRadius: 19,
+                backgroundColor:
+                  category === k
+                    ? category === "certificate"
+                      ? "#68B0D8"
+                      : tokens.coral
+                    : c.soft,
+                color: category === k ? tokens.navy : c.ink,
+              },
+            ]}
+          >
+            {k ? kinds[k as keyof typeof kinds][tr ? 0 : 1] : l("Tümü", "All")}
+          </Text>
+        </Pressable>
       ))}
     </ScrollView>
+  );
+  const shortcuts = (
+    <View style={[s.wrap, { alignItems: "stretch" }]}>
+      {(
+        [
+          [CalendarDays, l("Zaman Çizelgesi", "Timeline"), ""],
+          [Images, l("Anılar", "Memories"), "memory"],
+          [Trophy, l("Başarılar", "Certificates"), "certificate"],
+          [FlaskConical, l("Projeler", "Projects"), "project"],
+          [Volleyball, l("Etkinlikler", "Activities"), "activity"],
+          [Layers, l("Portfolyo", "Portfolio"), "portfolio"],
+        ] as const
+      ).map(([Icon, label, key], i) => (
+        <Tile
+          key={key}
+          index={i}
+          label={label}
+          icon={<Icon size={32} strokeWidth={2.1} color={tones[i][2]} />}
+          press={() => {
+            go(key === "portfolio" ? 3 : 1);
+            if (key !== "portfolio") filter(key);
+          }}
+        />
+      ))}
+    </View>
   );
   const selectStudent = (x: Student) => {
     open("");
@@ -372,56 +421,111 @@ export function Portfolio({
   };
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
+      {c.ink === tokens.navy && (
+        <View pointerEvents="none" style={{ position: "absolute", inset: 0 }}>
+          <Svg width="100%" height="100%">
+            <Defs>
+              <LinearGradient id="paper" x1="0%" y1="0%" x2="0%" y2="100%">
+                <Stop offset="0" stopColor="#FFFAF6" />
+                <Stop offset=".66" stopColor="#FFF5E9" />
+                <Stop offset="1" stopColor="#FFECD5" />
+              </LinearGradient>
+            </Defs>
+            <Rect width="100%" height="100%" fill="url(#paper)" />
+          </Svg>
+        </View>
+      )}
       <ScrollView
         ref={ref}
         automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
-          gap: 16,
-          padding: 20,
+          gap: 10,
+          paddingHorizontal: 16,
+          paddingTop: 8,
           paddingBottom: 48,
           maxWidth: 600,
           width: "100%",
           alignSelf: "center",
         }}
       >
-        <View style={s.between}>
-          <Brand />
-          <View style={s.row}>
-            {!db && (
+        {tab !== 1 && !item && (
+          <View style={s.between}>
+            <Brand />
+            <View style={s.row}>
+              {!db && (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={exit}
+                  style={{ paddingVertical: 14 }}
+                >
+                  <Text style={s.meta}>{l("Demo · Çık", "Exit demo")}</Text>
+                </Pressable>
+              )}
               <Pressable
                 accessibilityRole="button"
-                onPress={exit}
-                style={{ paddingVertical: 14 }}
+                accessibilityLabel={labels[4]}
+                style={{
+                  minWidth: 48,
+                  minHeight: 48,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+                onPress={() => go(4)}
               >
-                <Text style={s.meta}>{l("Demo · Çık", "Exit demo")}</Text>
+                {current?.photo_jpeg ? (
+                  <Image
+                    source={{
+                      uri: "data:image/jpeg;base64," + current.photo_jpeg,
+                    }}
+                    style={{ width: 36, height: 36, borderRadius: 18 }}
+                  />
+                ) : (
+                  <CircleUserRound color={c.ink} strokeWidth={1.5} size={26} />
+                )}
               </Pressable>
-            )}
+            </View>
+          </View>
+        )}
+        {tab === 1 && !item && current && (
+          <View style={s.row}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={labels[0]}
+              onPress={() => go(0)}
+              style={{ minWidth: 48, minHeight: 48, justifyContent: "center" }}
+            >
+              <ArrowLeft size={23} color={c.ink} />
+            </Pressable>
+            <Text
+              style={[
+                s.heading,
+                { flex: 1, textAlign: "center", fontSize: 20 },
+              ]}
+            >
+              {category
+                ? kinds[category as keyof typeof kinds]?.[tr ? 0 : 1]
+                : l(
+                    possessive(current.display_name) + " Zaman Çizelgesi",
+                    current.display_name + "’s Timeline",
+                  )}
+            </Text>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={labels[4]}
+              onPress={() => go(4)}
               style={{
                 minWidth: 48,
                 minHeight: 48,
                 alignItems: "center",
                 justifyContent: "center",
               }}
-              onPress={() => go(4)}
             >
-              {current?.photo_jpeg ? (
-                <Image
-                  source={{
-                    uri: "data:image/jpeg;base64," + current.photo_jpeg,
-                  }}
-                  style={{ width: 36, height: 36, borderRadius: 18 }}
-                />
-              ) : (
-                <CircleUserRound color={c.ink} strokeWidth={1.5} size={26} />
-              )}
+              <CircleUserRound color={c.ink} />
             </Pressable>
           </View>
-        </View>
-        {tab < 2 && !item && current && (
+        )}
+        {tab === 1 && !item && current && (
           <View style={s.row}>
             <Pressable
               accessibilityRole="button"
@@ -694,6 +798,7 @@ export function Portfolio({
               <View style={{ ...lift, borderRadius: 22, overflow: "hidden" }}>
                 {cover(item, 270)}
               </View>
+              <Text style={s.title}>{item.title}</Text>
               <View style={s.wrap}>
                 <Text
                   style={[
@@ -714,7 +819,6 @@ export function Portfolio({
               <Text style={s.meta}>
                 {displayDate(item.event_date, tr)} · {chapter(item)}
               </Text>
-              <Text style={s.title}>{item.title}</Text>
               <Text style={s.body}>{item.description}</Text>
               {!db &&
                 localFiles[item.id]?.map((f) => <Preview key={f.uri} {...f} />)}
@@ -804,18 +908,38 @@ export function Portfolio({
             </>
           ) : tab === 0 ? (
             <>
-              <View style={{ gap: 4 }}>
-                <Text style={s.title}>
-                  {tr
-                    ? storyTitle(current.display_name)
-                    : current.display_name + "’s story"}
-                </Text>
-                <Text style={s.body}>
-                  {l(
-                    "Anılar, ilkler ve küçük zaferler bir arada.",
-                    "Memories, firsts and little victories together.",
-                  )}
-                </Text>
+              <View>
+                <View style={s.between}>
+                  <Text style={[s.title, { flexShrink: 1 }]}>
+                    {l("Merhaba 👋", "Hello 👋")}
+                  </Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => present("year")}
+                    style={[s.row, { minHeight: 48, flexShrink: 1 }]}
+                  >
+                    <Text style={[s.meta, { flexShrink: 1 }]}>
+                      {sessionYear || l("Tüm yıllar", "All years")}
+                    </Text>
+                    <ChevronDown size={15} color={c.sub} />
+                  </Pressable>
+                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={l("Öğrenciyi değiştir", "Switch student")}
+                  onPress={() => present("student")}
+                  style={[s.row, { minHeight: 48 }]}
+                >
+                  <Text style={[s.body, { flex: 1, lineHeight: 21 }]}>
+                    {tr
+                      ? possessive(current.display_name) +
+                        " anılarını, başarılarını ve gelişim yolculuğunu birlikte biriktirelim."
+                      : "Collect " +
+                        current.display_name +
+                        "’s memories, achievements and milestones."}
+                  </Text>
+                  <ChevronDown size={17} color={c.sub} />
+                </Pressable>
               </View>
               {featured ? (
                 <>
@@ -824,7 +948,7 @@ export function Portfolio({
                     onPress={() => view(featured)}
                     style={({ pressed }) => ({
                       ...lift,
-                      minHeight: 216,
+                      minHeight: 214,
                       justifyContent: "flex-end",
                       backgroundColor: tokens.navy,
                       borderRadius: 24,
@@ -852,18 +976,18 @@ export function Portfolio({
                               id="shade"
                               x1="0%"
                               y1="0%"
-                              x2="0%"
-                              y2="100%"
+                              x2="100%"
+                              y2="0%"
                             >
                               <Stop
                                 offset="0"
-                                stopColor="#07192F"
+                                stopColor="#261B0D"
                                 stopOpacity={0}
                               />
                               <Stop
                                 offset="1"
-                                stopColor="#07192F"
-                                stopOpacity={0.9}
+                                stopColor="#261B0D"
+                                stopOpacity={0.78}
                               />
                             </LinearGradient>
                           </Defs>
@@ -871,59 +995,80 @@ export function Portfolio({
                         </Svg>
                       </View>
                     </View>
-                    <View style={[s.row, { padding: 20, paddingTop: 88 }]}>
-                      <View style={{ flex: 1, gap: 4 }}>
-                        <Text
-                          style={[
-                            s.meta,
-                            { fontFamily: "InterSemi", color: tokens.gold },
-                          ]}
-                        >
-                          {l("ÖNE ÇIKAN", "FEATURED")}
-                        </Text>
-                        <Text
-                          style={[s.heading, { color: "white", fontSize: 25 }]}
-                        >
-                          {featured.title}
-                        </Text>
-                        <Text style={[s.meta, { color: "white" }]}>
-                          {displayDate(featured.event_date, tr)}
-                        </Text>
-                      </View>
+                    <View
+                      style={{
+                        alignSelf: "flex-end",
+                        width: "52%",
+                        paddingVertical: 20,
+                        paddingHorizontal: 12,
+                        gap: 8,
+                        alignItems: "center",
+                      }}
+                    >
+                      <Svg
+                        width={50}
+                        height={28}
+                        viewBox="0 0 50 28"
+                        style={{ alignSelf: "flex-end" }}
+                      >
+                        <Path
+                          d="M8 18L6 4M19 19L26 5M30 24L43 14"
+                          fill="none"
+                          stroke="#FFD166"
+                          strokeWidth={4}
+                          strokeLinecap="round"
+                        />
+                      </Svg>
+                      <Text
+                        style={[
+                          s.heading,
+                          {
+                            textAlign: "center",
+                            color: "#FFFFFF",
+                            fontSize: 23,
+                            lineHeight: 27,
+                            textShadowColor: "#201509A8",
+                            textShadowRadius: 5,
+                            textShadowOffset: { width: 0, height: 1 },
+                          },
+                        ]}
+                      >
+                        {tr
+                          ? possessive(current.display_name) +
+                            " Yaşam Yolculuğu"
+                          : current.display_name + "’s journey"}
+                      </Text>
+                      <Text
+                        numberOfLines={2}
+                        style={[
+                          s.meta,
+                          {
+                            fontFamily: "InterSemi",
+                            color: "white",
+                            textAlign: "center",
+                            textShadowColor: "#000",
+                            textShadowRadius: 4,
+                            textShadowOffset: { width: 0, height: 1 },
+                          },
+                        ]}
+                      >
+                        {featured.title} ·{" "}
+                        {displayDate(featured.event_date, tr)}
+                      </Text>
                       <View
                         style={{
-                          backgroundColor: "white",
-                          borderRadius: 22,
-                          padding: 9,
+                          backgroundColor: "#FFFAF0",
+                          padding: 6,
+                          borderRadius: 20,
+                          alignSelf: "flex-end",
+                          marginRight: 4,
                         }}
                       >
-                        <ArrowUpRight color={tokens.navy} size={22} />
+                        <ChevronRight size={20} color={tokens.navy} />
                       </View>
                     </View>
                   </Pressable>
-                  <View style={[s.wrap, { alignItems: "stretch" }]}>
-                    {(
-                      [
-                        [CalendarDays, l("Zaman çizelgesi", "Timeline"), ""],
-                        [Images, l("Anılar", "Memories"), "memory"],
-                        [Medal, l("Belgeler", "Certificates"), "certificate"],
-                        [Orbit, l("Projeler", "Projects"), "project"],
-                        [Palette, l("Etkinlikler", "Activities"), "activity"],
-                        [Layers, l("Portfolyo", "Portfolio"), "portfolio"],
-                      ] as const
-                    ).map(([Icon, label, key], i) => (
-                      <Tile
-                        key={key}
-                        index={i}
-                        label={label}
-                        icon={<Icon size={26} color={tones[i][1]} />}
-                        press={() => {
-                          go(key === "portfolio" ? 3 : 1);
-                          if (key !== "portfolio") filter(key);
-                        }}
-                      />
-                    ))}
-                  </View>
+                  {shortcuts}
                   {recent.length > 0 && (
                     <>
                       {heading(l("Son eklenen anlar", "Recently added"), 3)}
@@ -1002,6 +1147,7 @@ export function Portfolio({
                   )}
                 </Text>
               )}
+              {!featured && shortcuts}
               {writable && (
                 <Button
                   primary
@@ -1054,7 +1200,7 @@ export function Portfolio({
             </>
           ) : (
             <>
-              <Text style={s.title}>{labels[tab]}</Text>
+              {tab === 3 && <Text style={s.title}>{labels[tab]}</Text>}
               {tab === 3 && (
                 <Button
                   primary
@@ -1166,7 +1312,34 @@ export function Portfolio({
                       {l("Eşleşen kayıt yok.", "No matching entries.")}
                     </Text>
                   )}
-                  {category === "memory" ? (
+                  {category === "certificate" ? (
+                    <View style={s.stack}>
+                      {rows.map((x) => (
+                        <Pressable
+                          key={x.id}
+                          accessibilityRole="button"
+                          style={[s.card, s.row]}
+                          onPress={() => view(x)}
+                        >
+                          {covers[x.id] ? (
+                            <View style={{ width: 64 }}>{cover(x, 62)}</View>
+                          ) : (
+                            <Trophy size={34} color="#F39A14" />
+                          )}
+                          <View style={{ flex: 1, gap: 4 }}>
+                            <Text style={s.label}>{x.title}</Text>
+                            <Text style={s.meta}>
+                              {x.status === "draft"
+                                ? l("Taslak · ", "Draft · ")
+                                : ""}
+                              {displayDate(x.event_date, tr)}
+                            </Text>
+                          </View>
+                          <ChevronRight color={c.ink} size={18} />
+                        </Pressable>
+                      ))}
+                    </View>
+                  ) : category === "memory" ? (
                     <View
                       style={[
                         s.wrap,
@@ -1211,15 +1384,15 @@ export function Portfolio({
                             top: 24,
                             bottom: 0,
                             width: 2,
-                            backgroundColor: tones[index % 6][0],
+                            backgroundColor: yearColors[index % 4],
                           }}
                         />
                         <Text
                           style={[
                             s.label,
                             {
-                              backgroundColor: tones[index % 6][0],
-                              color: tones[index % 6][1],
+                              backgroundColor: yearColors[index % 4],
+                              color: tokens.navy,
                               alignSelf: "flex-start",
                               paddingVertical: 6,
                               paddingHorizontal: 14,
@@ -1231,7 +1404,7 @@ export function Portfolio({
                           {key}
                         </Text>
                         {entries.map((x) => (
-                          <View key={x.id} style={{ paddingLeft: 26 }}>
+                          <View key={x.id} style={{ paddingLeft: 27 }}>
                             <View
                               style={{
                                 position: "absolute",
@@ -1240,7 +1413,7 @@ export function Portfolio({
                                 width: 12,
                                 height: 12,
                                 borderRadius: 6,
-                                backgroundColor: tones[index % 6][1],
+                                backgroundColor: yearColors[index % 4],
                                 borderWidth: 2,
                                 borderColor: c.bg,
                               }}
@@ -1268,7 +1441,8 @@ export function Portfolio({
             alignSelf: "center",
             borderTopWidth: 1,
             borderColor: c.line,
-            paddingVertical: 9,
+            paddingTop: 10,
+            paddingBottom: 4,
           }}
         >
           {icons.map((Icon, i) => (
@@ -1304,36 +1478,29 @@ export function Portfolio({
                         ...lift,
                         borderRadius: 32,
                         padding: 14,
-                        marginTop: -19,
+                        marginTop: -9,
                       }
                     : undefined
                 }
               >
                 <Icon
-                  color={
-                    i === 2 ? tokens.navy : tab === i ? tokens.coral : c.sub
-                  }
-                  size={i === 2 ? 26 : 22}
+                  color={i === 2 ? "white" : tab === i ? tokens.coral : c.sub}
+                  size={i === 2 ? 29 : 23}
                   strokeWidth={i === tab ? 2.5 : 1.6}
                 />
               </View>
-              <Text
-                style={{
-                  color: tab === i ? c.accent : c.sub,
-                  textAlign: "center",
-                  fontSize: 11,
-                  fontFamily: tab === i ? "InterSemi" : "InterRegular",
-                }}
-              >
-                {labels[i]}
-              </Text>
-              <View
-                style={{
-                  height: 3,
-                  width: 24,
-                  backgroundColor: i === tab ? tokens.coral : "transparent",
-                }}
-              />
+              {i !== 2 && (
+                <Text
+                  style={{
+                    color: tab === i ? c.accent : c.sub,
+                    textAlign: "center",
+                    fontSize: 11,
+                    fontFamily: tab === i ? "InterSemi" : "InterRegular",
+                  }}
+                >
+                  {labels[i]}
+                </Text>
+              )}
             </Pressable>
           ))}
         </View>

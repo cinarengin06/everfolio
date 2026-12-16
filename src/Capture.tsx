@@ -685,12 +685,12 @@ export function Capture({
           {l("3 / 3   ·   Kontrol et ve kaydet", "3 / 3   ·   Review and save")}
         </Text>
       )}
-      <Text style={s.title}>
+      <Text style={[s.heading, { textAlign: "center" }]}>
         {initial
           ? l("Kaydı düzenle", "Edit entry")
           : review
             ? l("Anı bilgileri", "Memory details")
-            : l("Bu anıyı tanıyalım", "Tell your story")}
+            : l("Yeni Anı Ekle", "Add a memory")}
       </Text>
       {!saved && !busy && (
         <View style={s.stack}>
@@ -698,14 +698,15 @@ export function Capture({
             {(
               [
                 ["gallery", "Fotoğraf", "Photo", Images, 1],
-                ["video", "Video", "Video", Video, 0],
+
                 [
                   "files",
                   "PDF / Sunum / Dosya",
                   "PDF / Slides / File",
                   FolderOpen,
-                  2,
+                  0,
                 ],
+                ["video", "Video", "Video", Video, 1],
                 ["audio", "Ses / MP3 / WAV", "Audio / MP3 / WAV", Mic, 5],
               ] as const
             ).map(([key, a, b, Icon, index]) => (
@@ -714,7 +715,7 @@ export function Capture({
                 key={key}
                 label={l(a, b)}
                 index={index}
-                icon={<Icon size={30} color={tones[index][1]} />}
+                icon={<Icon size={38} color={tones[index][2]} />}
                 press={() => void pick(key)}
               />
             ))}

@@ -1,3 +1,4 @@
+import Svg, { Path, Defs, LinearGradient, Stop } from "react-native-svg";
 import {
   useColorScheme,
   Image,
@@ -16,15 +17,16 @@ import {
 import type { ReactNode } from "react";
 import { useRef, useEffect } from "react";
 export const headingFont = "NunitoBlack";
-export const lift = { boxShadow: "0 4px 12px rgba(69, 39, 17, 0.075)" };
+export const lift = { boxShadow: "0 5px 13px rgba(117, 70, 22, 0.105)" };
 export const tones = [
-  ["#FFE3D8", "#AC4133"],
-  ["#E1EEFB", "#315C91"],
-  ["#FFF0CA", "#94560E"],
-  ["#FBE4E9", "#A93957"],
-  ["#EDE7F9", "#69559A"],
-  ["#DAF0E8", "#256958"],
+  ["#FFF6EC", "#983621", "#FF704E"],
+  ["#E8F1F7", "#2D607F", "#489AD3"],
+  ["#FFF3DA", "#875000", "#FF9E08"],
+  ["#FCEEF0", "#923552", "#F36887"],
+  ["#FFF3E8", "#644B88", "#8E78BD"],
+  ["#EFF2E7", "#246252", "#44A891"],
 ] as const;
+export const yearColors = ["#FF805F", "#65ACD4", "#FFB634", "#65ACD4"] as const;
 export const tokens = {
   navy: "#0F2B4C",
   gold: "#FFD166",
@@ -39,14 +41,14 @@ export const tokens = {
   radius: 18,
 };
 const light = {
-  bg: "#FFFAF4",
+  bg: "#FFF8F0",
   ink: tokens.navy,
-  body: tokens.text,
-  card: "#FFFFFF",
+  body: "#303D4B",
+  card: "#FFFCF8",
   sub: "#526177",
-  line: "#E4DDD1",
+  line: "#F1E2D1",
   soft: "#FFECE1",
-  accent: "#B3372D",
+  accent: "#B43C25",
   danger: "#99382D",
 };
 const night = {
@@ -65,8 +67,8 @@ export function useDesign() {
   const s = StyleSheet.create({
     title: {
       fontFamily: headingFont,
-      fontSize: 30,
-      letterSpacing: -0.9,
+      fontSize: 27,
+      letterSpacing: -0.55,
 
       color: c.ink,
     },
@@ -94,7 +96,7 @@ export function useDesign() {
       ...lift,
       borderRadius: 22,
       borderColor: c.line,
-      borderWidth: StyleSheet.hairlineWidth,
+      borderWidth: 0,
       padding: 16,
       backgroundColor: c.card,
       gap: 12,
@@ -243,7 +245,7 @@ export function Sheet({
 
 export function Brand() {
   const { c } = useDesign();
-  const dark = useColorScheme() === "dark";
+
   return (
     <View
       style={{
@@ -253,22 +255,26 @@ export function Brand() {
         flexShrink: 1,
       }}
     >
-      <Image
-        source={
-          dark
-            ? require("../assets/brand/mark-dark.png")
-            : require("../assets/brand/mark.png")
-        }
-        style={{ height: 40, width: 40 }}
-      />
+      <Svg width={34} height={34} viewBox="0 0 40 40" accessible={false}>
+        <Defs>
+          <LinearGradient id="ember" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor="#FF735A" />
+            <Stop offset="1" stopColor="#FF9B40" />
+          </LinearGradient>
+        </Defs>
+        <Path
+          fill="url(#ember)"
+          d="M35 29C28 40 9 40 4 27C-2 12 11 0 24 3C37 5 39 19 30 25C24 29 16 27 16 21C16 17 20 15 24 15C23 9 14 11 11 18C7 30 22 37 32 27Q36 25 35 29Z"
+        />
+      </Svg>
       <Text
         adjustsFontSizeToFit
         numberOfLines={1}
         style={{
           fontFamily: headingFont,
           color: c.ink,
-          fontSize: 26,
-          letterSpacing: -0.9,
+          fontSize: 27,
+          letterSpacing: -0.55,
           flexShrink: 1,
         }}
       >
@@ -322,11 +328,17 @@ export function Tile({
       onPress={press}
       style={({ pressed }) => ({
         ...lift,
-        backgroundColor: tones[index][0],
+        backgroundColor: wide
+          ? ["#FFF0DD", "#FDF0E4", "#FFF1DF", "#FCEEF0", "#FFF4E8", "#F0F1E7"][
+              index
+            ]
+          : tones[index][0],
+        borderWidth: 1,
+        borderColor: "#FFFFFFAA",
         borderRadius: 18,
         flexGrow: 1,
         flexBasis: wide ? "45%" : "29%",
-        minHeight: wide ? 99 : 86,
+        minHeight: wide ? 120 : 94,
         paddingVertical: 12,
         paddingHorizontal: 4,
         alignItems: "center",
@@ -337,10 +349,13 @@ export function Tile({
     >
       {icon}
       <Text
+        adjustsFontSizeToFit
+        numberOfLines={2}
+        minimumFontScale={0.9}
         style={{
           color: tokens.navy,
           fontFamily: "NunitoBold",
-          fontSize: wide ? 16 : 14,
+          fontSize: wide ? 16 : 13,
           textAlign: "center",
         }}
       >

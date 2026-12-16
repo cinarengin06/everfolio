@@ -205,10 +205,14 @@ export default function Home() {
             <Text style={s.link}>{tr ? "English" : "Türkçe"}</Text>
           </Pressable>
         </View>
-        {!waiting && <Journey />}
-        <Text accessibilityRole="header" style={s.title}>
-          {t(signed ? "home" : "title")}
+
+        <Text
+          accessibilityRole="header"
+          style={[s.title, { textAlign: "center", fontSize: 30 }]}
+        >
+          {waiting ? t("code") : t(signed ? "home" : "title")}
         </Text>
+        {!waiting && <Journey />}
         {signed === null ? (
           <Loading label={t("loading")} />
         ) : (
