@@ -1,16 +1,24 @@
+import { ThemeProvider, useTheme } from "../src/theme";
 import { useState, useEffect } from "react";
 import { Stack } from "expo-router";
 import { useFonts } from "expo-font";
-import { Image, View, useColorScheme } from "react-native";
+import { Image, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 export default function Layout() {
+  return (
+    <ThemeProvider>
+      <Root />
+    </ThemeProvider>
+  );
+}
+function Root() {
   const [loaded, error] = useFonts({
     NunitoBlack: require("@expo-google-fonts/nunito/900Black/Nunito_900Black.ttf"),
     NunitoBold: require("@expo-google-fonts/nunito/800ExtraBold/Nunito_800ExtraBold.ttf"),
     InterRegular: require("@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf"),
     InterSemi: require("@expo-google-fonts/inter/600SemiBold/Inter_600SemiBold.ttf"),
   });
-  const dark = useColorScheme() === "dark";
+  const { dark, ready } = useTheme();
   const backgroundColor = dark ? "#101723" : "#FFF4E6";
   const [launch, setLaunch] = useState(true);
   useEffect(() => {
@@ -19,14 +27,14 @@ export default function Layout() {
   }, []);
   return (
     <>
-      <StatusBar style="auto" />
+      <StatusBar style={dark ? "light" : "dark"} />
       <Stack
         screenOptions={{
           headerShown: false,
           contentStyle: { backgroundColor },
         }}
       />
-      {(launch || (!loaded && !error)) && (
+      {(!ready || launch || (!loaded && !error)) && (
         <View
           accessibilityViewIsModal
           style={{

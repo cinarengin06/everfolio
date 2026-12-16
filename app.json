@@ -21,11 +21,7 @@
         {
           "image": "./assets/brand/splash.png",
           "imageWidth": 196,
-          "backgroundColor": "#FFF4E6",
-          "dark": {
-            "image": "./assets/brand/splash-dark.png",
-            "backgroundColor": "#101723"
-          }
+          "backgroundColor": "#FFF4E6"
         }
       ]
     ],

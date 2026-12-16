@@ -1,6 +1,5 @@
-import Svg, { Path, Defs, LinearGradient, Stop } from "react-native-svg";
+import { useTheme } from "./theme";
 import {
-  useColorScheme,
   Image,
   ScrollView,
   ActivityIndicator,
@@ -63,7 +62,7 @@ const night = {
   danger: "#FFB3A9",
 };
 export function useDesign() {
-  const c = useColorScheme() === "dark" ? night : light;
+  const c = useTheme().dark ? night : light;
   const s = StyleSheet.create({
     title: {
       fontFamily: headingFont,
@@ -255,18 +254,16 @@ export function Brand() {
         flexShrink: 1,
       }}
     >
-      <Svg width={34} height={34} viewBox="0 0 40 40" accessible={false}>
-        <Defs>
-          <LinearGradient id="ember" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor="#FF735A" />
-            <Stop offset="1" stopColor="#FF9B40" />
-          </LinearGradient>
-        </Defs>
-        <Path
-          fill="url(#ember)"
-          d="M35 29C28 40 9 40 4 27C-2 12 11 0 24 3C37 5 39 19 30 25C24 29 16 27 16 21C16 17 20 15 24 15C23 9 14 11 11 18C7 30 22 37 32 27Q36 25 35 29Z"
-        />
-      </Svg>
+      <Image
+        accessible={false}
+        source={
+          c === night
+            ? require("../assets/brand/mark-dark.png")
+            : require("../assets/brand/mark.png")
+        }
+        style={{ width: 38, height: 38 }}
+        resizeMode="contain"
+      />
       <Text
         adjustsFontSizeToFit
         numberOfLines={1}

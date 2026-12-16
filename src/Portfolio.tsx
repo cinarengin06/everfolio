@@ -1,3 +1,4 @@
+import { modes, useTheme } from "./theme";
 import { ShareMemory } from "./ShareMemory";
 import Trophy from "lucide-react-native/icons/trophy";
 import FlaskConical from "lucide-react-native/icons/flask-conical";
@@ -104,6 +105,7 @@ export function Portfolio({
   const l = (a: string, b: string) => (tr ? a : b);
   const [local, setLocal] = useState(supplied);
   const students = db ? supplied : local;
+  const theme = useTheme();
   const [profile, setProfile] = useState<Student | "new" | null>(null);
   const [page, setPage] = useState(0),
     [selected, choose] = useState(""),
@@ -752,6 +754,54 @@ export function Portfolio({
                 />
               )}
               {children}
+              <View style={s.card}>
+                <Text style={s.heading}>{l("Ayarlar", "Settings")}</Text>
+                <Text style={s.label}>{l("Görünüm", "Appearance")}</Text>
+                <View accessibilityRole="radiogroup" style={s.wrap}>
+                  {modes.map((mode, i) => {
+                    const active = theme.mode === mode;
+                    const label = (
+                      tr
+                        ? ["Açık", "Koyu", "Sistem"]
+                        : ["Light", "Dark", "System"]
+                    )[i];
+                    return (
+                      <Pressable
+                        key={mode}
+                        accessibilityRole="radio"
+                        accessibilityLabel={label}
+                        accessibilityState={{ checked: active }}
+                        disabled={theme.saving || !theme.ready}
+                        onPress={() => theme.choose(mode)}
+                        style={{
+                          flexGrow: 1,
+                          minHeight: 46,
+                          justifyContent: "center",
+                          alignItems: "center",
+                          paddingHorizontal: 10,
+                          borderRadius: 16,
+                          backgroundColor: active ? c.ink : c.soft,
+                        }}
+                      >
+                        <Text
+                          style={[s.label, { color: active ? c.bg : c.ink }]}
+                        >
+                          {active ? "✓ " : ""}
+                          {label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                {theme.failed && (
+                  <Text accessibilityRole="alert" style={{ color: c.danger }}>
+                    {l(
+                      "Tema tercihine erişilemedi. Tekrar seçin.",
+                      "Unable to access your theme preference. Select it again.",
+                    )}
+                  </Text>
+                )}
+              </View>
               <Button
                 text={tr ? "English" : "Türkçe"}
                 press={() => void i18n.changeLanguage(tr ? "en" : "tr")}
