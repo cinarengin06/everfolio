@@ -282,6 +282,10 @@
       //   "sender_name": "Admin"
       // },
 
+      "template": {
+        "confirmation": {"subject": "Everfolio kayıt kodunuz", "content_path": "./supabase/templates/confirmation.html"},
+        "magic_link": {"subject": "Everfolio giriş kodunuz", "content_path": "./supabase/templates/magic_link.html"}
+      },
       // Uncomment to customize email template
       // "template": {
       //   "invite": {

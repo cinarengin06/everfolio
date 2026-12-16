@@ -101,8 +101,17 @@ export default function Home() {
       if (listener) auth.stopAutoRefresh();
     };
   }, []);
+  const [cooldown, tick] = useState(0);
+  useEffect(() => {
+    if (!cooldown) return;
+    const timer = setTimeout(() => tick((n) => Math.max(0, n - 1)), 1000);
+    return () => clearTimeout(timer);
+  }, [cooldown]);
   async function submit() {
-    if (!client || busy) return;
+    return request(false);
+  }
+  async function request(resend: boolean) {
+    if (!client || busy || (resend && cooldown > 0)) return;
     setBusy(true);
     setExpired(false);
     setError("");
@@ -112,10 +121,13 @@ export default function Home() {
         await authenticate(
           client.auth,
           email,
-          undefined,
+          resend ? undefined : code,
           web ? window.location.origin + "/" : Linking.createURL("/"),
         );
-        if (code === undefined) setCode("");
+        if (code === undefined || resend) {
+          setCode("");
+          tick(60);
+        }
       }
     } catch (e) {
       setError(signInError(e));
@@ -211,7 +223,7 @@ export default function Home() {
             {t("expired")}
           </Text>
         )}
-        {signed === false && !waiting && (
+        {signed === false && (
           <>
             <Text style={s.label}>{label}</Text>
             <TextInput
@@ -220,7 +232,13 @@ export default function Home() {
               editable={!!client && !busy}
               style={s.input}
               value={code ?? email}
-              onChangeText={code === undefined ? setEmail : setCode}
+              onChangeText={
+                code === undefined
+                  ? setEmail
+                  : (v) => setCode(v.replace(/\D/g, "").slice(0, 6))
+              }
+              maxLength={waiting ? 6 : 254}
+              autoCorrect={false}
               autoCapitalize="none"
               keyboardType={code === undefined ? "email-address" : "number-pad"}
               autoComplete={code === undefined ? "email" : "one-time-code"}
@@ -237,10 +255,12 @@ export default function Home() {
             {t(error)}
           </Text>
         )}
-        {signed !== null && !waiting && (
+        {signed !== null && (
           <Pressable
             accessibilityRole="button"
-            disabled={!client || busy}
+            disabled={
+              !client || busy || (waiting && !/^\d{6}$/.test(code ?? ""))
+            }
             style={[
               signed ? {} : s.action,
               (!client || busy) && { opacity: 0.6 },
@@ -248,17 +268,7 @@ export default function Home() {
             onPress={submit}
           >
             <Text style={signed ? s.link : s.white}>
-              {busy
-                ? "…"
-                : t(
-                    signed
-                      ? "exit"
-                      : code === undefined
-                        ? "sendLink"
-                        : code === undefined
-                          ? "send"
-                          : "verify",
-                  )}
+              {busy ? "…" : t(signed ? "exit" : waiting ? "verify" : "send")}
             </Text>
           </Pressable>
         )}
@@ -287,6 +297,18 @@ export default function Home() {
             </Text>
           </Pressable>
         )}
+        {waiting && (
+          <Pressable
+            accessibilityRole="button"
+            disabled={busy || cooldown > 0}
+            onPress={() => void request(true)}
+          >
+            <Text style={s.link}>
+              {t("resend")}
+              {cooldown ? " (" + cooldown + " s)" : ""}
+            </Text>
+          </Pressable>
+        )}
         {code !== undefined && (
           <Pressable
             accessibilityRole="button"
@@ -296,7 +318,7 @@ export default function Home() {
               setError("");
             }}
           >
-            <Text style={s.link}>{t("retryLink")}</Text>
+            <Text style={s.link}>{t("back")}</Text>
           </Pressable>
         )}
       </ScrollView>
