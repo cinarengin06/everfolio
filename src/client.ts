@@ -1,5 +1,5 @@
 import "react-native-url-polyfill/auto";
-import { createClient, processLock } from "@supabase/supabase-js";
+import { createClient } from "@supabase/supabase-js";
 import { Platform } from "react-native";
 import * as secure from "expo-secure-store";
 import { config, type Database } from "./auth";
@@ -15,7 +15,6 @@ export const client = env.success
         flowType: "implicit",
         detectSessionInUrl: !native,
         autoRefreshToken: true,
-        lock: processLock,
         storage: native
           ? {
               getItem: secure.getItemAsync,
