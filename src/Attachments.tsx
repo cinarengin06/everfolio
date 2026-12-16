@@ -1,6 +1,6 @@
 import { Preview } from "./Media";
 import { useDesign, Button } from "./design";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Text, View, Pressable, Linking, Platform } from "react-native";
 import { Directory, File, Paths } from "expo-file-system";
 import { randomUUID } from "expo-crypto";
@@ -16,7 +16,7 @@ type Entry = {
   mime: string;
   bytes: number;
 };
-const fileExtensions: Record<string, string> = {
+export const fileExtensions: Record<string, string> = {
   "image/jpeg": "jpg",
   "image/png": "png",
   "image/webp": "webp",
@@ -106,6 +106,9 @@ export function Attachments({
       fail(true);
     }
   }
+  useEffect(() => {
+    if (moment) void load();
+  }, [moment?.id, db]);
   async function download(item: Entry) {
     try {
       const { data, error } = await db.storage
@@ -194,7 +197,7 @@ export function Attachments({
             <Text style={s.body}>
               {item.status === "rejected"
                 ? l("Reddedildi", "Rejected")
-                : l("Tarama bekliyor", "Pending scan")}
+                : l("Ek hazır değil", "File unavailable")}
             </Text>
           )}
         </View>

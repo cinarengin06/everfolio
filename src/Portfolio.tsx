@@ -1,3 +1,4 @@
+import { ShareMemory } from "./ShareMemory";
 import Trophy from "lucide-react-native/icons/trophy";
 import FlaskConical from "lucide-react-native/icons/flask-conical";
 import Volleyball from "lucide-react-native/icons/volleyball";
@@ -16,8 +17,6 @@ import {
   Pressable,
   Linking,
   AppState,
-  Platform,
-  Share,
   Image,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -160,6 +159,7 @@ export function Portfolio({
       .slice(0, 80)
       .map((x) => x.id)
       .join(","),
+    refresh,
   );
   const covers: Record<string, string | number> = db
     ? remoteCovers
@@ -872,22 +872,14 @@ export function Portfolio({
                   moment={item}
                 />
               )}
-              {Platform.OS !== "web" && (
-                <Button
-                  text={l("Anıyı paylaş", "Share memory")}
-                  press={() => {
-                    void Share.share({
-                      message: [
-                        item.title,
-                        displayDate(item.event_date, tr),
-                        item.description,
-                      ]
-                        .filter(Boolean)
-                        .join("\n\n"),
-                    }).catch(() => issue(true));
-                  }}
-                />
-              )}
+              <ShareMemory
+                key={"share-" + item.id}
+                db={db}
+                item={item}
+                tr={tr}
+                local={localFiles[item.id]}
+                cover={covers[item.id]}
+              />
               <Button
                 text={l("Portfolyoya hazırla", "Prepare portfolio")}
                 press={() => {

@@ -2,7 +2,7 @@ import { AlbumArt } from "./AlbumArt";
 import { Cover } from "./Media";
 import { portfolioPalettes } from "./exportHtml";
 import { useEffect, useState } from "react";
-import { Text, View } from "react-native";
+import { Text, View, Pressable } from "react-native";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
   Database,
@@ -62,37 +62,23 @@ export function PortfolioLibrary({
         return;
       }
       if (!db) throw Error();
-      const myIds =
-        feed && uid
-          ? (await db.from("portfolios").select("id").throwOnError()).data.map(
-              (x) => x.id,
-            )
-          : [];
-
-      const saved = feed
-        ? []
-        : (
-            await db
-              .from("portfolios")
-              .select("*")
-              .eq("student_id", studentId)
-              .order("created_at", { ascending: false })
-              .throwOnError()
-          ).data;
+      const saved =
+        !uid || publicOnly
+          ? []
+          : (
+              await db
+                .from("portfolios")
+                .select("*")
+                .eq("student_id", studentId)
+                .order("created_at", { ascending: false })
+                .throwOnError()
+            ).data;
       const query = db
         .from("published_portfolios")
         .select("*")
         .order("published_at", { ascending: false });
       const published = feed
-        ? (
-            await (
-              myIds.length
-                ? query.not("id", "in", "(" + myIds.join(",") + ")")
-                : query
-            )
-              .limit(50)
-              .throwOnError()
-          ).data
+        ? (await query.limit(50).throwOnError()).data
         : saved.length
           ? (
               await query
@@ -103,6 +89,27 @@ export function PortfolioLibrary({
                 .throwOnError()
             ).data
           : [];
+      if (feed && saved.length) {
+        const missing = saved.filter(
+          (book) => !published.some((page) => page.id === book.id),
+        );
+        if (missing.length) {
+          const { data } = await db
+            .from("published_portfolios")
+            .select("*")
+            .in(
+              "id",
+              missing.map((book) => book.id),
+            )
+            .throwOnError();
+          published.push(...data);
+        }
+        const ids = new Set(saved.map((book) => book.id));
+        published.sort((a, b) => Number(ids.has(b.id)) - Number(ids.has(a.id)));
+      }
+      if (!active) return;
+      setMine(saved);
+      setPages(published);
       const own =
         feed && uid && published.length
           ? (
@@ -127,8 +134,6 @@ export function PortfolioLibrary({
           )
         : [];
       if (!active) return;
-      setMine(saved);
-      setPages(published);
       setVotes(Object.fromEntries(own.map((v) => [v.portfolio_id, v.value])));
       setScores(Object.fromEntries(totals));
     }
@@ -142,7 +147,7 @@ export function PortfolioLibrary({
     return () => {
       active = false;
     };
-  }, [db, studentId, feed, uid, revision, localBooks]);
+  }, [db, studentId, feed, publicOnly, uid, revision, localBooks]);
 
   async function update(action: () => Promise<unknown>) {
     if (saving) return;
@@ -235,7 +240,9 @@ export function PortfolioLibrary({
             .join("\n\n");
           return (
             <View style={s.card} key={p.id}>
-              <View
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => open(p)}
                 style={[
                   s.row,
                   {
@@ -265,7 +272,7 @@ export function PortfolioLibrary({
                 >
                   {p.title}
                 </Text>
-              </View>
+              </Pressable>
               <Text style={s.meta}>
                 {p.settings.ids.length} {l("anı", "entries")} ·{" "}
                 {page ? l("Herkese açık", "Public") : l("Özel", "Private")}
@@ -278,7 +285,7 @@ export function PortfolioLibrary({
               </Text>
               <View style={s.wrap}>
                 <Button
-                  text={l("Aç / Düzenle", "Open / Edit")}
+                  text={l("Sunumu aç", "Open presentation")}
                   press={() => open(p)}
                 />
                 {!!uid && db && (
@@ -394,6 +401,9 @@ export function PortfolioLibrary({
             style={[s.card, { borderTopWidth: 4, borderTopColor: "#FFB27D" }]}
             key={p.id}
           >
+            {mine.some((book) => book.id === p.id) && (
+              <Text style={s.meta}>{l("Portfolyom", "My portfolio")}</Text>
+            )}
             <Text style={s.heading}>{p.title}</Text>
             <Text style={s.body}>{p.description}</Text>
             <View style={s.wrap}>

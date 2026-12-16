@@ -152,7 +152,7 @@ export function Cover({
   );
 }
 type DB = SupabaseClient<Database>;
-export function useCovers(db: DB | null, ids: string) {
+export function useCovers(db: DB | null, ids: string, refresh = 0) {
   const [covers, set] = useState<Record<string, string>>({});
   useEffect(() => {
     if (!db || !ids) return;
@@ -164,9 +164,12 @@ export function useCovers(db: DB | null, ids: string) {
         .in("moment_id", ids.split(","))
         .eq("status", "ready")
         .like("mime", "image/%")
-        .limit(60);
+        .order("storage_key")
+        .limit(1000);
       const pairs = await Promise.all(
-        (data ?? []).map(async (a) => [
+        Array.from(
+          new Map((data ?? []).map((a) => [a.moment_id, a])).values(),
+        ).map(async (a) => [
           a.moment_id,
           (
             await db!.storage
@@ -183,6 +186,6 @@ export function useCovers(db: DB | null, ids: string) {
       live = false;
       clearInterval(timer);
     };
-  }, [db, ids]);
+  }, [db, ids, refresh]);
   return covers;
 }

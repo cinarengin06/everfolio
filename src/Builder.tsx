@@ -1,5 +1,5 @@
 import { loadPdfPhotoSources, pdfPhotos } from "./pdfPhotos";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { View, Text, Platform, ScrollView, Pressable } from "react-native";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
@@ -57,17 +57,37 @@ export function Builder({
     [ids, select] = useState<string[]>(
       saved?.settings.ids ?? (initialId ? [initialId] : []),
     ),
-    [preview, show] = useState(false),
+    [preview, show] = useState(!!saved),
     [patch, change] = useState<SavedPortfolio["settings"]["edits"]>(
       saved?.settings.edits ?? {},
     ),
-    [confirm, ask] = useState(false),
+    [confirm, ask] = useState<false | "digital" | "pdf">(false),
     [error, fail] = useState("");
   const selected = ids.flatMap((id) =>
     rows.filter((r) => r.id === id).map((r) => ({ ...r, ...patch[id] })),
   );
   const cover = selected[0];
   const [photos, include] = useState(saved?.settings.photos ?? true);
+  const [gallery, setGallery] = useState<Map<string, string[]>>(new Map());
+  const imageIds = selected.map((r) => r.id).join(",");
+  useEffect(() => {
+    if (!preview || !photos || !db || !imageIds) return;
+    let active = true;
+    const load = () =>
+      loadPdfPhotoSources(db, imageIds.split(","))
+        .then((result) => {
+          if (active) setGallery(result);
+        })
+        .catch(() => {
+          if (active) setGallery(new Map());
+        });
+    void load();
+    const timer = setInterval(load, 150000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [db, imageIds, preview, photos]);
   const [busy, setBusy] = useState(false);
   const [layout, setLayout] = useState<PdfLayout>(
     saved?.settings.layout ?? "story",
@@ -161,7 +181,7 @@ export function Builder({
     } catch {
       fail(
         tr
-          ? "GIF hazırlanamadı. Fotoğraflar taranıyorsa fotoğrafları kapatıp tekrar deneyin."
+          ? "GIF hazırlanamadı. Fotoğraflar yüklenince tekrar deneyin."
           : "GIF failed. If photos are pending, try turning off photos.",
       );
     } finally {
@@ -186,13 +206,15 @@ export function Builder({
       </ScrollView>
     );
   }
-  async function output(share: boolean) {
+  async function output(share: boolean | "digital") {
+    const digital = share === "digital";
     ask(false);
     fail("");
     setBusy(true);
-    const w = Platform.OS === "web" ? window.open("", "_blank") : null;
+    const w =
+      Platform.OS === "web" && !digital ? window.open("", "_blank") : null;
     try {
-      if (Platform.OS === "web" && !w) throw Error();
+      if (Platform.OS === "web" && !digital && !w) throw Error();
       if (w) w.opener = null;
       const selectedIds = selected.map((r) => r.id);
       const images = photos
@@ -202,7 +224,46 @@ export function Builder({
             db ? await loadPdfPhotoSources(db, selectedIds) : undefined,
           )
         : undefined;
-      const html = exportHtml(title, name, theme, selected, tr, images, layout);
+      const html = exportHtml(
+        title,
+        name,
+        theme,
+        selected,
+        tr,
+        images,
+        layout,
+        digital,
+      );
+      if (digital) {
+        if (Platform.OS === "web") {
+          const url = URL.createObjectURL(
+            new Blob([html], { type: "text/html;charset=utf-8" }),
+          );
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = "Everfolio.html";
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 60000);
+        } else {
+          const file = new File(
+            Paths.cache,
+            "Everfolio-" + randomUUID() + ".html",
+          );
+          file.create();
+          try {
+            file.write(html);
+            await Sharing.shareAsync(file.uri, {
+              mimeType: "text/html",
+              UTI: "public.html",
+            });
+          } finally {
+            setTimeout(() => {
+              if (file.exists) file.delete();
+            }, 300000);
+          }
+        }
+        return;
+      }
       const options = { html, width: 595, height: 842 };
       if (Platform.OS === "web") {
         if (!w) throw Error();
@@ -228,11 +289,11 @@ export function Builder({
       fail(
         cause instanceof Error && cause.message === "pending photos"
           ? tr
-            ? "Seçili anılardan birinin fotoğrafı hâlâ yükleniyor veya tarama bekliyor. Fotoğraf hazır olduğunda tekrar dene."
-            : "A selected photo is still uploading or awaiting scanning. Try again once it is ready."
+            ? "Seçili anılardan birinin fotoğrafı hâlâ yükleniyor. Fotoğraf hazır olduğunda tekrar dene."
+            : "A selected photo is still uploading. Try again once it is ready."
           : tr
-            ? "PDF hazırlanamadı veya paylaşılamadı. Tekrar dene."
-            : "The PDF could not be created or shared. Try again.",
+            ? "Portfolyo hazırlanamadı veya paylaşılamadı. Tekrar dene."
+            : "The portfolio could not be created or shared. Try again.",
       );
     } finally {
       setBusy(false);
@@ -312,7 +373,51 @@ export function Builder({
           {title}
         </Text>
       </View>
-      {actions}
+      {preview ? (
+        <View style={s.stack}>
+          <Button
+            primary
+            disabled={busy || !selected.length}
+            text={
+              Platform.OS === "web"
+                ? tr
+                  ? "Dijital sunumu indir"
+                  : "Download presentation"
+                : tr
+                  ? "Dijital sunumu paylaş"
+                  : "Share digital presentation"
+            }
+            press={() => ask("digital")}
+          />
+          <View style={s.wrap}>
+            <Button
+              disabled={busy || !selected.length}
+              text={
+                Platform.OS === "web"
+                  ? tr
+                    ? "PDF kaydet"
+                    : "Save PDF"
+                  : tr
+                    ? "PDF paylaş"
+                    : "Share PDF"
+              }
+              press={() => ask("pdf")}
+            />
+            <Button
+              disabled={busy}
+              text={tr ? "Düzenle" : "Edit"}
+              press={() => show(false)}
+            />
+          </View>
+          {!!error && (
+            <Text accessibilityRole="alert" style={{ color: c.danger }}>
+              {error}
+            </Text>
+          )}
+        </View>
+      ) : (
+        actions
+      )}
       {!preview ? (
         <>
           {chips(purposes, title, (i) => setTitle(purposes[i]))}
@@ -506,12 +611,33 @@ export function Builder({
         <View key={r.id} style={s.card}>
           {preview ? (
             <>
+              <Text style={[s.meta, { color: c.accent }]}>
+                {i + 1} / {selected.length} · {displayDate(r.event_date, tr)}
+              </Text>
               <Text style={s.heading}>{r.title}</Text>
-              {photos && covers[r.id] && (
-                <Cover uri={covers[r.id]} category={r.category} height={166} />
-              )}
+              {photos &&
+                (gallery.get(r.id) ?? (covers[r.id] ? [covers[r.id]] : [])).map(
+                  (uri, index) => (
+                    <Cover
+                      key={index}
+                      uri={uri}
+                      category={r.category}
+                      height={
+                        layout === "compact"
+                          ? 150
+                          : layout === "album"
+                            ? 320
+                            : 235
+                      }
+                    />
+                  ),
+                )}
               <Text style={s.body}>{r.description}</Text>
-              <Text style={s.meta}>{displayDate(r.event_date, tr)}</Text>
+              {!!r.tags.length && (
+                <Text style={s.meta}>
+                  {r.tags.map((t) => "#" + t).join("  ")}
+                </Text>
+              )}
             </>
           ) : (
             <>
@@ -581,25 +707,32 @@ export function Builder({
             <Button
               text={tr ? "PDF paylaş" : "Share PDF"}
               disabled={busy}
-              press={() => ask(true)}
+              press={() => ask("pdf")}
             />
           )}
         </>
       )}
       <Button
         primary={!preview}
-        disabled={busy || !selected.length || !title.trim()}
+        disabled={busy || (!preview && (!selected.length || !title.trim()))}
         text={preview ? (tr ? "Düzenle" : "Edit") : tr ? "Önizleme" : "Preview"}
         press={() => show(!preview)}
       />
-      {actions}
-      <Sheet open={confirm} close={() => ask(false)}>
+      {!preview && actions}
+      <Sheet open={!!confirm} close={() => ask(false)}>
         <Text style={s.body}>
-          {tr
-            ? "Öğrenci adı ve seçilen kayıtlar PDF olarak cihaz dışına paylaşılabilir. Onaylıyor musunuz?"
-            : "Share the student name and selected entries outside this device?"}
+          {confirm === "digital"
+            ? tr
+              ? "Öğrenci adı, anı metinleri, etiketler ve seçtiysen fotoğraflar çevrimdışı açılan bir HTML dosyasına eklenir. Video ve diğer dosyalar dahil edilmez. Devam edilsin mi?"
+              : "Export the student name, stories, tags and optional photos as offline HTML? Videos and other files are excluded."
+            : tr
+              ? "Öğrenci adı ve seçilen kayıtlar PDF olarak cihaz dışına paylaşılabilir. Onaylıyor musunuz?"
+              : "Share the student name and selected entries outside this device?"}
         </Text>
-        <Button text={tr ? "Onayla" : "Confirm"} press={() => output(true)} />
+        <Button
+          text={tr ? "Onayla" : "Confirm"}
+          press={() => output(confirm === "digital" ? "digital" : true)}
+        />
         <Button text={tr ? "İptal" : "Cancel"} press={() => ask(false)} />
       </Sheet>
     </View>

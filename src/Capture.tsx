@@ -176,7 +176,7 @@ export function Capture({
     try {
       await upload(db, pending.mid, pending.item, slot, (n) => wait(n + "%"));
       setPending(undefined);
-      tell(l("Ek tarama bekliyor.", "Attachment pending scan."));
+      tell(l("Ek yüklendi.", "Attachment uploaded."));
     } catch {
       fail(
         l(
