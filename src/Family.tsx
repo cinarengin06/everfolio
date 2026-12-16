@@ -1,16 +1,9 @@
-import { useDesign, tokens } from "./design";
+import { useDesign, Button, Loading } from "./design";
 import { withProfile, type ProfileFields } from "./profiles";
 import { StudentForm } from "./StudentForm";
 import { Portfolio } from "./Portfolio";
 import { useState, useRef, useEffect, useCallback } from "react";
-import {
-  Text,
-  TextInput,
-  Pressable,
-  View,
-  StyleSheet,
-  AppState,
-} from "react-native";
+import { Text, TextInput, View, AppState } from "react-native";
 import { useTranslation } from "react-i18next";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Student, Invite } from "./auth";
@@ -36,12 +29,11 @@ export function Family({
 }) {
   const { c, s } = useDesign();
   const styles = {
-    ...shared,
     card: s.card,
+    row: s.wrap,
     input: s.input,
     heading: s.heading,
     text: s.body,
-    button: [shared.button, { backgroundColor: c.soft }],
   };
   const { i18n, t } = useTranslation();
   const l = (tr: string, en: string) => (i18n.language === "tr" ? tr : en);
@@ -139,17 +131,13 @@ export function Family({
     key = label,
   ) {
     return (
-      <Pressable
+      <Button
         key={key}
-        accessibilityRole="button"
         disabled={busy}
-        style={[styles.button, primary && styles.primary]}
-        onPress={onPress}
-      >
-        <Text style={{ color: primary ? "white" : c.ink, fontWeight: "600" }}>
-          {label}
-        </Text>
-      </Pressable>
+        primary={primary}
+        text={label}
+        press={onPress}
+      />
     );
   }
   function input(key: string, label: string, maxLength = 80) {
@@ -447,7 +435,7 @@ export function Family({
           {button(l("Vazgeç", "Cancel"), () => reset())}
         </View>
       )}
-      {busy && <Text style={s.meta}>{l("Yükleniyor…", "Loading…")}</Text>}
+      {busy && <Loading label={l("Yükleniyor…", "Loading…")} />}
       {error && (
         <Text accessibilityRole="alert" style={{ color: c.danger }}>
           {t("error")}
@@ -459,26 +447,3 @@ export function Family({
     </Portfolio>
   );
 }
-const shared = StyleSheet.create({
-  card: { backgroundColor: "white", borderRadius: 18, padding: 18, gap: 12 },
-  heading: { fontSize: 19, fontWeight: "700", color: "#20354B" },
-  text: { color: "#394F63", fontSize: 16, lineHeight: 23 },
-  row: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6 },
-  button: {
-    minHeight: 48,
-    justifyContent: "center",
-    alignItems: "center",
-    paddingHorizontal: 12,
-    borderRadius: 12,
-    backgroundColor: "#E6F1ED",
-  },
-  primary: { backgroundColor: tokens.navy },
-  input: {
-    borderWidth: 1,
-    borderColor: "#72818B",
-    borderRadius: 12,
-    padding: 14,
-    color: "#20354B",
-    fontSize: 16,
-  },
-});

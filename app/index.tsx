@@ -1,4 +1,4 @@
-import { useDesign, tokens, serif } from "../src/design";
+import { useDesign, tokens, Brand, Journey, Loading } from "../src/design";
 import * as Linking from "expo-linking";
 import { Family } from "../src/Family";
 import "../src/i18n";
@@ -22,16 +22,14 @@ import { Portfolio } from "../src/Portfolio";
 import { authenticate, logout, signInError } from "../src/auth";
 
 const web = Platform.OS === "web";
-const navy = "#20354B",
-  teal = tokens.navy;
+const teal = tokens.navy;
 export default function Home() {
   const { s: ds, c } = useDesign();
   const s = {
     ...shared,
     page: [shared.page, { backgroundColor: c.bg }],
     input: ds.input,
-    title: [shared.title, { color: c.ink, fontFamily: serif }],
-    brand: [shared.brand, { color: c.ink, fontFamily: serif }],
+    title: ds.title,
     label: ds.label,
     link: [shared.link, { color: c.ink }],
     body: ds.body,
@@ -182,13 +180,12 @@ export default function Home() {
   return (
     <SafeAreaView style={s.page}>
       <ScrollView
+        automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={s.content}
       >
         <View style={s.row}>
-          <Text style={s.brand}>
-            everfolio<Text style={{ color: tokens.gold }}>.</Text>
-          </Text>
+          <Brand />
           <Pressable
             accessibilityRole="button"
             onPress={() => i18n.changeLanguage(tr ? "en" : "tr")}
@@ -196,15 +193,19 @@ export default function Home() {
             <Text style={s.link}>{tr ? "English" : "Türkçe"}</Text>
           </Pressable>
         </View>
-        <View style={s.rule} />
+        {!waiting && <Journey />}
         <Text accessibilityRole="header" style={s.title}>
           {t(signed ? "home" : "title")}
         </Text>
-        <Text style={s.body}>
-          {t(signed === null ? "loading" : waiting ? "checkLink" : "body", {
-            email: email.trim(),
-          })}
-        </Text>
+        {signed === null ? (
+          <Loading label={t("loading")} />
+        ) : (
+          <Text style={s.body}>
+            {t(waiting ? "checkLink" : "body", {
+              email: email.trim(),
+            })}
+          </Text>
+        )}
         {expired && !signed && (
           <Text accessibilityRole="alert" style={s.body}>
             {t("expired")}
@@ -229,7 +230,10 @@ export default function Home() {
         )}
         {!client && <Text style={s.body}>{t("missing")}</Text>}
         {error && (
-          <Text accessibilityRole="alert" style={{ color: "#922C29" }}>
+          <Text
+            accessibilityRole="alert"
+            style={{ color: c.danger, fontFamily: "InterSemi" }}
+          >
             {t(error)}
           </Text>
         )}
@@ -239,7 +243,7 @@ export default function Home() {
             disabled={!client || busy}
             style={[
               signed ? {} : s.action,
-              (!client || busy) && { backgroundColor: "#586C77" },
+              (!client || busy) && { opacity: 0.6 },
             ]}
             onPress={submit}
           >
@@ -305,7 +309,7 @@ const shared = StyleSheet.create({
     width: "100%",
     maxWidth: 520,
     alignSelf: "center",
-    padding: 24,
+    padding: 20,
     gap: 16,
   },
   row: {
@@ -313,32 +317,12 @@ const shared = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
   },
-  brand: { fontSize: 24, fontWeight: "800", color: navy },
-  rule: {
-    width: 48,
-    height: 5,
-    borderRadius: 5,
-    backgroundColor: "#D69A55",
-    marginTop: 48,
-  },
-  title: { fontSize: 38, fontWeight: "700", letterSpacing: -1, color: navy },
-  body: { fontSize: 17, lineHeight: 26, color: "#465969" },
-  link: { paddingVertical: 14, color: teal, fontWeight: "600" },
-  input: {
-    backgroundColor: "white",
-    borderWidth: 1,
-    borderColor: "#72818B",
-    borderRadius: 12,
-    padding: 16,
-    fontSize: 17,
-    color: navy,
-  },
-  label: { marginTop: 16, fontWeight: "600", color: navy },
-  action: { backgroundColor: teal, padding: 18, borderRadius: 14 },
+  link: { paddingVertical: 14, color: teal, fontFamily: "InterSemi" },
+  action: { backgroundColor: tokens.coral, padding: 16, borderRadius: 18 },
   white: {
     textAlign: "center",
-    fontWeight: "700",
-    color: "white",
+    fontFamily: "NunitoBold",
+    color: tokens.navy,
     fontSize: 16,
   },
 });

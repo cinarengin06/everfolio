@@ -1,3 +1,9 @@
+import { AlbumArt } from "./AlbumArt";
+import Images from "lucide-react-native/icons/images";
+import Video from "lucide-react-native/icons/video";
+import FolderOpen from "lucide-react-native/icons/folder-open";
+import Mic from "lucide-react-native/icons/mic";
+import Camera from "lucide-react-native/icons/camera";
 import { studentRecords } from "./profiles";
 import { resume, type Checkpoint } from "./resume";
 import * as secure from "expo-secure-store";
@@ -5,7 +11,15 @@ import * as secure from "expo-secure-store";
 import { sha256 } from "@noble/hashes/sha256";
 import { bytesToHex } from "@noble/hashes/utils";
 import * as Picker from "expo-image-picker";
-import { useDesign, Field, Button, Sheet } from "./design";
+import {
+  useDesign,
+  Field,
+  Button,
+  Sheet,
+  Tile,
+  tones,
+  Loading,
+} from "./design";
 import { Preview } from "./Media";
 import {
   matchingStudents,
@@ -679,24 +693,52 @@ export function Capture({
             : l("Bu anıyı tanıyalım", "Tell your story")}
       </Text>
       {!saved && !busy && (
-        <View style={s.card}>
-          <Text style={s.heading}>{l("Ek ekle", "Add attachments")}</Text>
-          <View style={s.wrap}>
-            {[
-              ["gallery", "＋ Fotoğraf", "＋ Photo"],
-              ["video", "＋ Video", "＋ Video"],
-              ["files", "＋ PDF / Sunum / Dosya", "＋ PDF / Slides / File"],
-              ["audio", "＋ Ses / MP3 / WAV", "＋ Audio / MP3 / WAV"],
-              ["camera", "Kamera", "Camera"],
-            ].map(([key, a, b]) => (
-              <Button
-                primary={key === "gallery"}
+        <View style={s.stack}>
+          <View style={[s.wrap, { alignItems: "stretch" }]}>
+            {(
+              [
+                ["gallery", "Fotoğraf", "Photo", Images, 1],
+                ["video", "Video", "Video", Video, 0],
+                [
+                  "files",
+                  "PDF / Sunum / Dosya",
+                  "PDF / Slides / File",
+                  FolderOpen,
+                  2,
+                ],
+                ["audio", "Ses / MP3 / WAV", "Audio / MP3 / WAV", Mic, 5],
+              ] as const
+            ).map(([key, a, b, Icon, index]) => (
+              <Tile
+                wide
                 key={key}
-                text={l(a, b)}
+                label={l(a, b)}
+                index={index}
+                icon={<Icon size={30} color={tones[index][1]} />}
                 press={() => void pick(key)}
               />
             ))}
           </View>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => void pick("camera")}
+            style={({ pressed }) => [
+              s.row,
+              {
+                backgroundColor: c.card,
+                justifyContent: "center",
+                minHeight: 52,
+                borderRadius: 16,
+                borderWidth: 1,
+                borderColor: c.line,
+                opacity: pressed ? 0.7 : 1,
+              },
+            ]}
+          >
+            <Camera color={c.accent} size={22} />
+            <Text style={s.label}>{l("Kamera", "Camera")}</Text>
+          </Pressable>
+          {!review && !files.length && <AlbumArt />}
           <Text style={s.meta}>
             {l(
               "En fazla 6 dosya · Toplam 160 MB",
@@ -749,12 +791,22 @@ export function Capture({
           )}
         </Text>
       )}
-      {!!busy && (
-        <Text accessibilityLiveRegion="polite" style={s.body}>
-          {busy}
+      {!!busy && <Loading label={busy} />}
+      {!!notice && (
+        <Text
+          style={[
+            s.label,
+            {
+              backgroundColor: c.soft,
+              padding: 16,
+              borderRadius: 14,
+              overflow: "hidden",
+            },
+          ]}
+        >
+          {notice}
         </Text>
       )}
-      {!!notice && <Text style={s.label}>{notice}</Text>}
       {!!error && (
         <Text accessibilityRole="alert" style={{ color: c.danger }}>
           {error}
@@ -931,7 +983,9 @@ export function Capture({
         />
       )}
       <Sheet open={consent} close={() => ask(false)}>
-        <Text style={s.heading}>Everfolio · AI Portfolio Intelligence</Text>
+        <Text style={s.heading}>
+          {l("Anı taslağını hazırla", "Prepare a memory draft")}
+        </Text>
         <Text style={s.body}>
           {l(
             "Seçilen dosyalar analiz sunucusunda işlenir. Sonuçlar 30 dakika tutulabilir. Öğrenci profilleri gönderilmez. Yeni analiz formdaki değişikliklerin yerini alır.",

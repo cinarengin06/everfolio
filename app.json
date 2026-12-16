@@ -15,14 +15,31 @@
           "microphonePermission": "Video kaydında ses için mikrofon izni gerekir."
         }
       ],
-      "expo-video"
+      "expo-video",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/brand/splash.png",
+          "imageWidth": 196,
+          "backgroundColor": "#FFF4E6",
+          "dark": {
+            "image": "./assets/brand/splash-dark.png",
+            "backgroundColor": "#101723"
+          }
+        }
+      ]
     ],
     "ios": {
       "bundleIdentifier": "app.everfolio.dev"
     },
     "android": {
-      "package": "app.everfolio.dev"
+      "package": "app.everfolio.dev",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/brand/adaptive.png",
+        "backgroundColor": "#FFF4E6"
+      }
     },
-    "userInterfaceStyle": "automatic"
+    "userInterfaceStyle": "automatic",
+    "icon": "./assets/brand/icon.png"
   }
 }

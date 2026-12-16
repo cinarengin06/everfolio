@@ -1,7 +1,7 @@
 import * as Print from "expo-print";
 import { Platform, View, Text } from "react-native";
 import { useState } from "react";
-import { Button, serif, useDesign } from "./design";
+import { Button, headingFont, useDesign } from "./design";
 import { displayDate, type Entry } from "./timeline";
 const memories = [
   [
@@ -233,10 +233,10 @@ export function DemoEvidence({ id, tr }: { id: string; tr: boolean }) {
         <Text style={[ink, { letterSpacing: 3, fontSize: 12 }]}>
           EVERFOLIO ✦ {row.school_year}
         </Text>
-        <Text style={[ink, { fontFamily: serif, fontSize: 23 }]}>
+        <Text style={[ink, { fontFamily: headingFont, fontSize: 23 }]}>
           {l("Katılım Belgesi", "Certificate of Participation")}
         </Text>
-        <Text style={[ink, { fontFamily: serif, fontSize: 31 }]}>
+        <Text style={[ink, { fontFamily: headingFont, fontSize: 31 }]}>
           {row.student_id === "0" ? "Deniz" : "Ege"}
         </Text>
         <Text style={[ink, { fontSize: 16, lineHeight: 24 }]}>

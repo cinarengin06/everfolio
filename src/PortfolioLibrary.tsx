@@ -1,3 +1,6 @@
+import { AlbumArt } from "./AlbumArt";
+import { Cover } from "./Media";
+import { portfolioPalettes } from "./exportHtml";
 import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -7,11 +10,12 @@ import type {
   PublishedPortfolio,
   SavedPortfolio,
 } from "./auth";
-import { Button, Field, useDesign } from "./design";
+import { Button, Field, useDesign, Loading } from "./design";
 
 export function PortfolioLibrary({
   db,
   publicOnly = false,
+  covers = {},
   localBooks,
   studentId,
   uid,
@@ -22,6 +26,7 @@ export function PortfolioLibrary({
   db: SupabaseClient<Database> | null;
   localBooks: SavedPortfolio[];
   publicOnly?: boolean;
+  covers?: Record<string, string | number>;
   studentId: string;
   uid: string;
   tr: boolean;
@@ -204,7 +209,7 @@ export function PortfolioLibrary({
           />
         </View>
       )}
-      {loading && <Text style={s.meta}>{l("Yükleniyor…", "Loading…")}</Text>}
+      {loading && <Loading label={l("Yükleniyor…", "Loading…")} />}
       {!loading &&
         !feed &&
         mine.map((p) => {
@@ -230,7 +235,37 @@ export function PortfolioLibrary({
             .join("\n\n");
           return (
             <View style={s.card} key={p.id}>
-              <Text style={s.heading}>{p.title}</Text>
+              <View
+                style={[
+                  s.row,
+                  {
+                    backgroundColor: portfolioPalettes[p.settings.theme]?.cover,
+                    padding: 12,
+                    borderRadius: 16,
+                  },
+                ]}
+              >
+                <View style={{ width: "30%" }}>
+                  <Cover
+                    category="memory"
+                    height={85}
+                    uri={
+                      p.settings.photos ? covers[p.settings.ids[0]] : undefined
+                    }
+                  />
+                </View>
+                <Text
+                  style={[
+                    s.heading,
+                    {
+                      flex: 1,
+                      color: portfolioPalettes[p.settings.theme]?.ink,
+                    },
+                  ]}
+                >
+                  {p.title}
+                </Text>
+              </View>
               <Text style={s.meta}>
                 {p.settings.ids.length} {l("anı", "entries")} ·{" "}
                 {page ? l("Herkese açık", "Public") : l("Özel", "Private")}
@@ -355,7 +390,10 @@ export function PortfolioLibrary({
         feed &&
         db &&
         pages.map((p) => (
-          <View style={s.card} key={p.id}>
+          <View
+            style={[s.card, { borderTopWidth: 4, borderTopColor: "#FFB27D" }]}
+            key={p.id}
+          >
             <Text style={s.heading}>{p.title}</Text>
             <Text style={s.body}>{p.description}</Text>
             <View style={s.wrap}>
@@ -398,9 +436,12 @@ export function PortfolioLibrary({
           </View>
         ))}
       {!loading && !error && (feed ? !pages.length : !mine.length) && (
-        <Text style={s.meta}>
-          {l("Henüz portfolyo yok.", "No portfolios yet.")}
-        </Text>
+        <View style={s.card}>
+          <AlbumArt />
+          <Text style={[s.meta, { textAlign: "center" }]}>
+            {l("Henüz portfolyo yok.", "No portfolios yet.")}
+          </Text>
+        </View>
       )}
     </View>
   );

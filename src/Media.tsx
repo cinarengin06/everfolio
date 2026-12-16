@@ -16,7 +16,12 @@ function Player({ uri }: { uri: string }) {
   return (
     <VideoView
       player={player}
-      style={{ width: "100%", height: 210 }}
+      style={{
+        width: "100%",
+        height: 210,
+        borderRadius: 18,
+        overflow: "hidden",
+      }}
       nativeControls
       contentFit="contain"
     />
@@ -39,7 +44,7 @@ export function Preview({
           accessibilityLabel={name}
           source={{ uri }}
           resizeMode="contain"
-          style={{ height: 180, borderRadius: 12 }}
+          style={{ height: 232, borderRadius: 18 }}
         />
       ) : mime.startsWith("video/") || mime.startsWith("audio/") ? (
         <Player uri={uri} />
@@ -95,10 +100,11 @@ export function Cover({
   if (uri)
     return (
       <Image
+        fadeDuration={180}
         accessibilityLabel={
           i18n.language === "tr" ? "Kayıt görseli" : "Entry image"
         }
-        style={{ width: "100%", height, borderRadius: 13 }}
+        style={{ width: "100%", height, borderRadius: 18 }}
         source={typeof uri === "string" ? { uri } : uri}
       />
     );
@@ -111,12 +117,12 @@ export function Cover({
         alignItems: "center",
         justifyContent: "center",
         backgroundColor: dark
-          ? "#39516B"
+          ? "#E1EEFB"
           : category === "certificate"
             ? "#F3E5C8"
             : "#CAD6DC",
         overflow: "hidden",
-        borderRadius: 13,
+        borderRadius: 18,
       }}
     >
       {[0, 1, 2].map((i) => (
@@ -128,7 +134,7 @@ export function Cover({
             height: height * (0.65 + i * 0.15),
             borderRadius: 500,
             borderWidth: 1,
-            borderColor: dark ? "#ffffff36" : "#97703840",
+            borderColor: dark ? "#356DA526" : "#97703840",
             transform: [{ rotate: "-32deg" }],
           }}
         />
@@ -138,7 +144,7 @@ export function Cover({
       ) : (
         <Icon
           size={height * 0.42}
-          color={dark ? "#FFE1A9" : "#65491C"}
+          color={dark ? "#315C91" : "#65491C"}
           strokeWidth={1.25}
         />
       )}

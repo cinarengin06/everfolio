@@ -1,5 +1,5 @@
 import { Preview } from "./Media";
-import { useDesign } from "./design";
+import { useDesign, Button } from "./design";
 import { useState } from "react";
 import { Text, View, Pressable, Linking, Platform } from "react-native";
 import { Directory, File, Paths } from "expo-file-system";
@@ -148,13 +148,13 @@ export function Attachments({
     }
   }
   return (
-    <View>
+    <View style={s.stack}>
       <Pressable
         accessibilityRole="button"
-        style={{ paddingVertical: 14 }}
+        style={[s.card, { paddingVertical: 14 }]}
         onPress={() => (rows ? set(undefined) : load())}
       >
-        <Text style={{ color: c.ink, fontWeight: "600" }}>
+        <Text style={s.label}>
           {rows
             ? l("Ekleri kapat", "Hide files")
             : moment
@@ -166,7 +166,7 @@ export function Attachments({
         <Text style={s.body}>{l("Henüz ek yok.", "No attachments yet.")}</Text>
       )}
       {rows?.map((item) => (
-        <View key={item.id} style={{ paddingVertical: 8, gap: 4 }}>
+        <View key={item.id} style={s.card}>
           {urls[item.id] && (
             <Preview uri={urls[item.id]} name={item.title} mime={item.mime} />
           )}
@@ -175,27 +175,20 @@ export function Attachments({
           </Text>
           {item.status === "ready" ? (
             <>
-              <Pressable
-                accessibilityRole="button"
-                style={{ paddingVertical: 12 }}
-                onPress={() => download(item)}
-              >
-                <Text style={{ color: c.ink }}>
-                  {l("Orijinali indir", "Download original")}
-                </Text>
-              </Pressable>
-              {Platform.OS !== "web" && (
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={sharing}
-                  style={{ minHeight: 48, justifyContent: "center" }}
-                  onPress={() => void share(item)}
-                >
-                  <Text style={{ color: c.ink }}>
-                    {l("Dosyayı paylaş", "Share file")}
-                  </Text>
-                </Pressable>
-              )}
+              <View style={s.wrap}>
+                <Button
+                  text={l("Orijinali indir", "Download original")}
+                  press={() => void download(item)}
+                />
+                {Platform.OS !== "web" && (
+                  <Button
+                    primary
+                    disabled={sharing}
+                    text={l("Dosyayı paylaş", "Share file")}
+                    press={() => void share(item)}
+                  />
+                )}
+              </View>
             </>
           ) : (
             <Text style={s.body}>
@@ -207,7 +200,7 @@ export function Attachments({
         </View>
       ))}
       {error && (
-        <Text accessibilityRole="alert">
+        <Text accessibilityRole="alert" style={[s.body, { color: c.danger }]}>
           {l("Dosyaya erişilemedi.", "File unavailable.")}
         </Text>
       )}

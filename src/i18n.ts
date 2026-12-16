@@ -1,8 +1,8 @@
 import { use as registerPlugin } from "i18next";
 import { initReactI18next } from "react-i18next";
 const tr = {
-  title: "Her başarı bir hikâye.",
-  body: "Çocuğunuzun okul anılarını ve çalışmalarını aile arşivinizde saklayın.",
+  title: "Her anı bir hikâye.",
+  body: "Çocuğunuzun ilklerini, anılarını ve çalışmalarını aile arşivinizde biriktirin.",
   mailLimit:
     "E-posta gönderim sınırına ulaşıldı. Yeni bağlantı gönderilmedi. Bir süre sonra tekrar deneyin veya demoyu açın.",
   slowDown: "Çok sık deneme yapıldı. Lütfen biraz bekleyip tekrar deneyin.",
@@ -25,8 +25,8 @@ const tr = {
   loading: "Oturum kontrol ediliyor…",
 };
 const en: Record<keyof typeof tr, string> = {
-  title: "Every achievement tells a story.",
-  body: "Keep school memories and projects in your private family archive.",
+  title: "Every memory tells a story.",
+  body: "Keep your child’s firsts, memories and projects in your private family archive.",
   mailLimit:
     "Email limit reached. No new link was sent. Try later or open the demo.",
   slowDown: "Too many attempts. Please wait before trying again.",

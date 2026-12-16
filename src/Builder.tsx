@@ -4,7 +4,7 @@ import { View, Text, Platform, ScrollView, Pressable } from "react-native";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 import { useTranslation } from "react-i18next";
-import { Button, Field, Sheet, useDesign, serif } from "./design";
+import { Button, Field, Sheet, useDesign, headingFont, lift } from "./design";
 import type { Moment, SavedPortfolio } from "./auth";
 import { File, Paths } from "expo-file-system";
 import { randomUUID } from "expo-crypto";
@@ -290,18 +290,25 @@ export function Builder({
       <View
         style={{
           backgroundColor: palette.cover,
-          padding: 22,
+          ...lift,
+          padding: 20,
           gap: 10,
           borderRadius: 21,
         }}
       >
         {cover && (!preview || photos) && covers[cover.id] && (
-          <Cover uri={covers[cover.id]} category={cover.category} height={97} />
+          <Cover
+            uri={covers[cover.id]}
+            category={cover.category}
+            height={186}
+          />
         )}
-        <Text style={{ color: palette.accent, fontWeight: "700" }}>
+        <Text style={{ color: palette.accent, fontFamily: "InterSemi" }}>
           {name} / {selected.length}
         </Text>
-        <Text style={{ fontFamily: serif, fontSize: 28, color: palette.ink }}>
+        <Text
+          style={{ fontFamily: headingFont, fontSize: 28, color: palette.ink }}
+        >
           {title}
         </Text>
       </View>
@@ -405,7 +412,40 @@ export function Builder({
             ))}
           </View>
           <Text style={s.label}>{tr ? "Renk teması" : "Color theme"}</Text>
-          {chips(themes, themes[theme], style)}
+          <View style={s.wrap}>
+            {themes.map((label, i) => (
+              <Pressable
+                key={label}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: i === theme }}
+                onPress={() => style(i)}
+                style={[
+                  s.row,
+                  {
+                    backgroundColor: portfolioPalettes[i].cover,
+                    minHeight: 48,
+                    borderRadius: 16,
+                    paddingHorizontal: 12,
+                    borderColor:
+                      i === theme ? portfolioPalettes[i].accent : "transparent",
+                    borderWidth: 2,
+                  },
+                ]}
+              >
+                <View
+                  style={{
+                    height: 14,
+                    width: 14,
+                    borderRadius: 7,
+                    backgroundColor: portfolioPalettes[i].accent,
+                  }}
+                />
+                <Text style={[s.label, { color: portfolioPalettes[i].ink }]}>
+                  {label}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
           <Button
             primary={photos}
             text={
@@ -435,8 +475,20 @@ export function Builder({
                     : [...ids, x.id],
                 )
               }
-              style={[s.card, s.row]}
+              style={[
+                s.card,
+                s.row,
+                ids.includes(x.id) && {
+                  borderColor: c.accent,
+                  borderWidth: 1.5,
+                },
+              ]}
             >
+              {covers[x.id] && (
+                <View style={{ width: 56 }}>
+                  <Cover uri={covers[x.id]} category={x.category} height={56} />
+                </View>
+              )}
               <Text style={{ color: c.accent, fontSize: 20 }}>
                 {ids.includes(x.id) ? ids.indexOf(x.id) + 1 : "○"}
               </Text>
