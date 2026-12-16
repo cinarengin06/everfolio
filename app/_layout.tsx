@@ -1,3 +1,4 @@
+import Svg, { Defs, LinearGradient, Stop, Path } from "react-native-svg";
 import { ThemeProvider, useTheme } from "../src/theme";
 import { useState, useEffect } from "react";
 import { Stack } from "expo-router";
@@ -45,10 +46,43 @@ function Root() {
             justifyContent: "center",
           }}
         >
+          <View
+            pointerEvents="none"
+            style={{
+              position: "absolute",
+              bottom: 0,
+              width: "100%",
+              height: "31%",
+            }}
+          >
+            <Svg
+              width="100%"
+              height="100%"
+              viewBox="0 0 390 270"
+              preserveAspectRatio="none"
+            >
+              <Defs>
+                <LinearGradient id="leaf" x1="0%" y1="0%" x2="20%" y2="100%">
+                  <Stop offset="0" stopColor={dark ? "#263551" : "#FFFFFF"} />
+                  <Stop offset="1" stopColor={dark ? "#111829" : "#DDE4EF"} />
+                </LinearGradient>
+              </Defs>
+              <Path
+                d="M0 206 C85 218 210 50 390 12 V270 H0Z"
+                fill="url(#leaf)"
+              />
+              <Path
+                d="M0 213 C150 180 201 100 390 83 V270 H0Z"
+                fill="url(#leaf)"
+              />
+              <Path d="M0 215 Q210 145 390 154 V270 H0Z" fill="url(#leaf)" />
+              <Path d="M0 216 Q210 177 390 207 V270 H0Z" fill="url(#leaf)" />
+            </Svg>
+          </View>
           <Image
-            accessibilityLabel="Everfolio"
+            accessibilityLabel="Everfolio. Little moments. Lasting memories."
             resizeMode="contain"
-            style={{ width: 226, height: 226 }}
+            style={{ width: "84%", maxWidth: 320, aspectRatio: 1 }}
             source={
               dark
                 ? require("../assets/brand/splash-dark.png")

@@ -1,3 +1,5 @@
+import Heart from "lucide-react-native/icons/heart";
+import * as SecureStore from "expo-secure-store";
 import { modes, useTheme } from "./theme";
 import { ShareMemory } from "./ShareMemory";
 import Trophy from "lucide-react-native/icons/trophy";
@@ -5,7 +7,7 @@ import FlaskConical from "lucide-react-native/icons/flask-conical";
 import Volleyball from "lucide-react-native/icons/volleyball";
 import CalendarDays from "lucide-react-native/icons/calendar-days";
 import Images from "lucide-react-native/icons/images";
-import Svg, { Path, Defs, LinearGradient, Stop, Rect } from "react-native-svg";
+import Svg, { Defs, LinearGradient, Stop, Rect } from "react-native-svg";
 import { withProfile, type ProfileFields } from "./profiles";
 import { StudentForm } from "./StudentForm";
 import { examples, demoCovers, DemoEvidence } from "./Demo";
@@ -18,6 +20,7 @@ import {
   Pressable,
   Linking,
   AppState,
+  Platform,
   Image,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -65,6 +68,63 @@ const kinds = {
   activity: ["Etkinlik", "Activity", Palette, "#F8DDD3", "#A54432"],
   memory: ["Anı", "Memory", BookOpen, "#E7E4FA", "#6454A1"],
 } as const;
+function MemoryHeart({ storageKey, tr }: { storageKey: string; tr: boolean }) {
+  const [liked, setLiked] = useState(false);
+  const [busy, wait] = useState(true);
+  const [failed, fail] = useState(false);
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      try {
+        const saved =
+          Platform.OS === "web"
+            ? localStorage.getItem(storageKey)
+            : await SecureStore.getItemAsync(storageKey);
+        if (active) setLiked(saved === "1");
+      } catch {
+        if (active) fail(true);
+      } finally {
+        if (active) wait(false);
+      }
+    }
+    void load();
+    return () => {
+      active = false;
+    };
+  }, [storageKey]);
+  async function toggle() {
+    wait(true);
+    try {
+      const next = liked ? "0" : "1";
+      if (Platform.OS === "web") localStorage.setItem(storageKey, next);
+      else await SecureStore.setItemAsync(storageKey, next);
+      setLiked(!liked);
+      fail(false);
+    } catch {
+      fail(true);
+    } finally {
+      wait(false);
+    }
+  }
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={tr ? "Favori" : "Favorite"}
+      accessibilityState={{ selected: liked }}
+      disabled={busy}
+      onPress={() => void toggle()}
+      style={{
+        minWidth: 44,
+        minHeight: 44,
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      <Heart size={26} color="#F45860" fill={liked ? "#F45860" : "none"} />
+      {failed && <Text style={{ color: "#D33" }}>!</Text>}
+    </Pressable>
+  );
+}
 function possessive(name: string) {
   const lower = name.toLocaleLowerCase("tr");
   const v = lower.match(/[aeıioöuü]/g)?.pop();
@@ -178,7 +238,7 @@ export function Portfolio({
     list.find((x) => x.status === "published" && covers[x.id]) ??
     list.find((x) => x.status === "published") ??
     list[0];
-  const recent = list.filter((x) => x !== featured).slice(0, 3);
+  const recent = list.filter((x) => x !== featured).slice(0, 2);
   const item = list.find((x) => x.id === focus);
   const rows = filterRows(list, query, category, year, grade);
 
@@ -451,8 +511,34 @@ export function Portfolio({
         }}
       >
         {tab !== 1 && !item && (
-          <View style={s.between}>
-            <Brand />
+          <View
+            style={[
+              s.between,
+              tab === 0 && {
+                borderBottomWidth: 1,
+                borderColor: c.line,
+                paddingBottom: 14,
+              },
+            ]}
+          >
+            <View style={{ flexShrink: 1 }}>
+              <Brand home={tab === 0} />
+              {tab === 0 && (
+                <Text
+                  adjustsFontSizeToFit
+                  numberOfLines={1}
+                  style={{
+                    fontFamily:
+                      Platform.OS === "ios" ? "Times New Roman" : "serif",
+                    fontStyle: "italic",
+                    fontSize: 17,
+                    color: c.ink,
+                  }}
+                >
+                  Little moments. Lasting memories.
+                </Text>
+              )}
+            </View>
             <View style={s.row}>
               {!db && (
                 <Pressable
@@ -949,57 +1035,45 @@ export function Portfolio({
             </>
           ) : tab === 0 ? (
             <>
-              <View>
-                <View style={s.between}>
-                  <Text style={[s.title, { flexShrink: 1 }]}>
-                    {l("Merhaba 👋", "Hello 👋")}
-                  </Text>
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => present("year")}
-                    style={[s.row, { minHeight: 48, flexShrink: 1 }]}
-                  >
-                    <Text style={[s.meta, { flexShrink: 1 }]}>
-                      {sessionYear || l("Tüm yıllar", "All years")}
-                    </Text>
-                    <ChevronDown size={15} color={c.sub} />
-                  </Pressable>
-                </View>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={l("Öğrenciyi değiştir", "Switch student")}
-                  onPress={() => present("student")}
-                  style={[s.row, { minHeight: 48 }]}
-                >
-                  <Text style={[s.body, { flex: 1, lineHeight: 21 }]}>
-                    {tr
-                      ? possessive(current.display_name) +
-                        " anılarını, başarılarını ve gelişim yolculuğunu birlikte biriktirelim."
-                      : "Collect " +
-                        current.display_name +
-                        "’s memories, achievements and milestones."}
-                  </Text>
-                  <ChevronDown size={17} color={c.sub} />
-                </Pressable>
-              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={l("Öğrenciyi değiştir", "Switch student")}
+                onPress={() => present("student")}
+                style={[s.row, { minHeight: 48 }]}
+              >
+                <Text style={[s.title, { flexShrink: 1 }]}>
+                  {tr
+                    ? possessive(current.display_name) + " hikâyesi"
+                    : current.display_name + "’s story"}
+                </Text>
+                {students.length > 1 && <ChevronDown size={17} color={c.sub} />}
+              </Pressable>
+              {!!sessionYear && (
+                <Button text={sessionYear} press={() => present("year")} />
+              )}
               {featured ? (
                 <>
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => view(featured)}
-                    style={({ pressed }) => ({
+                  <View
+                    style={{
                       ...lift,
-                      minHeight: 214,
-                      justifyContent: "flex-end",
-                      backgroundColor: tokens.navy,
-                      borderRadius: 24,
+                      borderRadius: 20,
+                      backgroundColor: c.card,
                       overflow: "hidden",
-                      opacity: pressed ? 0.86 : 1,
-                    })}
+                    }}
                   >
-                    <View style={{ position: "absolute", inset: 0 }}>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={featured.title}
+                      onPress={() => view(featured)}
+                      style={{
+                        aspectRatio: 1.72,
+                        width: "100%",
+                        overflow: "hidden",
+                      }}
+                    >
                       {covers[featured.id] ? (
                         <Image
+                          resizeMode="cover"
                           style={{ width: "100%", height: "100%" }}
                           source={
                             typeof covers[featured.id] === "number"
@@ -1008,134 +1082,113 @@ export function Portfolio({
                           }
                         />
                       ) : (
-                        cover(featured, 216)
+                        cover(featured, 210)
                       )}
-                      <View style={{ position: "absolute", inset: 0 }}>
-                        <Svg width="100%" height="100%">
-                          <Defs>
-                            <LinearGradient
-                              id="shade"
-                              x1="0%"
-                              y1="0%"
-                              x2="100%"
-                              y2="0%"
-                            >
-                              <Stop
-                                offset="0"
-                                stopColor="#261B0D"
-                                stopOpacity={0}
-                              />
-                              <Stop
-                                offset="1"
-                                stopColor="#261B0D"
-                                stopOpacity={0.78}
-                              />
-                            </LinearGradient>
-                          </Defs>
-                          <Rect width="100%" height="100%" fill="url(#shade)" />
-                        </Svg>
-                      </View>
-                    </View>
+                    </Pressable>
                     <View
-                      style={{
-                        alignSelf: "flex-end",
-                        width: "52%",
-                        paddingVertical: 20,
-                        paddingHorizontal: 12,
-                        gap: 8,
-                        alignItems: "center",
-                      }}
+                      style={[
+                        s.row,
+                        { paddingHorizontal: 13, paddingVertical: 10 },
+                      ]}
                     >
-                      <Svg
-                        width={50}
-                        height={28}
-                        viewBox="0 0 50 28"
-                        style={{ alignSelf: "flex-end" }}
+                      <Pressable
+                        accessibilityRole="button"
+                        style={{ flex: 1 }}
+                        onPress={() => view(featured)}
                       >
-                        <Path
-                          d="M8 18L6 4M19 19L26 5M30 24L43 14"
-                          fill="none"
-                          stroke="#FFD166"
-                          strokeWidth={4}
-                          strokeLinecap="round"
-                        />
-                      </Svg>
-                      <Text
-                        style={[
-                          s.heading,
-                          {
-                            textAlign: "center",
-                            color: "#FFFFFF",
-                            fontSize: 23,
-                            lineHeight: 27,
-                            textShadowColor: "#201509A8",
-                            textShadowRadius: 5,
-                            textShadowOffset: { width: 0, height: 1 },
-                          },
-                        ]}
-                      >
-                        {tr
-                          ? possessive(current.display_name) +
-                            " Yaşam Yolculuğu"
-                          : current.display_name + "’s journey"}
-                      </Text>
-                      <Text
-                        numberOfLines={2}
-                        style={[
-                          s.meta,
-                          {
-                            fontFamily: "InterSemi",
-                            color: "white",
-                            textAlign: "center",
-                            textShadowColor: "#000",
-                            textShadowRadius: 4,
-                            textShadowOffset: { width: 0, height: 1 },
-                          },
-                        ]}
-                      >
-                        {featured.title} ·{" "}
-                        {displayDate(featured.event_date, tr)}
-                      </Text>
-                      <View
-                        style={{
-                          backgroundColor: "#FFFFFF",
-                          padding: 6,
-                          borderRadius: 20,
-                          alignSelf: "flex-end",
-                          marginRight: 4,
-                        }}
-                      >
-                        <ChevronRight size={20} color={tokens.navy} />
-                      </View>
+                        <Text style={s.meta}>
+                          {[
+                            displayDate(featured.event_date, tr),
+                            kind(featured)[tr ? 0 : 1],
+                          ]
+                            .filter(Boolean)
+                            .join("  ·  ")}
+                        </Text>
+                        <Text style={[s.heading, { fontSize: 23 }]}>
+                          {featured.title}
+                        </Text>
+                      </Pressable>
+                      <MemoryHeart
+                        key={featured.id}
+                        storageKey={
+                          "everfolio.favorite." +
+                          (uid || "demo") +
+                          "." +
+                          featured.id
+                        }
+                        tr={tr}
+                      />
                     </View>
-                  </Pressable>
-                  {shortcuts}
-                  {recent.length > 0 && (
+                  </View>
+                  {!!recent.length && (
                     <>
-                      {heading(l("Son eklenen anlar", "Recently added"), 3)}
-                      <View style={[s.row, { alignItems: "flex-start" }]}>
+                      <View style={[s.between, { marginTop: 6 }]}>
+                        <Text style={[s.heading, { fontSize: 24 }]}>
+                          {l("Son anılar", "Recent memories")}
+                        </Text>
+                        <Pressable
+                          accessibilityRole="button"
+                          onPress={() => go(1)}
+                          style={{ minHeight: 44, justifyContent: "center" }}
+                        >
+                          <Text style={s.label}>{l("Tümü", "All")}</Text>
+                        </Pressable>
+                      </View>
+                      <View style={[s.row, { gap: 13, alignItems: "stretch" }]}>
                         {recent.map((x) => (
                           <Pressable
-                            accessibilityRole="button"
                             key={x.id}
-                            style={{ flex: 1, gap: 5 }}
+                            accessibilityRole="button"
                             onPress={() => view(x)}
+                            style={{
+                              flex: 1,
+                              ...lift,
+                              backgroundColor: c.card,
+                              borderRadius: 16,
+                              overflow: "hidden",
+                            }}
                           >
-                            {cover(x, 112)}
+                            {covers[x.id] ? (
+                              <Image
+                                source={
+                                  typeof covers[x.id] === "number"
+                                    ? (covers[x.id] as number)
+                                    : { uri: String(covers[x.id]) }
+                                }
+                                style={{ width: "100%", aspectRatio: 1.52 }}
+                              />
+                            ) : (
+                              cover(x, 110)
+                            )}
                             <Text
-                              style={[s.label, { fontSize: 14 }]}
+                              style={[
+                                s.label,
+                                {
+                                  padding: 10,
+                                  fontFamily: "NunitoBlack",
+                                  fontSize: 16,
+                                },
+                              ]}
                               numberOfLines={2}
                             >
                               {x.title}
-                            </Text>
-                            <Text style={[s.meta, { fontSize: 12 }]}>
-                              {displayDate(x.event_date, tr)}
                             </Text>
                           </Pressable>
                         ))}
                       </View>
                     </>
                   )}
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => present("year")}
+                    style={[s.row, { minHeight: 44, alignSelf: "flex-end" }]}
+                  >
+                    <Text style={s.meta}>
+                      {sessionYear || l("Tüm yıllar", "All years")}
+                    </Text>
+                    <ChevronDown size={15} color={c.sub} />
+                  </Pressable>
+                  {shortcuts}
                   {heading(l("Yıllara göre", "By year"), 1)}
                   {Array.from(groups, ([key, entries]) => (
                     <Pressable
@@ -1530,25 +1583,25 @@ export function Portfolio({
                 style={
                   i === 2
                     ? {
-                        backgroundColor: tokens.coral,
+                        backgroundColor: c.ink,
                         ...lift,
                         borderRadius: 32,
-                        padding: 14,
+                        padding: 6,
                         marginTop: -9,
                       }
                     : undefined
                 }
               >
                 <Icon
-                  color={i === 2 ? "white" : tab === i ? tokens.coral : c.sub}
-                  size={i === 2 ? 29 : 23}
+                  color={i === 2 ? c.bg : c.ink}
+                  size={i === 2 ? 22 : 24}
                   strokeWidth={i === tab ? 2.5 : 1.6}
                 />
               </View>
-              {i !== 2 && (
+              {
                 <Text
                   style={{
-                    color: tab === i ? c.accent : c.sub,
+                    color: c.ink,
                     textAlign: "center",
                     fontSize: 11,
                     fontFamily: tab === i ? "InterSemi" : "InterRegular",
@@ -1556,7 +1609,7 @@ export function Portfolio({
                 >
                   {labels[i]}
                 </Text>
-              )}
+              }
             </Pressable>
           ))}
         </View>

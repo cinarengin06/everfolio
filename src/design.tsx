@@ -242,7 +242,7 @@ export function Sheet({
   );
 }
 
-export function Brand() {
+export function Brand({ home = false }: { home?: boolean }) {
   const { c } = useDesign();
 
   return (
@@ -261,7 +261,7 @@ export function Brand() {
             ? require("../assets/brand/mark-dark.png")
             : require("../assets/brand/mark.png")
         }
-        style={{ width: 38, height: 38 }}
+        style={{ width: home ? 54 : 38, height: home ? 54 : 38 }}
         resizeMode="contain"
       />
       <Text
@@ -270,7 +270,7 @@ export function Brand() {
         style={{
           fontFamily: headingFont,
           color: c.ink,
-          fontSize: 27,
+          fontSize: home ? 31 : 27,
           letterSpacing: -0.55,
           flexShrink: 1,
         }}
