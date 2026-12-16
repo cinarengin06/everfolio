@@ -4,11 +4,11 @@ import { View, Text, Platform, ScrollView, Pressable } from "react-native";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 import { useTranslation } from "react-i18next";
-import { Button, Field, Sheet, tokens, useDesign, serif } from "./design";
+import { Button, Field, Sheet, useDesign, serif } from "./design";
 import type { Moment } from "./auth";
 import { displayDate } from "./timeline";
 import { Cover } from "./Media";
-import { exportHtml } from "./exportHtml";
+import { exportHtml, portfolioPalettes, type PdfLayout } from "./exportHtml";
 export function Builder({
   rows,
   name,
@@ -55,9 +55,15 @@ export function Builder({
   const cover = selected[0];
   const [photos, include] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [layout, setLayout] = useState<PdfLayout>("story");
+  const layouts = ["story", "album", "compact"] as const;
   const templates = tr
-    ? ["Editoryal", "Minimal", "Klasik"]
-    : ["Editorial", "Minimal", "Classic"];
+    ? ["Hikâye", "Fotoğraf albümü", "Kompakt"]
+    : ["Story", "Photo album", "Compact"];
+  const themes = tr
+    ? ["Mercan", "Adaçayı", "Şeftali"]
+    : ["Coral", "Sage", "Peach"];
+  const palette = portfolioPalettes[theme];
   function chips(values: string[], active: string, pick: (n: number) => void) {
     return (
       <ScrollView
@@ -92,7 +98,7 @@ export function Builder({
             db ? await loadPdfPhotoSources(db, selectedIds) : undefined,
           )
         : undefined;
-      const html = exportHtml(title, name, theme, selected, tr, images);
+      const html = exportHtml(title, name, theme, selected, tr, images, layout);
       const options = { html, width: 595, height: 842 };
       if (Platform.OS === "web") {
         if (!w) throw Error();
@@ -132,7 +138,7 @@ export function Builder({
     <View style={s.stack}>
       <View
         style={{
-          backgroundColor: [tokens.navy, "#475661", "#604B35"][theme],
+          backgroundColor: palette.cover,
           padding: 22,
           gap: 10,
           borderRadius: 21,
@@ -141,10 +147,10 @@ export function Builder({
         {cover && (!preview || photos) && covers[cover.id] && (
           <Cover uri={covers[cover.id]} category={cover.category} height={97} />
         )}
-        <Text style={{ color: tokens.gold, fontWeight: "700" }}>
+        <Text style={{ color: palette.accent, fontWeight: "700" }}>
           {name} / {selected.length}
         </Text>
-        <Text style={{ fontFamily: serif, fontSize: 28, color: "white" }}>
+        <Text style={{ fontFamily: serif, fontSize: 28, color: palette.ink }}>
           {title}
         </Text>
       </View>
@@ -156,8 +162,12 @@ export function Builder({
             value={title}
             onChangeText={setTitle}
           />
-          <Text style={s.label}>{tr ? "Tasarım şablonu" : "Template"}</Text>
-          {chips(templates, templates[theme], style)}
+          <Text style={s.label}>{tr ? "PDF yerleşimi" : "PDF layout"}</Text>
+          {chips(templates, templates[layouts.indexOf(layout)], (i) =>
+            setLayout(layouts[i]),
+          )}
+          <Text style={s.label}>{tr ? "Renk teması" : "Color theme"}</Text>
+          {chips(themes, themes[theme], style)}
           <Button
             primary={photos}
             text={

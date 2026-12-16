@@ -1,7 +1,10 @@
 import { Preview } from "./Media";
 import { useDesign } from "./design";
 import { useState } from "react";
-import { Text, View, Pressable, Linking } from "react-native";
+import { Text, View, Pressable, Linking, Platform } from "react-native";
+import { Directory, File, Paths } from "expo-file-system";
+import { randomUUID } from "expo-crypto";
+import * as Sharing from "expo-sharing";
 import { useTranslation } from "react-i18next";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Student } from "./auth";
@@ -12,6 +15,25 @@ type Entry = {
   storage_key: string;
   mime: string;
   bytes: number;
+};
+const fileExtensions: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/heic": "heic",
+  "video/mp4": "mp4",
+  "video/webm": "webm",
+  "video/quicktime": "mov",
+  "audio/mpeg": "mp3",
+  "audio/wav": "wav",
+  "audio/mp4": "m4a",
+  "audio/ogg": "ogg",
+  "audio/flac": "flac",
+  "application/pdf": "pdf",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document":
+    "docx",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation":
+    "pptx",
 };
 export function Attachments({
   db,
@@ -28,6 +50,7 @@ export function Attachments({
   const [urls, update] = useState<Record<string, string>>({});
   const [rows, set] = useState<Entry[]>();
   const [error, fail] = useState(false);
+  const [sharing, setSharing] = useState(false);
   async function load() {
     fail(false);
     try {
@@ -94,6 +117,36 @@ export function Attachments({
       fail(true);
     }
   }
+  async function share(item: Entry) {
+    if (sharing) return;
+    setSharing(true);
+    fail(false);
+    const folder = new Directory(
+      Paths.cache,
+      "everfolio-share-" + randomUUID(),
+    );
+    try {
+      const { data } = await db.storage
+        .from("everfolio")
+        .createSignedUrl(item.storage_key, 60);
+      if (!data) throw Error("unavailable");
+      const extension = fileExtensions[item.mime] ?? "bin";
+      folder.create();
+      const file = await File.downloadFileAsync(
+        data.signedUrl,
+        new File(folder, "Everfolio." + extension),
+      );
+      await Sharing.shareAsync(file.uri, { mimeType: item.mime });
+    } catch {
+      fail(true);
+    } finally {
+      try {
+        if (folder.exists) folder.delete();
+      } finally {
+        setSharing(false);
+      }
+    }
+  }
   return (
     <View>
       <Pressable
@@ -121,15 +174,29 @@ export function Attachments({
             {item.title} · {(item.bytes / 1e6).toFixed(2)} MB
           </Text>
           {item.status === "ready" ? (
-            <Pressable
-              accessibilityRole="button"
-              style={{ paddingVertical: 12 }}
-              onPress={() => download(item)}
-            >
-              <Text style={{ color: c.ink }}>
-                {l("Orijinali indir", "Download original")}
-              </Text>
-            </Pressable>
+            <>
+              <Pressable
+                accessibilityRole="button"
+                style={{ paddingVertical: 12 }}
+                onPress={() => download(item)}
+              >
+                <Text style={{ color: c.ink }}>
+                  {l("Orijinali indir", "Download original")}
+                </Text>
+              </Pressable>
+              {Platform.OS !== "web" && (
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={sharing}
+                  style={{ minHeight: 48, justifyContent: "center" }}
+                  onPress={() => void share(item)}
+                >
+                  <Text style={{ color: c.ink }}>
+                    {l("Dosyayı paylaş", "Share file")}
+                  </Text>
+                </Pressable>
+              )}
+            </>
           ) : (
             <Text style={s.body}>
               {item.status === "rejected"

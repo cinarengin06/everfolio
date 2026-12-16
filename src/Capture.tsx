@@ -569,6 +569,8 @@ export function Capture({
           const { error } = await db.from("moments").insert(row);
           if (error && error.code !== "23505") throw error;
         }
+      }
+      if (files.length) {
         const known = new Set(row.intelligence?.hashes ?? []);
         for (const file of files) {
           if (known.has(file.hash!)) continue;
@@ -712,8 +714,12 @@ export function Capture({
               <View style={s.wrap}>
                 {[
                   ["camera", "Kamera", "Camera"],
-                  ["gallery", "Galeri", "Gallery"],
-                  ["files", "Dosyalar", "Files"],
+                  ["gallery", "Fotoğraf / video ekle", "Add photo / video"],
+                  [
+                    "files",
+                    "PDF / sunum / dosya ekle",
+                    "Add PDF / slides / file",
+                  ],
                 ].map(([k, a, b]) => (
                   <Button key={k} text={l(a, b)} press={() => pick(k)} />
                 ))}
@@ -771,6 +777,18 @@ export function Capture({
       )}
       {!busy && !saved && (
         <>
+          {db && review && (
+            <View style={s.wrap}>
+              <Button
+                text={l("Fotoğraf / video ekle", "Add photo / video")}
+                press={() => pick("gallery")}
+              />
+              <Button
+                text={l("PDF / sunum / dosya ekle", "Add PDF / slides / file")}
+                press={() => pick("files")}
+              />
+            </View>
+          )}
           {!!files.length && !review && (
             <Button
               primary

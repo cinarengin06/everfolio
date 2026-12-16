@@ -10,6 +10,8 @@ import {
   Pressable,
   Linking,
   AppState,
+  Platform,
+  Share,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import House from "lucide-react-native/icons/house";
@@ -633,6 +635,22 @@ export function Portfolio({
                 db={db}
                 students={[current]}
                 moment={item}
+              />
+            )}
+            {Platform.OS !== "web" && (
+              <Button
+                text={l("Anıyı paylaş", "Share memory")}
+                press={() => {
+                  void Share.share({
+                    message: [
+                      item.title,
+                      displayDate(item.event_date, tr),
+                      item.description,
+                    ]
+                      .filter(Boolean)
+                      .join("\n\n"),
+                  }).catch(() => issue(true));
+                }}
               />
             )}
             <Button

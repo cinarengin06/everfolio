@@ -16,10 +16,11 @@ export const serif = Platform.select({
   default: "Georgia, serif",
 });
 export const tokens = {
-  navy: "#26344D",
-  gold: "#D6B47C",
-  ivory: "#F9F6EF",
-  slate: "#A8B4C5",
+  navy: "#0F2B4C",
+  gold: "#FFD166",
+  ivory: "#FFF4E6",
+  slate: "#E9EEF6",
+  coral: "#FF6F61",
   text: "#343434",
   space: [4, 8, 12, 16, 20, 24, 32],
   touch: 48,
@@ -30,10 +31,10 @@ const light = {
   ink: tokens.navy,
   body: tokens.text,
   card: "#FFFFFF",
-  sub: "#555F72",
+  sub: "#526177",
   line: "#E4DDD1",
-  soft: "#F2E6D3",
-  accent: "#805821",
+  soft: "#FFE4D3",
+  accent: "#A5372F",
   danger: "#99382D",
 };
 const night = {
@@ -127,14 +128,14 @@ export function Button({
         paddingVertical: 10,
         borderRadius: 16,
         borderWidth: 1,
-        borderColor: primary ? tokens.gold : c.line,
-        backgroundColor: primary ? tokens.navy : c.card,
+        borderColor: primary ? tokens.coral : c.line,
+        backgroundColor: primary ? tokens.coral : c.card,
         opacity: disabled ? 0.45 : pressed ? 0.72 : 1,
       })}
     >
       <Text
         style={{
-          color: primary ? "white" : c.ink,
+          color: primary ? tokens.navy : c.ink,
           fontSize: 15,
           fontWeight: "600",
           textAlign: "center",
@@ -153,7 +154,10 @@ export function Field({ label, ...props }: TextInputProps & { label: string }) {
       <TextInput
         accessibilityLabel={label}
         placeholderTextColor={c.sub}
-        style={[s.input, props.multiline && { minHeight: 120, textAlignVertical: "top" }]}
+        style={[
+          s.input,
+          props.multiline && { minHeight: 120, textAlignVertical: "top" },
+        ]}
         {...props}
       />
     </View>

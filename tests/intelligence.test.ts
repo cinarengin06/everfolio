@@ -71,6 +71,14 @@ test("color PDF embeds every photo for the selected moment", () => {
   assert.equal(html.match(/base64,AQID/g)?.length, 2);
   assert.equal(html.match(/base64,BAUG/g)?.length, 1);
 });
+test("PDF layout and palette are independently configurable", () => {
+  const album = exportHtml("A", "B", 1, [x], false, undefined, "album");
+  const compact = exportHtml("A", "B", 1, [x], false, undefined, "compact");
+  assert.match(album, /background:#E8F4ED/);
+  assert.match(compact, /background:#E8F4ED/);
+  assert.match(album, /width:46%/);
+  assert.match(compact, /break-before:auto/);
+});
 test("100 entries retain order, long text and missing covers", () => {
   const rows = Array.from({ length: 100 }, (_, i) => ({
     ...x,
