@@ -121,7 +121,13 @@ export function StudentForm({
       <View style={s.wrap}>
         <Button
           disabled={busy || picking}
-          text={l("Profil fotoğrafı seç", "Choose profile photo")}
+          text={
+            picking
+              ? l("Hazırlanıyor…", "Preparing…")
+              : photo
+                ? l("Fotoğrafı değiştir", "Change photo")
+                : l("＋ Profil fotoğrafı ekle", "＋ Add profile photo")
+          }
           press={() => void pickPhoto()}
         />
         {!!photo && (
@@ -174,7 +180,7 @@ export function StudentForm({
       )}
       <Button
         primary
-        disabled={!name.trim() || busy}
+        disabled={!name.trim() || busy || picking}
         text={
           busy
             ? l("Kaydediliyor…", "Saving…")

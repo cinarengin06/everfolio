@@ -16,6 +16,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { client } from "../src/client";
+import { PortfolioLibrary } from "../src/PortfolioLibrary";
 import { Portfolio } from "../src/Portfolio";
 
 import { authenticate, logout, signInError } from "../src/auth";
@@ -36,6 +37,7 @@ export default function Home() {
     body: ds.body,
   };
   const { t, i18n } = useTranslation();
+  const [browse, setBrowse] = useState(false);
   const [uid, setUid] = useState("");
   const [signed, setSigned] = useState<boolean | null>(client ? null : false);
   const [email, setEmail] = useState("");
@@ -127,6 +129,32 @@ export default function Home() {
   if (signed && client)
     return (
       <Family key={uid} db={client} uid={uid} exit={submit} authError={error} />
+    );
+  if (browse && client && signed === false)
+    return (
+      <SafeAreaView style={s.page}>
+        <ScrollView contentContainerStyle={{ gap: 18, padding: 20 }}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setBrowse(false)}
+            style={{ paddingVertical: 14 }}
+          >
+            <Text style={s.link}>
+              {tr ? "← Girişe dön" : "← Back to sign in"}
+            </Text>
+          </Pressable>
+          <PortfolioLibrary
+            publicOnly
+            db={client}
+            studentId=""
+            uid=""
+            tr={tr}
+            moments={[]}
+            localBooks={[]}
+            open={() => {}}
+          />
+        </ScrollView>
+      </SafeAreaView>
     );
   if (demo && signed === false)
     return (
@@ -227,6 +255,18 @@ export default function Home() {
                           ? "send"
                           : "verify",
                   )}
+            </Text>
+          </Pressable>
+        )}
+        {signed === false && client && (
+          <Pressable
+            accessibilityRole="button"
+            disabled={busy}
+            onPress={() => setBrowse(true)}
+            style={{ paddingVertical: 10 }}
+          >
+            <Text style={[s.link, { textAlign: "center" }]}>
+              {tr ? "Herkese Açık Portfolyolar" : "Public portfolios"}
             </Text>
           </Pressable>
         )}

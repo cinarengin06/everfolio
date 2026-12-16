@@ -11,13 +11,17 @@ import { Button, Field, useDesign } from "./design";
 
 export function PortfolioLibrary({
   db,
+  publicOnly = false,
+  localBooks,
   studentId,
   uid,
   tr,
   open,
   moments,
 }: {
-  db: SupabaseClient<Database>;
+  db: SupabaseClient<Database> | null;
+  localBooks: SavedPortfolio[];
+  publicOnly?: boolean;
   studentId: string;
   uid: string;
   tr: boolean;
@@ -26,7 +30,7 @@ export function PortfolioLibrary({
 }) {
   const { s } = useDesign();
   const l = (a: string, b: string) => (tr ? a : b);
-  const [feed, setFeed] = useState(!uid);
+  const [feed, setFeed] = useState(publicOnly);
   const [mine, setMine] = useState<SavedPortfolio[]>([]);
   const [pages, setPages] = useState<PublishedPortfolio[]>([]);
   const [votes, setVotes] = useState<Record<string, number>>({});
@@ -43,8 +47,23 @@ export function PortfolioLibrary({
   useEffect(() => {
     let active = true;
     wait(true);
+    setPages([]);
+    setMine([]);
     fail(false);
     async function load() {
+      if (!uid && !feed) {
+        setMine(localBooks.filter((p) => p.student_id === studentId));
+        setPages([]);
+        return;
+      }
+      if (!db) throw Error();
+      const myIds =
+        feed && uid
+          ? (await db.from("portfolios").select("id").throwOnError()).data.map(
+              (x) => x.id,
+            )
+          : [];
+
       const saved = feed
         ? []
         : (
@@ -60,7 +79,15 @@ export function PortfolioLibrary({
         .select("*")
         .order("published_at", { ascending: false });
       const published = feed
-        ? (await query.limit(50).throwOnError()).data
+        ? (
+            await (
+              myIds.length
+                ? query.not("id", "in", "(" + myIds.join(",") + ")")
+                : query
+            )
+              .limit(50)
+              .throwOnError()
+          ).data
         : saved.length
           ? (
               await query
@@ -84,7 +111,7 @@ export function PortfolioLibrary({
                 .throwOnError()
             ).data
           : [];
-      const totals = feed
+      const totals = published.length
         ? await Promise.all(
             published.map(async (p) => {
               const { data } = await db
@@ -110,7 +137,7 @@ export function PortfolioLibrary({
     return () => {
       active = false;
     };
-  }, [db, studentId, feed, uid, revision]);
+  }, [db, studentId, feed, uid, revision, localBooks]);
 
   async function update(action: () => Promise<unknown>) {
     if (saving) return;
@@ -129,7 +156,7 @@ export function PortfolioLibrary({
   return (
     <View style={s.stack}>
       <View style={s.wrap}>
-        {!!uid && (
+        {!publicOnly && (
           <Button
             text={l("Portfolyolarım", "My portfolios")}
             primary={!feed}
@@ -139,15 +166,30 @@ export function PortfolioLibrary({
             }}
           />
         )}
-        <Button
-          text={l("Herkese Açık Portfolyolar", "Public portfolios")}
-          primary={feed}
-          press={() => {
-            setFeed(true);
-            setDraft(undefined);
-          }}
-        />
+        {!!db && (
+          <Button
+            text={l("Herkese Açık Portfolyolar", "Public portfolios")}
+            primary={feed}
+            press={() => {
+              setFeed(true);
+              setDraft(undefined);
+            }}
+          />
+        )}
       </View>
+      {publicOnly && (
+        <Text style={s.meta}>
+          {l("Oy vermek için giriş yapın.", "Sign in to vote.")}
+        </Text>
+      )}
+      {!publicOnly && !uid && (
+        <Text style={s.meta}>
+          {l(
+            "Demo · Kaydedilenler bu oturumda kalır. Yayınlamak ve oy vermek için giriş yapın.",
+            "Demo · Saved for this session. Sign in to publish or vote.",
+          )}
+        </Text>
+      )}
       {error && (
         <View style={s.stack}>
           <Text accessibilityRole="alert" style={s.body}>
@@ -167,37 +209,84 @@ export function PortfolioLibrary({
         !feed &&
         mine.map((p) => {
           const page = pages.find((x) => x.id === p.id);
+          const excerpts = p.settings.ids
+            .flatMap((id) => {
+              const m = moments.find(
+                (x) => x.id === id && x.status === "published",
+              );
+              if (!m) return [];
+              const edit = p.settings.edits[id];
+              return [
+                [
+                  edit?.title ?? m.title,
+                  m.event_date,
+                  edit?.description ?? m.description,
+                  m.tags.map((t) => "#" + t).join(" "),
+                ]
+                  .filter(Boolean)
+                  .join("\n"),
+              ];
+            })
+            .join("\n\n");
           return (
             <View style={s.card} key={p.id}>
               <Text style={s.heading}>{p.title}</Text>
+              <Text style={s.meta}>
+                {p.settings.ids.length} {l("anı", "entries")} ·{" "}
+                {page ? l("Herkese açık", "Public") : l("Özel", "Private")}
+                {page
+                  ? "   👍 " +
+                    (scores[p.id]?.likes ?? 0) +
+                    "   👎 " +
+                    (scores[p.id]?.dislikes ?? 0)
+                  : ""}
+              </Text>
               <View style={s.wrap}>
-                <Button text={l("Aç", "Open")} press={() => open(p)} />
                 <Button
-                  disabled={saving}
-                  text={
-                    page
-                      ? l("Yayını kaldır", "Unpublish")
-                      : l("Herkese aç", "Publish")
-                  }
-                  press={() => {
-                    if (page)
-                      void update(async () => {
-                        await db
-                          .from("published_portfolios")
-                          .delete()
-                          .eq("id", p.id)
-                          .throwOnError();
-                      });
-                    else setDraft({ id: p.id, title: "", description: "" });
-                  }}
+                  text={l("Aç / Düzenle", "Open / Edit")}
+                  press={() => open(p)}
                 />
+                {!!uid && db && (
+                  <>
+                    <Button
+                      disabled={saving}
+                      text={
+                        page
+                          ? l("Yayını kaldır", "Unpublish")
+                          : l("Herkese açık yap", "Make public")
+                      }
+                      press={() => {
+                        if (page)
+                          void update(async () => {
+                            await db
+                              .from("published_portfolios")
+                              .delete()
+                              .eq("id", p.id)
+                              .throwOnError();
+                          });
+                        else
+                          setDraft({
+                            id: p.id,
+                            title: p.title,
+                            description: excerpts.slice(0, 4000),
+                          });
+                      }}
+                    />
+                    {page && (
+                      <Button
+                        text={l("Yayını düzenle", "Edit publication")}
+                        press={() => setDraft({ ...page })}
+                      />
+                    )}
+                  </>
+                )}
               </View>
-              {draft?.id === p.id && (
+              {db && draft?.id === p.id && (
                 <>
                   <Text style={s.body}>
                     {l(
-                      "Aşağıdaki başlık ve tanıtım herkese görünür. Çocuğun kişisel bilgilerini eklemeden önce metni gözden geçir.",
-                      "The title and introduction below are public. Review the text for your child’s personal information.",
+                      "Yalnızca aşağıdaki metin herkese görünür. Fotoğraflar ve dosyalar gizli kalır. Kişisel bilgileri kontrol edin.",
+                      "Only this text is public. Photos and files stay private. Review personal information.",
                     )}
                   </Text>
                   <Field
@@ -215,36 +304,26 @@ export function PortfolioLibrary({
                       setDraft({ ...draft, description })
                     }
                   />
+                  {excerpts.length > 4000 && (
+                    <Text style={s.meta}>
+                      {l(
+                        "Metin 4000 karakterle sınırlı. Sonunu kontrol edin.",
+                        "Text limited to 4000 characters. Check the ending.",
+                      )}
+                    </Text>
+                  )}
                   <Button
-                    text={l(
-                      "Seçili anıların metnini ekle",
-                      "Add selected memory text",
-                    )}
-                    press={() => {
-                      const excerpts = p.settings.ids.flatMap((id) => {
-                        const moment = moments.find(
-                          (entry) =>
-                            entry.id === id && entry.status === "published",
-                        );
-                        if (!moment) return [];
-                        const edit = p.settings.edits[id];
-                        return [
-                          [
-                            edit?.title ?? moment.title,
-                            edit?.description ?? moment.description,
-                          ]
-                            .filter(Boolean)
-                            .join("\n"),
-                        ];
-                      });
+                    text={l("Anılardan yeniden doldur", "Refresh from entries")}
+                    press={() =>
                       setDraft({
                         ...draft,
-                        description: [draft.description, ...excerpts]
-                          .filter(Boolean)
-                          .join("\n\n")
-                          .slice(0, 4000),
-                      });
-                    }}
+                        description: excerpts.slice(0, 4000),
+                      })
+                    }
+                  />
+                  <Button
+                    text={l("Vazgeç", "Cancel")}
+                    press={() => setDraft(undefined)}
                   />
                   <Button
                     primary
@@ -254,14 +333,16 @@ export function PortfolioLibrary({
                     text={l("Herkese açık yayınla", "Publish publicly")}
                     press={() =>
                       void update(async () => {
-                        await db
-                          .from("published_portfolios")
-                          .insert({
-                            id: p.id,
-                            title: draft.title.trim(),
-                            description: draft.description.trim(),
-                          })
-                          .throwOnError();
+                        const table = db.from("published_portfolios");
+                        const values = {
+                          title: draft.title.trim(),
+                          description: draft.description.trim(),
+                        };
+                        await (
+                          page
+                            ? table.update(values).eq("id", p.id)
+                            : table.insert({ id: p.id, ...values })
+                        ).throwOnError();
                       })
                     }
                   />
@@ -272,6 +353,7 @@ export function PortfolioLibrary({
         })}
       {!loading &&
         feed &&
+        db &&
         pages.map((p) => (
           <View style={s.card} key={p.id}>
             <Text style={s.heading}>{p.title}</Text>
@@ -284,8 +366,8 @@ export function PortfolioLibrary({
                   primary={votes[p.id] === value}
                   text={
                     (value === 1
-                      ? l("Beğen", "Like")
-                      : l("Beğenme", "Dislike")) +
+                      ? l("👍 Beğen", "👍 Like")
+                      : l("👎 Beğenmedim", "👎 Dislike")) +
                     " · " +
                     (scores[p.id]?.[value === 1 ? "likes" : "dislikes"] ?? 0)
                   }

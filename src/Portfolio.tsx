@@ -29,7 +29,7 @@ import SlidersHorizontal from "lucide-react-native/icons/sliders-horizontal";
 import Search from "lucide-react-native/icons/search";
 import ChevronDown from "lucide-react-native/icons/chevron-down";
 import ArrowUpRight from "lucide-react-native/icons/arrow-up-right";
-import { Cover, useCovers } from "./Media";
+import { Preview, Cover, useCovers } from "./Media";
 import { Builder } from "./Builder";
 import { PortfolioLibrary } from "./PortfolioLibrary";
 import { client } from "./client";
@@ -109,7 +109,14 @@ export function Portfolio({
   const { s, c } = useDesign();
   const [removed, hide] = useState<string[]>([]);
   const [sheet, present] = useState("");
+  const [localFiles, setLocalFiles] = useState<
+    Record<string, { uri: string; name: string; mime: string }[]>
+  >({});
+  const [localBooks, setLocalBooks] = useState<SavedPortfolio[]>([]);
   const [builder, build] = useState(false);
+  const builderRef = useRef(builder);
+  builderRef.current = builder;
+  const [initialId, setInitialId] = useState<string>();
   const [savedPortfolio, setSavedPortfolio] = useState<SavedPortfolio>();
   const [sessionYear, scope] = useState("");
   const [deleting, block] = useState(false);
@@ -138,7 +145,17 @@ export function Portfolio({
       .map((x) => x.id)
       .join(","),
   );
-  const covers = db ? remoteCovers : demoCovers;
+  const covers: Record<string, string | number> = db
+    ? remoteCovers
+    : {
+        ...demoCovers,
+        ...Object.fromEntries(
+          Object.entries(localFiles).flatMap(([id, items]) => {
+            const pic = items.find((f) => f.mime.startsWith("image/"));
+            return pic ? [[id, pic.uri] as const] : [];
+          }),
+        ),
+      };
   const featured =
     list.find((x) => x.status === "published" && covers[x.id]) ??
     list.find((x) => x.status === "published") ??
@@ -146,7 +163,7 @@ export function Portfolio({
   const recent = list.filter((x) => x !== featured).slice(0, 3);
   const item = list.find((x) => x.id === focus);
   const rows = filterRows(list, query, category, year, grade);
-  const sorted = filterRows(list, "", "", "", "");
+
   const kind = (x: Entry) =>
     kinds[x.category as keyof typeof kinds] ?? kinds.memory;
   function top() {
@@ -171,7 +188,15 @@ export function Portfolio({
     clear();
     top();
   }
-  function done(row: Moment) {
+  function done(
+    row: Moment,
+    files?: { uri: string; name: string; mime: string }[],
+  ) {
+    if (files?.length)
+      setLocalFiles((old) => ({
+        ...old,
+        [row.id]: [...(old[row.id] ?? []), ...files],
+      }));
     retain(false);
     scope("");
     choose(row.student_id);
@@ -187,7 +212,7 @@ export function Portfolio({
     if (!db || !id) return;
     let live = true;
     async function load() {
-      mark("loading");
+      if (!builderRef.current) mark("loading");
       const result: Entry[] = [];
       try {
         for (let start = 0; ; start += 200) {
@@ -207,7 +232,7 @@ export function Portfolio({
           mark("");
         }
       } catch {
-        if (live) {
+        if (live && !builderRef.current) {
           setData([]);
           mark("error");
         }
@@ -375,7 +400,16 @@ export function Portfolio({
               style={{ padding: 11 }}
               onPress={() => go(4)}
             >
-              <CircleUserRound color={c.ink} strokeWidth={1.5} size={26} />
+              {current?.photo_jpeg ? (
+                <Image
+                  source={{
+                    uri: "data:image/jpeg;base64," + current.photo_jpeg,
+                  }}
+                  style={{ width: 36, height: 36, borderRadius: 18 }}
+                />
+              ) : (
+                <CircleUserRound color={c.ink} strokeWidth={1.5} size={26} />
+              )}
             </Pressable>
           </View>
         </View>
@@ -397,17 +431,26 @@ export function Portfolio({
               ]}
               onPress={() => present("student")}
             >
-              <Text
-                style={{
-                  padding: 7,
-                  fontWeight: "700",
-                  backgroundColor: c.soft,
-                  color: c.ink,
-                  borderRadius: 20,
-                }}
-              >
-                {current.display_name.slice(0, 1)}
-              </Text>
+              {current.photo_jpeg ? (
+                <Image
+                  source={{
+                    uri: "data:image/jpeg;base64," + current.photo_jpeg,
+                  }}
+                  style={{ width: 34, height: 34, borderRadius: 17 }}
+                />
+              ) : (
+                <Text
+                  style={{
+                    padding: 7,
+                    fontWeight: "700",
+                    backgroundColor: c.soft,
+                    color: c.ink,
+                    borderRadius: 20,
+                  }}
+                >
+                  {current.display_name.slice(0, 1)}
+                </Text>
+              )}
               <Text numberOfLines={2} style={[s.label, { flex: 1 }]}>
                 {current.display_name}
               </Text>
@@ -545,7 +588,10 @@ export function Portfolio({
                   />
                   {writable && (
                     <Button
-                      text={l("Düzenle", "Edit")}
+                      text={l(
+                        "Profil ve fotoğrafı düzenle",
+                        "Edit profile and photo",
+                      )}
                       press={() => {
                         setProfile(x);
                         top();
@@ -614,6 +660,8 @@ export function Portfolio({
             </Text>
             <Text style={s.title}>{item.title}</Text>
             <Text style={s.body}>{item.description}</Text>
+            {!db &&
+              localFiles[item.id]?.map((f) => <Preview key={f.uri} {...f} />)}
             {!db && <DemoEvidence key={item.id} id={item.id} tr={tr} />}
             {!!item.tags.length && (
               <Text style={s.meta}>
@@ -668,6 +716,7 @@ export function Portfolio({
               text={l("Portfolyoya hazırla", "Prepare portfolio")}
               press={() => {
                 go(3);
+                setInitialId(item.id);
                 setSavedPortfolio(undefined);
                 build(true);
               }}
@@ -840,16 +889,13 @@ export function Portfolio({
         ) : builder ? (
           <>
             <Button
-              text={l("Galeriye dön", "Return to gallery")}
+              text={l("Portfolyolarıma dön", "Back to my portfolios")}
               press={() => build(false)}
             />
             <Builder
+              initialId={initialId}
               key={current.id}
-              rows={
-                savedPortfolio?.student_id === current.id
-                  ? filterRows(complete, "", "", "", "")
-                  : sorted
-              }
+              rows={filterRows(complete, "", "", "", "")}
               name={current.display_name}
               covers={covers}
               db={db}
@@ -859,7 +905,12 @@ export function Portfolio({
                   ? savedPortfolio
                   : undefined
               }
-              onSaved={() => {
+              onSaved={(book) => {
+                if (!db)
+                  setLocalBooks((old) => [
+                    book,
+                    ...old.filter((b) => b.id !== book.id),
+                  ]);
                 build(false);
                 top();
               }}
@@ -873,16 +924,18 @@ export function Portfolio({
                 primary
                 text={l("Portfolyo oluştur", "Build a portfolio")}
                 press={() => {
+                  setInitialId(undefined);
                   setSavedPortfolio(undefined);
                   build(true);
                   top();
                 }}
               />
             )}
-            {tab === 3 && (db ?? client) && (
+            {tab === 3 && (
               <PortfolioLibrary
                 key={current.id}
-                db={(db ?? client)!}
+                db={db ?? client}
+                localBooks={localBooks}
                 studentId={current.id}
                 uid={db ? uid : ""}
                 tr={tr}
@@ -894,113 +947,102 @@ export function Portfolio({
                 }}
               />
             )}
-            {categoryTabs}
-            <View
-              style={[
-                s.row,
-                {
-                  backgroundColor: c.card,
-                  borderRadius: 15,
-                  paddingHorizontal: 12,
-                },
-              ]}
-            >
-              <Search color={c.sub} size={19} />
-              <TextInput
-                accessibilityLabel={l("Kayıt ara", "Search")}
-                style={{ flex: 1, minHeight: 48, color: c.ink, fontSize: 16 }}
-                placeholderTextColor={c.sub}
-                placeholder={l(
-                  "Başlık, hikâye veya etiket",
-                  "Title, story or tag",
-                )}
-                value={query}
-                onChangeText={search}
-              />
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={l("Filtreler", "Filters")}
-                style={{ padding: 14 }}
-                onPress={() => toggle(!expanded)}
-              >
-                <SlidersHorizontal size={20} color={c.ink} />
-              </Pressable>
-            </View>
-            {expanded && (
-              <View style={s.wrap}>
-                {[...new Set(list.map((x) => x.grade).filter(Boolean))].map(
-                  (g) => (
-                    <Button
-                      key={g}
-                      text={l(g + ". sınıf", "Grade " + g)}
-                      primary={grade === g}
-                      press={() => byGrade(grade === g ? "" : g)}
-                    />
-                  ),
-                )}
-                {[
-                  ...new Set(
-                    list.map((x) => x.event_date?.slice(0, 4)).filter(Boolean),
-                  ),
-                ].map((y) => (
-                  <Button
-                    key={y}
-                    text={y!}
-                    primary={year === y}
-                    press={() => byYear(y === year ? "" : y!)}
-                  />
-                ))}
-              </View>
-            )}
-            {!!(query || category || grade || year || sessionYear) && (
-              <Button
-                text={l("Filtreleri temizle", "Clear filters")}
-                press={() => {
-                  clear();
-                  scope("");
-                }}
-              />
-            )}
-            {!rows.length && (
-              <Text style={s.body}>
-                {l("Eşleşen kayıt yok.", "No matching entries.")}
-              </Text>
-            )}
-            {tab === 3 ? (
-              <View
-                style={[
-                  s.wrap,
-                  { justifyContent: "space-between", alignItems: "flex-start" },
-                ]}
-              >
-                {rows.map((x) => (
-                  <Pressable
-                    key={x.id}
-                    accessibilityRole="button"
-                    onPress={() => view(x)}
-                    style={{ width: "48%", gap: 7, marginBottom: 12 }}
-                  >
-                    {cover(x, 118)}
-                    <Text style={s.label}>{x.title}</Text>
-                    <Text style={s.meta}>{displayDate(x.event_date, tr)}</Text>
-                  </Pressable>
-                ))}
-              </View>
-            ) : (
-              Array.from(groups, ([key, entries]) => (
+            {tab !== 3 && (
+              <>
+                {categoryTabs}
                 <View
-                  key={key}
-                  style={{
-                    gap: 14,
-                    borderLeftWidth: 2,
-                    borderLeftColor: tokens.gold,
-                    paddingLeft: 14,
-                  }}
+                  style={[
+                    s.row,
+                    {
+                      backgroundColor: c.card,
+                      borderRadius: 15,
+                      paddingHorizontal: 12,
+                    },
+                  ]}
                 >
-                  <Text style={s.heading}>{key}</Text>
-                  {entries.map((x) => line(x, true))}
+                  <Search color={c.sub} size={19} />
+                  <TextInput
+                    accessibilityLabel={l("Kayıt ara", "Search")}
+                    style={{
+                      flex: 1,
+                      minHeight: 48,
+                      color: c.ink,
+                      fontSize: 16,
+                    }}
+                    placeholderTextColor={c.sub}
+                    placeholder={l(
+                      "Başlık, hikâye veya etiket",
+                      "Title, story or tag",
+                    )}
+                    value={query}
+                    onChangeText={search}
+                  />
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={l("Filtreler", "Filters")}
+                    style={{ padding: 14 }}
+                    onPress={() => toggle(!expanded)}
+                  >
+                    <SlidersHorizontal size={20} color={c.ink} />
+                  </Pressable>
                 </View>
-              ))
+                {expanded && (
+                  <View style={s.wrap}>
+                    {[...new Set(list.map((x) => x.grade).filter(Boolean))].map(
+                      (g) => (
+                        <Button
+                          key={g}
+                          text={l(g + ". sınıf", "Grade " + g)}
+                          primary={grade === g}
+                          press={() => byGrade(grade === g ? "" : g)}
+                        />
+                      ),
+                    )}
+                    {[
+                      ...new Set(
+                        list
+                          .map((x) => x.event_date?.slice(0, 4))
+                          .filter(Boolean),
+                      ),
+                    ].map((y) => (
+                      <Button
+                        key={y}
+                        text={y!}
+                        primary={year === y}
+                        press={() => byYear(y === year ? "" : y!)}
+                      />
+                    ))}
+                  </View>
+                )}
+                {!!(query || category || grade || year || sessionYear) && (
+                  <Button
+                    text={l("Filtreleri temizle", "Clear filters")}
+                    press={() => {
+                      clear();
+                      scope("");
+                    }}
+                  />
+                )}
+                {!rows.length && (
+                  <Text style={s.body}>
+                    {l("Eşleşen kayıt yok.", "No matching entries.")}
+                  </Text>
+                )}
+                {Array.from(groups, ([key, entries]) => (
+                  <View
+                    key={key}
+                    style={{
+                      gap: 14,
+                      borderLeftWidth: 2,
+                      borderLeftColor: tokens.gold,
+                      paddingLeft: 14,
+                    }}
+                  >
+                    <Text style={s.heading}>{key}</Text>
+                    {entries.map((x) => line(x, true))}
+                  </View>
+                ))}
+              </>
             )}
           </>
         )}

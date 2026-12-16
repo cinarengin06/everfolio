@@ -13,6 +13,7 @@ import { Cover } from "./Media";
 import { exportHtml, portfolioPalettes, type PdfLayout } from "./exportHtml";
 export function Builder({
   rows,
+  initialId,
   name,
   covers,
   db,
@@ -21,6 +22,7 @@ export function Builder({
   onSaved,
 }: {
   rows: Moment[];
+  initialId?: string;
   name: string;
   covers: Record<string, string | number>;
   db: Parameters<typeof loadPdfPhotoSources>[0] | null;
@@ -52,7 +54,9 @@ export function Builder({
       ];
   const [title, setTitle] = useState(saved?.title ?? purposes[0]),
     [theme, style] = useState(saved?.settings.theme ?? 0),
-    [ids, select] = useState<string[]>(saved?.settings.ids ?? []),
+    [ids, select] = useState<string[]>(
+      saved?.settings.ids ?? (initialId ? [initialId] : []),
+    ),
     [preview, show] = useState(false),
     [patch, change] = useState<SavedPortfolio["settings"]["edits"]>(
       saved?.settings.edits ?? {},
@@ -77,7 +81,7 @@ export function Builder({
     : ["Coral", "Sage", "Peach"];
   const palette = portfolioPalettes[theme] ?? portfolioPalettes[0];
   async function savePortfolio() {
-    if (!db || busy || !title.trim() || !selected.length) return;
+    if (busy || !title.trim() || !selected.length) return;
     setBusy(true);
     fail("");
     try {
@@ -91,6 +95,15 @@ export function Builder({
           edits: patch,
         },
       };
+      if (!db) {
+        onSaved({
+          ...values,
+          id: saved?.id ?? randomUUID(),
+          created_at: saved?.created_at ?? new Date().toISOString(),
+          student_id: studentId,
+        });
+        return;
+      }
       const table = db.from("portfolios");
       const { data } = await (
         saved
@@ -113,15 +126,13 @@ export function Builder({
     fail("");
     try {
       const selectedIds = selected.map((r) => r.id);
-      const sources = db
-        ? await loadPdfPhotoSources(db, selectedIds)
-        : undefined;
-      const images = await pdfPhotos(selectedIds, covers, sources, 10);
+      const sources =
+        db && photos ? await loadPdfPhotoSources(db, selectedIds) : undefined;
+      const images = photos
+        ? await pdfPhotos(selectedIds, covers, sources, 10)
+        : new Map<string, string[]>();
       const { createReel } = await import("./reel");
-      const bytes = await createReel(
-        [...images.values()].flat(),
-        palette.cover,
-      );
+      const bytes = await createReel(selected, images, title, palette, tr);
       if (Platform.OS === "web") {
         const url = URL.createObjectURL(
           new Blob([new Uint8Array(bytes)], { type: "image/gif" }),
@@ -150,8 +161,8 @@ export function Builder({
     } catch {
       fail(
         tr
-          ? "GIF hazırlanamadı. Hazır fotoğraf içeren bir anı seç."
-          : "Could not create GIF. Choose an entry with a ready photo.",
+          ? "GIF hazırlanamadı. Fotoğraflar taranıyorsa fotoğrafları kapatıp tekrar deneyin."
+          : "GIF failed. If photos are pending, try turning off photos.",
       );
     } finally {
       setBusy(false);
@@ -227,6 +238,53 @@ export function Builder({
       setBusy(false);
     }
   }
+  const actions = (
+    <View style={s.stack}>
+      <Button
+        primary
+        disabled={busy || !title.trim() || !selected.length}
+        text={
+          saved
+            ? tr
+              ? "Değişiklikleri kaydet"
+              : "Save changes"
+            : tr
+              ? "Portfolyolarıma kaydet"
+              : "Save to my portfolios"
+        }
+        press={() => void savePortfolio()}
+      />
+      {!selected.length && (
+        <Text style={s.meta}>
+          {tr
+            ? "Kaydetmek için en az bir anı seçin."
+            : "Select at least one entry to save."}
+        </Text>
+      )}
+      {!db && (
+        <Text style={s.meta}>
+          {tr
+            ? "Demo · Bu oturum için kaydedilir."
+            : "Demo · Saved for this session."}
+        </Text>
+      )}
+      <Button
+        disabled={busy || !selected.length}
+        text={tr ? "PortVideo oluştur · GIF" : "Create PortVideo · GIF"}
+        press={() => void outputReel()}
+      />
+      <Text style={s.meta}>
+        {tr
+          ? "Dikey GIF · Başlık, tarih, açıklama, etiketler ve en fazla 10 fotoğraf. Uzun metinler kısaltılır."
+          : "Portrait GIF · Title, date, description, tags and up to 10 photos. Long text is shortened."}
+      </Text>
+      {!!error && (
+        <Text accessibilityRole="alert" style={{ color: c.danger }}>
+          {error}
+        </Text>
+      )}
+    </View>
+  );
   return (
     <View style={s.stack}>
       <View
@@ -247,6 +305,7 @@ export function Builder({
           {title}
         </Text>
       </View>
+      {actions}
       {!preview ? (
         <>
           {chips(purposes, title, (i) => setTitle(purposes[i]))}
@@ -257,9 +316,94 @@ export function Builder({
             maxLength={120}
           />
           <Text style={s.label}>{tr ? "PDF yerleşimi" : "PDF layout"}</Text>
-          {chips(templates, templates[layouts.indexOf(layout)], (i) =>
-            setLayout(layouts[i]),
-          )}
+          <View style={[s.row, { alignItems: "flex-start", gap: 8 }]}>
+            {layouts.map((kind, i) => (
+              <Pressable
+                key={kind}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: layout === kind }}
+                onPress={() => setLayout(kind)}
+                style={{ flex: 1, gap: 6 }}
+              >
+                <View
+                  style={{
+                    borderWidth: 2,
+                    borderColor: layout === kind ? palette.accent : c.line,
+                    borderRadius: 12,
+                    padding: 8,
+                    gap: 5,
+                    backgroundColor: "#fff",
+                    height: 123,
+                  }}
+                >
+                  <View
+                    style={{
+                      backgroundColor: palette.cover,
+                      padding: 6,
+                      alignItems: i === 1 ? "center" : "flex-start",
+                    }}
+                  >
+                    <View
+                      style={{
+                        width: "64%",
+                        height: 5,
+                        backgroundColor: palette.ink,
+                      }}
+                    />
+                  </View>
+                  {Array.from({ length: i === 2 ? 3 : 1 }, (_, j) => (
+                    <View key={j} style={{ gap: 4 }}>
+                      <View style={{ flexDirection: "row", gap: 3 }}>
+                        {Array.from({ length: i + 1 }, (_, n) => (
+                          <View
+                            key={n}
+                            style={{
+                              flex: 1,
+                              height: [49, 36, 11][i],
+                              backgroundColor:
+                                n % 2 ? palette.ink : palette.accent,
+                              opacity: 0.7,
+                              borderRadius: 2,
+                            }}
+                          />
+                        ))}
+                      </View>
+                      <View
+                        style={{
+                          height: 3,
+                          width: "84%",
+                          backgroundColor: palette.ink,
+                          opacity: 0.55,
+                        }}
+                      />
+                      {i !== 2 && (
+                        <View
+                          style={{
+                            height: 3,
+                            width: "62%",
+                            backgroundColor: palette.ink,
+                            opacity: 0.35,
+                          }}
+                        />
+                      )}
+                    </View>
+                  ))}
+                </View>
+                <Text
+                  style={[
+                    s.meta,
+                    {
+                      textAlign: "center",
+                      color: layout === kind ? c.accent : c.sub,
+                    },
+                  ]}
+                >
+                  {layout === kind ? "✓ " : ""}
+                  {templates[i]}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
           <Text style={s.label}>{tr ? "Renk teması" : "Color theme"}</Text>
           {chips(themes, themes[theme], style)}
           <Button
@@ -396,23 +540,7 @@ export function Builder({
         text={preview ? (tr ? "Düzenle" : "Edit") : tr ? "Önizleme" : "Preview"}
         press={() => show(!preview)}
       />
-      <View style={s.wrap}>
-        {!!db && (
-          <Button
-            disabled={busy || !selected.length || !title.trim()}
-            text={tr ? "Portfolyolarıma kaydet" : "Save to my portfolios"}
-            press={() => void savePortfolio()}
-          />
-        )}
-        <Button
-          disabled={busy || !selected.length}
-          text={
-            tr ? "Dikey GIF oluştur ve paylaş" : "Create and share portrait GIF"
-          }
-          press={() => void outputReel()}
-        />
-      </View>
-      {error && <Text style={s.body}>{error}</Text>}
+      {actions}
       <Sheet open={confirm} close={() => ask(false)}>
         <Text style={s.body}>
           {tr

@@ -5,7 +5,6 @@ import * as secure from "expo-secure-store";
 import { sha256 } from "@noble/hashes/sha256";
 import { bytesToHex } from "@noble/hashes/utils";
 import * as Picker from "expo-image-picker";
-import CloudUpload from "lucide-react-native/icons/cloud-upload";
 import { useDesign, Field, Button, Sheet } from "./design";
 import { Preview } from "./Media";
 import {
@@ -122,7 +121,10 @@ export function Capture({
   students: Student[];
   db: DB | null;
   initial?: Moment;
-  done: (row: Moment) => void;
+  done: (
+    row: Moment,
+    files?: { uri: string; name: string; mime: string }[],
+  ) => void;
   cancel: () => void;
   own?: boolean;
   records?: Moment[];
@@ -295,8 +297,9 @@ export function Capture({
     wait(l("Dosyalar kontrol ediliyor…", "Checking files…"));
     try {
       let picked: DocumentPickerAsset[] = [];
-      if (source === "files") {
+      if (source === "files" || source === "audio") {
         const result = await getDocumentAsync({
+          type: source === "audio" ? "audio/*" : "*/*",
           multiple: true,
           copyToCacheDirectory: true,
           base64: false,
@@ -315,7 +318,7 @@ export function Capture({
                 mediaTypes: ["images", "videos"],
               })
             : await Picker.launchImageLibraryAsync({
-                mediaTypes: ["images", "videos"],
+                mediaTypes: source === "video" ? ["videos"] : ["images"],
                 allowsMultipleSelection: true,
               });
         picked = (r.assets ?? []).map((x) => ({
@@ -549,8 +552,14 @@ export function Capture({
           },
         };
       if (!db) {
-        finish();
-        done(row);
+        done(
+          row,
+          files.map((x) => ({
+            uri: x.preview!,
+            name: x.file.name,
+            mime: x.kind,
+          })),
+        );
         return;
       }
       if (initial) {
@@ -666,73 +675,49 @@ export function Capture({
         {initial
           ? l("Kaydı düzenle", "Edit entry")
           : review
-            ? l("Portfolyo taslağı", "Portfolio draft")
+            ? l("Anı bilgileri", "Memory details")
             : l("Bu anıyı tanıyalım", "Tell your story")}
       </Text>
-      {!review && !busy && (
-        <>
-          <Text style={s.body}>
-            {db
-              ? l(
-                  "Aynı etkinliğe ait belgeleri, fotoğrafları ve kayıtları birlikte seçin.",
-                  "Choose files from one event together.",
-                )
-              : l(
-                  "Demo · Örnek katılım belgesinin yerel model çıktısını inceleyin. Kendi dosyalarınız için giriş yapın.",
-                  "Demo · Review an example local model result. Sign in to upload files.",
-                )}
+      {!saved && !busy && (
+        <View style={s.card}>
+          <Text style={s.heading}>{l("Ek ekle", "Add attachments")}</Text>
+          <View style={s.wrap}>
+            {[
+              ["gallery", "＋ Fotoğraf", "＋ Photo"],
+              ["video", "＋ Video", "＋ Video"],
+              ["files", "＋ PDF / Sunum / Dosya", "＋ PDF / Slides / File"],
+              ["audio", "＋ Ses / MP3 / WAV", "＋ Audio / MP3 / WAV"],
+              ["camera", "Kamera", "Camera"],
+            ].map(([key, a, b]) => (
+              <Button
+                primary={key === "gallery"}
+                key={key}
+                text={l(a, b)}
+                press={() => void pick(key)}
+              />
+            ))}
+          </View>
+          <Text style={s.meta}>
+            {l(
+              "En fazla 6 dosya · Toplam 160 MB",
+              "Up to 6 files · 160 MB total",
+            )}
           </Text>
-          {db ? (
-            <>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => pick()}
-                style={{
-                  borderStyle: "dashed",
-                  borderWidth: 1.5,
-                  borderColor: c.sub,
-                  borderRadius: 20,
-                  padding: 28,
-                  alignItems: "center",
-                  gap: 16,
-                }}
-              >
-                <CloudUpload color={c.ink} size={46} />
-                <Text style={s.label}>
-                  {l(
-                    "Fotoğraf, belge, ses veya video",
-                    "Photo, document, audio or video",
-                  )}
-                </Text>
-                <Text style={s.meta}>
-                  {l(
-                    "Birden fazla dosya seçebilirsiniz.",
-                    "Choose multiple files.",
-                  )}
-                </Text>
-              </Pressable>
-              <View style={s.wrap}>
-                {[
-                  ["camera", "Kamera", "Camera"],
-                  ["gallery", "Fotoğraf / video ekle", "Add photo / video"],
-                  [
-                    "files",
-                    "PDF / sunum / dosya ekle",
-                    "Add PDF / slides / file",
-                  ],
-                ].map(([k, a, b]) => (
-                  <Button key={k} text={l(a, b)} press={() => pick(k)} />
-                ))}
-              </View>
-            </>
-          ) : (
+          {!db && (
+            <Text style={s.body}>
+              {l(
+                "Demo · Ekler yalnızca bu oturumda kalır. Kalıcı kayıt için giriş yapın.",
+                "Demo · Attachments last for this session. Sign in to keep them.",
+              )}
+            </Text>
+          )}
+          {!db && !review && !files.length && (
             <Button
-              primary
               text={l("Örnek belgeyi incele", "Review sample")}
               press={analyze}
             />
           )}
-        </>
+        </View>
       )}
       {!db && review && analysis && (
         <View style={s.card}>
@@ -745,7 +730,7 @@ export function Capture({
       {files.map((x, i) => (
         <View key={x.aid} style={s.card}>
           <Preview name={x.file.name} uri={x.preview!} mime={x.kind} />
-          {!saved && !busy && !review && (
+          {!saved && !busy && (
             <Button
               text={l("Kaldır", "Remove")}
               press={() => {
@@ -777,19 +762,7 @@ export function Capture({
       )}
       {!busy && !saved && (
         <>
-          {db && review && (
-            <View style={s.wrap}>
-              <Button
-                text={l("Fotoğraf / video ekle", "Add photo / video")}
-                press={() => pick("gallery")}
-              />
-              <Button
-                text={l("PDF / sunum / dosya ekle", "Add PDF / slides / file")}
-                press={() => pick("files")}
-              />
-            </View>
-          )}
-          {!!files.length && !review && (
+          {db && !!files.length && !review && (
             <Button
               primary
               text={l("AI ile taslak hazırla", "Prepare AI draft")}
@@ -798,7 +771,8 @@ export function Capture({
           )}
           {!review ? (
             <Button
-              text={l("Elle ekle", "Add manually")}
+              primary
+              text={l("Anı bilgilerini gir →", "Enter memory details →")}
               press={() => {
                 show(true);
                 fail("");
@@ -929,7 +903,7 @@ export function Capture({
                   press={() => save("draft")}
                 />
               )}
-              {!!files.length && (
+              {db && !!files.length && (
                 <Button
                   text={l("Yeniden analiz et", "Reanalyze")}
                   press={() => ask(true)}
