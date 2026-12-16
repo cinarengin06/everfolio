@@ -19,6 +19,27 @@ export type Student = {
   school: string | null;
   grade: string | null;
   archived_at: string | null;
+  photo_jpeg?: string | null;
+};
+export type PortfolioSettings = {
+  ids: string[];
+  theme: number;
+  layout: import("./exportHtml").PdfLayout;
+  photos: boolean;
+  edits: Record<string, Partial<Pick<Moment, "title" | "description">>>;
+};
+export type SavedPortfolio = {
+  id: string;
+  student_id: string;
+  title: string;
+  settings: PortfolioSettings;
+  created_at: string;
+};
+export type PublishedPortfolio = {
+  id: string;
+  title: string;
+  description: string;
+  published_at: string;
 };
 export type Invite = {
   id: string;
@@ -52,6 +73,21 @@ export type Moment = {
 export type Database = {
   public: {
     Tables: {
+      portfolios: Table<
+        SavedPortfolio,
+        Pick<SavedPortfolio, "student_id" | "title" | "settings">,
+        Partial<Pick<SavedPortfolio, "title" | "settings">>
+      >;
+      published_portfolios: Table<
+        PublishedPortfolio,
+        Omit<PublishedPortfolio, "published_at">,
+        Partial<Pick<PublishedPortfolio, "title" | "description">>
+      >;
+      portfolio_votes: Table<
+        { portfolio_id: string; voter_id: string; value: number },
+        { portfolio_id: string; voter_id?: string; value: number },
+        { value: number }
+      >;
       moments: Table<
         Moment & { created_by: string; created_at: string },
         Moment,
@@ -81,6 +117,10 @@ export type Database = {
     };
     Views: Record<never, never>;
     Functions: {
+      portfolio_score: {
+        Args: { pid: string };
+        Returns: { likes: number; dislikes: number }[];
+      };
       remove_entry: { Args: { mid: string }; Returns: undefined };
       reserve_asset: {
         Args: { mid: string; aid: string; kind: string; nbytes: number };

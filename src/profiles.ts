@@ -1,6 +1,9 @@
 import type { Student } from "./auth";
 
-export type ProfileFields = Pick<Student, "display_name" | "grade" | "school">;
+export type ProfileFields = Pick<
+  Student,
+  "display_name" | "grade" | "school" | "photo_jpeg"
+>;
 
 export function profileFields(
   name: string,

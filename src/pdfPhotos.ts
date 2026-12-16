@@ -38,9 +38,11 @@ export async function pdfPhotos(
   ids: string[],
   covers: Record<string, string | number>,
   sources?: ReadonlyMap<string, string[]>,
+  maxPhotos = Infinity,
 ) {
   const photos = new Map<string, string[]>();
   let size = 0;
+  let count = 0;
   for (const id of ids) {
     const cover = covers[id];
     const encoded: string[] = [];
@@ -49,6 +51,7 @@ export async function pdfPhotos(
       : cover
         ? [cover]
         : []) {
+      if (count >= maxPhotos) break;
       const uri =
         typeof source === "number" ? Asset.fromModule(source).uri : source;
       const context = ImageManipulator.manipulate(uri, {
@@ -68,6 +71,7 @@ export async function pdfPhotos(
           if (!result.base64 || (size += result.base64.length) > 16_000_000)
             throw Error("PDF image budget");
           encoded.push(result.base64);
+          count++;
         } finally {
           image.release();
         }
@@ -76,6 +80,7 @@ export async function pdfPhotos(
       }
     }
     photos.set(id, encoded);
+    if (count >= maxPhotos) break;
   }
   return photos;
 }

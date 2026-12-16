@@ -12,6 +12,7 @@ import {
   AppState,
   Platform,
   Share,
+  Image,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import House from "lucide-react-native/icons/house";
@@ -30,11 +31,13 @@ import ChevronDown from "lucide-react-native/icons/chevron-down";
 import ArrowUpRight from "lucide-react-native/icons/arrow-up-right";
 import { Cover, useCovers } from "./Media";
 import { Builder } from "./Builder";
+import { PortfolioLibrary } from "./PortfolioLibrary";
+import { client } from "./client";
 import { Button, Sheet, serif, tokens, useDesign } from "./design";
 import { extra } from "./intelligence";
 import { useTranslation } from "react-i18next";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Student, Database, Moment } from "./auth";
+import type { Student, Database, Moment, SavedPortfolio } from "./auth";
 import { Capture } from "./Capture";
 import { displayDate, filterRows, type Entry } from "./timeline";
 import { Attachments } from "./Attachments";
@@ -107,6 +110,7 @@ export function Portfolio({
   const [removed, hide] = useState<string[]>([]);
   const [sheet, present] = useState("");
   const [builder, build] = useState(false);
+  const [savedPortfolio, setSavedPortfolio] = useState<SavedPortfolio>();
   const [sessionYear, scope] = useState("");
   const [deleting, block] = useState(false);
   const [problem, issue] = useState(false);
@@ -509,6 +513,13 @@ export function Portfolio({
                     ? l("Aktif öğrenci", "Active student")
                     : l("Öğrenci", "Student")}
                 </Text>
+                {x.photo_jpeg && (
+                  <Image
+                    accessibilityLabel={l("Profil fotoğrafı", "Profile photo")}
+                    source={{ uri: "data:image/jpeg;base64," + x.photo_jpeg }}
+                    style={{ width: 72, height: 72, borderRadius: 36 }}
+                  />
+                )}
                 <Text style={s.heading}>{x.display_name}</Text>
                 {!!(x.grade || x.school) && (
                   <Text style={s.body}>
@@ -657,6 +668,7 @@ export function Portfolio({
               text={l("Portfolyoya hazırla", "Prepare portfolio")}
               press={() => {
                 go(3);
+                setSavedPortfolio(undefined);
                 build(true);
               }}
             />
@@ -833,10 +845,24 @@ export function Portfolio({
             />
             <Builder
               key={current.id}
-              rows={sorted}
+              rows={
+                savedPortfolio?.student_id === current.id
+                  ? filterRows(complete, "", "", "", "")
+                  : sorted
+              }
               name={current.display_name}
               covers={covers}
               db={db}
+              studentId={current.id}
+              saved={
+                savedPortfolio?.student_id === current.id
+                  ? savedPortfolio
+                  : undefined
+              }
+              onSaved={() => {
+                build(false);
+                top();
+              }}
             />
           </>
         ) : (
@@ -847,6 +873,22 @@ export function Portfolio({
                 primary
                 text={l("Portfolyo oluştur", "Build a portfolio")}
                 press={() => {
+                  setSavedPortfolio(undefined);
+                  build(true);
+                  top();
+                }}
+              />
+            )}
+            {tab === 3 && (db ?? client) && (
+              <PortfolioLibrary
+                key={current.id}
+                db={(db ?? client)!}
+                studentId={current.id}
+                uid={db ? uid : ""}
+                tr={tr}
+                moments={complete}
+                open={(p) => {
+                  setSavedPortfolio(p);
                   build(true);
                   top();
                 }}

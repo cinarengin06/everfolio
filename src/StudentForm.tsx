@@ -1,5 +1,8 @@
 import { useRef, useState } from "react";
-import { View, Text } from "react-native";
+import { View, Text, Image, Platform } from "react-native";
+import * as Picker from "expo-image-picker";
+import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
+import { File } from "expo-file-system";
 import { Button, Field, useDesign } from "./design";
 import type { Student } from "./auth";
 import { profileFields, type ProfileFields } from "./profiles";
@@ -25,15 +28,59 @@ export function StudentForm({
   const [more, expand] = useState(!!student);
   const [busy, wait] = useState(false);
   const [error, fail] = useState(false);
+  const [photo, setPhoto] = useState<string | null | undefined>(
+    student?.photo_jpeg,
+  );
+  const [picking, setPicking] = useState(false);
+  async function pickPhoto() {
+    setPicking(true);
+    fail(false);
+    try {
+      const result = await Picker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        allowsEditing: true,
+        aspect: [1, 1],
+      });
+      if (result.canceled) return;
+      const context = ImageManipulator.manipulate(result.assets[0].uri, {
+        maxWidth: 288,
+        maxHeight: 288,
+      });
+      try {
+        const image = await context.renderAsync();
+        try {
+          const jpg = await image.saveAsync({
+            format: SaveFormat.JPEG,
+            base64: true,
+            compress: 0.7,
+          });
+          if (Platform.OS === "web") URL.revokeObjectURL(jpg.uri);
+          else new File(jpg.uri).delete();
+          if (!jpg.base64 || jpg.base64.length > 180000) throw Error("photo");
+          setPhoto(jpg.base64);
+        } finally {
+          image.release();
+        }
+      } finally {
+        context.release();
+      }
+    } catch {
+      fail(true);
+    } finally {
+      setPicking(false);
+    }
+  }
   const saving = useRef(false);
   async function submit() {
     const fields = profileFields(name, grade, school);
-    if (saving.current || !fields) return;
+    if (saving.current || picking || !fields) return;
     saving.current = true;
     wait(true);
     fail(false);
     try {
-      await save(fields);
+      await save(
+        photo === undefined ? fields : { ...fields, photo_jpeg: photo },
+      );
     } catch {
       fail(true);
     } finally {
@@ -64,6 +111,27 @@ export function StudentForm({
               "You can use a nickname. School and grade are optional.",
             )}
       </Text>
+      {photo && (
+        <Image
+          accessibilityLabel={l("Profil fotoğrafı", "Profile photo")}
+          source={{ uri: "data:image/jpeg;base64," + photo }}
+          style={{ width: 72, height: 72, borderRadius: 36 }}
+        />
+      )}
+      <View style={s.wrap}>
+        <Button
+          disabled={busy || picking}
+          text={l("Profil fotoğrafı seç", "Choose profile photo")}
+          press={() => void pickPhoto()}
+        />
+        {!!photo && (
+          <Button
+            disabled={busy || picking}
+            text={l("Fotoğrafı kaldır", "Remove photo")}
+            press={() => setPhoto(null)}
+          />
+        )}
+      </View>
       <Field
         label={l("Ad veya takma ad", "Name or nickname")}
         autoCapitalize="words"

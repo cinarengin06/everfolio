@@ -5,7 +5,9 @@ import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 import { useTranslation } from "react-i18next";
 import { Button, Field, Sheet, useDesign, serif } from "./design";
-import type { Moment } from "./auth";
+import type { Moment, SavedPortfolio } from "./auth";
+import { File, Paths } from "expo-file-system";
+import { randomUUID } from "expo-crypto";
 import { displayDate } from "./timeline";
 import { Cover } from "./Media";
 import { exportHtml, portfolioPalettes, type PdfLayout } from "./exportHtml";
@@ -14,11 +16,17 @@ export function Builder({
   name,
   covers,
   db,
+  studentId,
+  saved,
+  onSaved,
 }: {
   rows: Moment[];
   name: string;
   covers: Record<string, string | number>;
   db: Parameters<typeof loadPdfPhotoSources>[0] | null;
+  studentId: string;
+  saved?: SavedPortfolio;
+  onSaved: (portfolio: SavedPortfolio) => void;
 }) {
   const { i18n } = useTranslation(),
     tr = i18n.language === "tr",
@@ -42,20 +50,24 @@ export function Builder({
         "Yearbook",
         "School application",
       ];
-  const [title, setTitle] = useState(purposes[0]),
-    [theme, style] = useState(0),
-    [ids, select] = useState<string[]>([]),
+  const [title, setTitle] = useState(saved?.title ?? purposes[0]),
+    [theme, style] = useState(saved?.settings.theme ?? 0),
+    [ids, select] = useState<string[]>(saved?.settings.ids ?? []),
     [preview, show] = useState(false),
-    [patch, change] = useState<Record<string, Partial<Moment>>>({}),
+    [patch, change] = useState<SavedPortfolio["settings"]["edits"]>(
+      saved?.settings.edits ?? {},
+    ),
     [confirm, ask] = useState(false),
     [error, fail] = useState("");
   const selected = ids.flatMap((id) =>
     rows.filter((r) => r.id === id).map((r) => ({ ...r, ...patch[id] })),
   );
   const cover = selected[0];
-  const [photos, include] = useState(true);
+  const [photos, include] = useState(saved?.settings.photos ?? true);
   const [busy, setBusy] = useState(false);
-  const [layout, setLayout] = useState<PdfLayout>("story");
+  const [layout, setLayout] = useState<PdfLayout>(
+    saved?.settings.layout ?? "story",
+  );
   const layouts = ["story", "album", "compact"] as const;
   const templates = tr
     ? ["Hikâye", "Fotoğraf albümü", "Kompakt"]
@@ -63,7 +75,88 @@ export function Builder({
   const themes = tr
     ? ["Mercan", "Adaçayı", "Şeftali"]
     : ["Coral", "Sage", "Peach"];
-  const palette = portfolioPalettes[theme];
+  const palette = portfolioPalettes[theme] ?? portfolioPalettes[0];
+  async function savePortfolio() {
+    if (!db || busy || !title.trim() || !selected.length) return;
+    setBusy(true);
+    fail("");
+    try {
+      const values = {
+        title: title.trim(),
+        settings: {
+          ids: selected.map((r) => r.id),
+          theme,
+          layout,
+          photos,
+          edits: patch,
+        },
+      };
+      const table = db.from("portfolios");
+      const { data } = await (
+        saved
+          ? table.update(values).eq("id", saved.id)
+          : table.insert({ ...values, student_id: studentId })
+      )
+        .select("*")
+        .single()
+        .throwOnError();
+      onSaved(data);
+    } catch {
+      fail(tr ? "Portfolyo kaydedilemedi." : "Could not save portfolio.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function outputReel() {
+    if (busy) return;
+    setBusy(true);
+    fail("");
+    try {
+      const selectedIds = selected.map((r) => r.id);
+      const sources = db
+        ? await loadPdfPhotoSources(db, selectedIds)
+        : undefined;
+      const images = await pdfPhotos(selectedIds, covers, sources, 10);
+      const { createReel } = await import("./reel");
+      const bytes = await createReel(
+        [...images.values()].flat(),
+        palette.cover,
+      );
+      if (Platform.OS === "web") {
+        const url = URL.createObjectURL(
+          new Blob([new Uint8Array(bytes)], { type: "image/gif" }),
+        );
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "Everfolio.gif";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
+      } else {
+        const file = new File(
+          Paths.cache,
+          "Everfolio-" + randomUUID() + ".gif",
+        );
+        file.create();
+        try {
+          await file.write(bytes);
+          await Sharing.shareAsync(file.uri, {
+            mimeType: "image/gif",
+            UTI: "com.compuserve.gif",
+          });
+        } finally {
+          file.delete();
+        }
+      }
+    } catch {
+      fail(
+        tr
+          ? "GIF hazırlanamadı. Hazır fotoğraf içeren bir anı seç."
+          : "Could not create GIF. Choose an entry with a ready photo.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
   function chips(values: string[], active: string, pick: (n: number) => void) {
     return (
       <ScrollView
@@ -161,6 +254,7 @@ export function Builder({
             label={tr ? "Kapak başlığı" : "Cover title"}
             value={title}
             onChangeText={setTitle}
+            maxLength={120}
           />
           <Text style={s.label}>{tr ? "PDF yerleşimi" : "PDF layout"}</Text>
           {chips(templates, templates[layouts.indexOf(layout)], (i) =>
@@ -302,6 +396,22 @@ export function Builder({
         text={preview ? (tr ? "Düzenle" : "Edit") : tr ? "Önizleme" : "Preview"}
         press={() => show(!preview)}
       />
+      <View style={s.wrap}>
+        {!!db && (
+          <Button
+            disabled={busy || !selected.length || !title.trim()}
+            text={tr ? "Portfolyolarıma kaydet" : "Save to my portfolios"}
+            press={() => void savePortfolio()}
+          />
+        )}
+        <Button
+          disabled={busy || !selected.length}
+          text={
+            tr ? "Dikey GIF oluştur ve paylaş" : "Create and share portrait GIF"
+          }
+          press={() => void outputReel()}
+        />
+      </View>
       {error && <Text style={s.body}>{error}</Text>}
       <Sheet open={confirm} close={() => ask(false)}>
         <Text style={s.body}>
