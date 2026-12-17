@@ -1,3 +1,4 @@
+import * as SplashScreen from "expo-splash-screen";
 import { useDesign, tokens, Brand, Journey, Loading } from "../src/design";
 import * as Linking from "expo-linking";
 import { Family } from "../src/Family";
@@ -137,6 +138,16 @@ export default function Home() {
       setBusy(false);
     }
   }
+  const sessionResolved = signed !== null;
+  useEffect(() => {
+    if (web) return;
+    // Allow the first screen to paint, with a fallback for slow session recovery.
+    const timer = setTimeout(
+      () => SplashScreen.hide(),
+      sessionResolved ? 0 : 5000,
+    );
+    return () => clearTimeout(timer);
+  }, [sessionResolved]);
   const tr = i18n.language === "tr";
   if (signed && client)
     return (
