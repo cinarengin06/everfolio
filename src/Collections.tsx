@@ -1,0 +1,396 @@
+import { useState, useEffect } from "react";
+import { Text, View, Platform, AppState, Linking, Alert } from "react-native";
+import * as SecureStore from "expo-secure-store";
+import type { Database, Moment } from "./auth";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { Button, Sheet, useDesign } from "./design";
+import { keywords } from "./smart";
+import { archive } from "./archive";
+import { displayDate } from "./timeline";
+type DB = SupabaseClient<Database>;
+export const favoriteKey = (uid: string, id: string) =>
+  "everfolio.favorite." + (uid || "demo") + "." + id;
+export function ArchiveButton({
+  db,
+  rows,
+  tr,
+  name,
+}: {
+  db: DB;
+  rows: Moment[];
+  tr: boolean;
+  name: string;
+}) {
+  const [open, show] = useState(false),
+    [n, progress] = useState(-1),
+    [failed, fail] = useState(false);
+  const { s } = useDesign();
+  const busy = n >= 0;
+  return (
+    <>
+      <Button
+        text={tr ? "Arşivi indir · ZIP" : "Download archive · ZIP"}
+        disabled={!rows.length}
+        press={() => show(true)}
+      />
+      <Sheet
+        open={open}
+        close={() => {
+          if (!busy) show(false);
+        }}
+      >
+        <Text style={s.heading}>
+          {name} · {rows.length}
+        </Text>
+        <Text style={s.body}>
+          {tr
+            ? "Tüm yıllardaki erişilebilir anılar, taslaklar ve hazır orijinal ekler bu cihazda ZIP olarak hazırlanır. Arşiv özel bilgiler içerir."
+            : "All accessible years, drafts and available original files will be archived locally. This archive contains private information."}
+        </Text>
+        {failed && (
+          <Text style={s.body}>
+            {tr
+              ? "Arşiv hazırlanamadı. Depolama alanını ve bağlantıyı kontrol et."
+              : "Check free space and connection."}
+          </Text>
+        )}
+        <Button
+          disabled={busy}
+          text={
+            busy ? n + " / " + rows.length : tr ? "ZIP oluştur" : "Create ZIP"
+          }
+          press={async () => {
+            progress(0);
+            fail(false);
+            try {
+              await archive(db, rows, progress);
+              show(false);
+            } catch {
+              fail(true);
+            } finally {
+              progress(-1);
+            }
+          }}
+        />
+        <Button
+          disabled={busy}
+          text={tr ? "Kapat" : "Close"}
+          press={() => show(false)}
+        />
+      </Sheet>
+    </>
+  );
+}
+
+export function Collections({
+  rows,
+  tr,
+  db,
+  uid,
+  view,
+}: {
+  rows: Moment[];
+  tr: boolean;
+  db: DB | null;
+  uid: string;
+  view: (r: Moment) => void;
+}) {
+  const { s, c } = useDesign();
+  const l = (a: string, b: string) => (tr ? a : b);
+  const [loading, wait] = useState(false);
+  const [panel, open] = useState(""),
+    [favorites, set] = useState<Moment[]>([]),
+    [failure, fail] = useState(false);
+  const [inbox, receive] = useState<
+    Database["public"]["Tables"]["activity_inbox"]["Row"][]
+  >([]);
+  const [reports, queue] = useState<
+    { id: string; title: string; reason: string }[] | null
+  >(null);
+  const [revision, refresh] = useState(0);
+  const now = new Date(),
+    monthDay =
+      String(now.getMonth() + 1).padStart(2, "0") +
+      "-" +
+      String(now.getDate()).padStart(2, "0");
+  const active = rows.filter((r) => r.status === "published");
+  const past = active.filter(
+    (r) =>
+      r.event_date?.slice(5) === monthDay &&
+      Number(r.event_date.slice(0, 4)) < now.getFullYear(),
+  );
+  const family = active.filter(
+    (r) => db && "created_by" in r && r.created_by !== uid,
+  );
+  useEffect(() => {
+    if (!db) return;
+    let live = true;
+    async function load() {
+      const result = await db!
+        .from("activity_inbox")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(50);
+      if (live && result.data) receive(result.data);
+      if (live && result.error) fail(true);
+    }
+    void load();
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") void load();
+    });
+    return () => {
+      live = false;
+      sub.remove();
+    };
+  }, [db, revision, panel]);
+  async function review(target?: string, decision?: string) {
+    if (!db) return;
+    const { data, error } = await db.rpc("review_publications", {
+      target,
+      decision,
+    });
+    if (error) fail(true);
+    else queue(data);
+  }
+  async function showFavorites() {
+    open("favorites");
+    wait(true);
+    fail(false);
+    set([]);
+    try {
+      const list: Moment[] = [];
+      for (const r of rows) {
+        const key = favoriteKey(uid, r.id);
+        if (
+          (Platform.OS === "web"
+            ? localStorage.getItem(key)
+            : await SecureStore.getItemAsync(key)) === "1"
+        )
+          list.push(r);
+      }
+      set(list);
+    } catch {
+      fail(true);
+    } finally {
+      wait(false);
+    }
+  }
+  const names: Record<string, string> = {
+    memory: l("Aileye yeni anı eklendi", "New family memory"),
+    edit: l("Anı güncellendi", "Memory updated"),
+    like: l("Portfolyon beğenildi", "Portfolio liked"),
+    dislike: l("Portfolyona olumsuz oy geldi", "Portfolio downvoted"),
+  };
+  const list =
+    panel === "favorites" ? favorites : panel === "family" ? family : past;
+  const titles: Record<string, string> = {
+    favorites: l("Favoriler", "Favorites"),
+    family: l("Aileden", "Family"),
+    past: l("Geçmişten bugün", "On this day"),
+    summary: l("Gelişim özeti", "Growth summary"),
+    inbox: l("Bildirimler", "Notifications"),
+  };
+  const count = inbox.filter((n) => !n.seen).length + past.length;
+  const years = Array.from(
+    new Set(
+      active.map((r) => r.event_date?.slice(0, 4) || r.school_year || "—"),
+    ),
+  )
+    .sort()
+    .reverse();
+  return (
+    <>
+      {!!past.length && (
+        <Button
+          text={titles.past + " · " + past.length}
+          press={() => open("past")}
+        />
+      )}
+      <View style={s.wrap}>
+        <Button
+          text={"♡ " + titles.favorites}
+          press={() => void showFavorites()}
+        />
+        <Button text={titles.summary} press={() => open("summary")} />
+        {db && (
+          <>
+            <Button text={titles.family} press={() => open("family")} />
+            <Button
+              text={titles.inbox + (count ? " · " + count : "")}
+              press={() => {
+                open("inbox");
+                void review();
+              }}
+            />
+          </>
+        )}
+      </View>
+      <Sheet open={!!panel} close={() => open("")}>
+        <Text style={s.heading}>{titles[panel]}</Text>
+        {failure && (
+          <Text style={{ color: c.danger }}>
+            {l("İşlem tamamlanamadı", "Action failed")}
+          </Text>
+        )}
+        {panel === "inbox" && db ? (
+          <>
+            {!!past.length && (
+              <Button
+                text={titles.past + " · " + past.length}
+                press={() => open("past")}
+              />
+            )}
+            {inbox.some((n) => !n.seen) && (
+              <Button
+                text={l("Okundu işaretle", "Mark read")}
+                press={async () => {
+                  const { error } = await db
+                    .from("activity_inbox")
+                    .update({ seen: true })
+                    .in(
+                      "id",
+                      inbox.map((n) => n.id),
+                    );
+                  if (error) fail(true);
+                  else refresh((n) => n + 1);
+                }}
+              />
+            )}
+            {!inbox.length && !past.length && (
+              <Text style={s.meta}>
+                {l("Bildirim yok", "No notifications")}
+              </Text>
+            )}
+            {inbox.map((n) => {
+              const record = rows.find((r) => r.id === n.moment_id);
+              return (
+                <View key={n.id} style={s.card}>
+                  <Text style={s.label}>
+                    {!n.seen ? "● " : ""}
+                    {names[n.kind]}
+                  </Text>
+                  <Text style={s.meta}>
+                    {new Date(n.created_at).toLocaleString()}
+                  </Text>
+                  {record && (
+                    <Button
+                      text={record.title}
+                      press={() => {
+                        open("");
+                        view(record);
+                      }}
+                    />
+                  )}
+                </View>
+              );
+            })}
+            {reports && (
+              <Text style={s.heading}>{l("Moderasyon", "Moderation")}</Text>
+            )}
+            {reports?.map((r, i) => (
+              <View key={i} style={s.card}>
+                <Text style={s.label}>{r.title}</Text>
+                <Text style={s.body}>{r.reason}</Text>
+                <Button
+                  text={l("Yayını incele", "Inspect publication")}
+                  press={() =>
+                    void Linking.openURL(
+                      "https://cinarengin06.github.io/everfolio/#p/" + r.id,
+                    ).catch(() => fail(true))
+                  }
+                />
+                <Button
+                  text={l("İncelemeyi kapat", "Dismiss")}
+                  press={() => void review(r.id, "dismiss")}
+                />
+                <Button
+                  text={l("Yayını kaldır", "Remove publication")}
+                  press={() =>
+                    Alert.alert(
+                      l("Yayın kaldırılsın mı?", "Remove publication?"),
+                      r.title,
+                      [
+                        { text: l("İptal", "Cancel"), style: "cancel" },
+                        {
+                          text: l("Kaldır", "Remove"),
+                          style: "destructive",
+                          onPress: () => void review(r.id, "remove"),
+                        },
+                      ],
+                    )
+                  }
+                />
+              </View>
+            ))}
+          </>
+        ) : panel === "summary" ? (
+          <>
+            <Text style={s.body}>
+              {active.length} {l("anı", "memories")} ·{" "}
+              {active.filter((r) => r.category === "certificate").length}{" "}
+              {l("sertifika", "certificates")}
+            </Text>
+            {years.map((year) => {
+              const group = active.filter(
+                (r) =>
+                  (r.event_date?.slice(0, 4) || r.school_year || "—") === year,
+              );
+              const skills = keywords(
+                group
+                  .map((r) =>
+                    [...r.tags, r.intelligence?.facts.skills, r.title].join(
+                      " ",
+                    ),
+                  )
+                  .join(" "),
+              ).slice(0, 6);
+              return (
+                <View key={year} style={s.card}>
+                  <Text style={s.heading}>
+                    {year} · {group.length}
+                  </Text>
+                  <Text style={s.body}>
+                    {l("Öne çıkan konular", "Highlights")} ·{" "}
+                    {skills.join(", ") || "—"}
+                  </Text>
+                  {group.slice(0, 3).map((r) => (
+                    <Button
+                      key={r.id}
+                      text={r.title}
+                      press={() => {
+                        open("");
+                        view(r);
+                      }}
+                    />
+                  ))}
+                </View>
+              );
+            })}
+          </>
+        ) : (
+          <>
+            {loading && (
+              <Text style={s.meta}>{l("Yükleniyor…", "Loading…")}</Text>
+            )}
+            {!loading && !list.length && (
+              <Text style={s.meta}>
+                {l("Henüz kayıt yok.", "No entries yet.")}
+              </Text>
+            )}
+            {list.map((r) => (
+              <Button
+                key={r.id}
+                text={r.title + " · " + displayDate(r.event_date, tr)}
+                press={() => {
+                  open("");
+                  view(r);
+                }}
+              />
+            ))}
+          </>
+        )}
+        <Button text={l("Kapat", "Close")} press={() => open("")} />
+      </Sheet>
+    </>
+  );
+}

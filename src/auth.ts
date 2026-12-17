@@ -76,6 +76,37 @@ export type Moment = {
 export type Database = {
   public: {
     Tables: {
+      portfolio_links: Table<
+        {
+          id: string;
+          portfolio_id: string;
+          expires_at: string;
+          snapshot: object;
+        },
+        { portfolio_id: string; expires_at: string; snapshot: object }
+      >;
+      portfolio_reports: Table<
+        {
+          portfolio_id: string;
+          reason: string;
+          reporter: string;
+          created_at: string;
+        },
+        { portfolio_id: string; reason: string }
+      >;
+      activity_inbox: Table<
+        {
+          id: string;
+          recipient: string;
+          kind: string;
+          moment_id: string | null;
+          portfolio_id: string | null;
+          created_at: string;
+          seen: boolean;
+        },
+        never,
+        { seen: boolean }
+      >;
       portfolios: Table<
         SavedPortfolio,
         Pick<SavedPortfolio, "student_id" | "title" | "settings">,
@@ -125,6 +156,10 @@ export type Database = {
     };
     Views: Record<never, never>;
     Functions: {
+      review_publications: {
+        Args: { target?: string; decision?: string };
+        Returns: { id: string; title: string; reason: string }[] | null;
+      };
       portfolio_score: {
         Args: { pid: string };
         Returns: { likes: number; dislikes: number }[];

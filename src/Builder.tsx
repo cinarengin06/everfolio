@@ -1,3 +1,4 @@
+import { media } from "./smart";
 import MonitorUp from "lucide-react-native/icons/monitor-up";
 import FileUp from "lucide-react-native/icons/file-up";
 import Printer from "lucide-react-native/icons/printer";
@@ -144,7 +145,7 @@ export function Builder({
       setBusy(false);
     }
   }
-  async function outputReel() {
+  async function outputReel(mp4 = false) {
     if (busy) return;
     setBusy(true);
     fail("");
@@ -172,21 +173,35 @@ export function Builder({
           "Everfolio-" + randomUUID() + ".gif",
         );
         file.create();
+        const output = new File(
+          Paths.cache,
+          "Everfolio-" + randomUUID() + ".mp4",
+        );
         try {
           await file.write(bytes);
+          if (mp4) {
+            if (!media) throw Error();
+            await media.movie(file.uri, output.uri);
+            await Sharing.shareAsync(output.uri, {
+              mimeType: "video/mp4",
+              UTI: "public.mpeg-4",
+            });
+            return;
+          }
           await Sharing.shareAsync(file.uri, {
             mimeType: "image/gif",
             UTI: "com.compuserve.gif",
           });
         } finally {
+          if (output.exists) output.delete();
           file.delete();
         }
       }
     } catch {
       fail(
         tr
-          ? "GIF hazırlanamadı. Fotoğraflar yüklenince tekrar deneyin."
-          : "GIF failed. If photos are pending, try turning off photos.",
+          ? "PortVideo hazırlanamadı. Fotoğraflar yüklenince tekrar deneyin."
+          : "PortVideo failed. If photos are pending, try turning off photos.",
       );
     } finally {
       setBusy(false);
@@ -332,6 +347,15 @@ export function Builder({
             ? "Demo · Bu oturum için kaydedilir."
             : "Demo · Saved for this session."}
         </Text>
+      )}
+      {media && (
+        <Button
+          disabled={busy || !selected.length}
+          text={
+            tr ? "Dikey video oluştur · MP4" : "Create vertical video · MP4"
+          }
+          press={() => void outputReel(true)}
+        />
       )}
       <Button
         disabled={busy || !selected.length}
@@ -737,6 +761,13 @@ export function Builder({
               );
             })}
           </View>
+          {media && (
+            <Button
+              disabled={busy || !selected.length}
+              text={tr ? "Video paylaş · MP4" : "Share video · MP4"}
+              press={() => void outputReel(true)}
+            />
+          )}
           {!!error && (
             <Text accessibilityRole="alert" style={{ color: c.danger }}>
               {error}

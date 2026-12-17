@@ -1,8 +1,8 @@
 import { use as registerPlugin } from "i18next";
 import { initReactI18next } from "react-i18next";
 const tr = {
-  title: "Çocuğunun Yaşam Yolculuğu Tek Bir Yerde",
-  body: "Çocuğunuzun ilklerini, anılarını ve çalışmalarını aile arşivinizde biriktirin.",
+  title: "E-posta ile giriş yap",
+  body: "E-posta adresine 6 haneli bir kod göndereceğiz. İlk kez giriş yapıyorsan hesabın bu kodla oluşturulur.",
   mailLimit:
     "E-posta gönderim sınırına ulaşıldı. Yeni e-posta gönderilmedi. Bir süre sonra tekrar deneyin veya demoyu açın.",
   slowDown: "Çok sık deneme yapıldı. Lütfen biraz bekleyip tekrar deneyin.",
@@ -24,8 +24,8 @@ const tr = {
   loading: "Oturum kontrol ediliyor…",
 };
 const en: Record<keyof typeof tr, string> = {
-  title: "Your child’s journey in one place",
-  body: "Keep your child’s firsts, memories and projects in your private family archive.",
+  title: "Sign in with email",
+  body: "We’ll send a six-digit code. If you’re new, entering it creates your account.",
   mailLimit:
     "Email limit reached. No new email was sent. Try later or open the demo.",
   slowDown: "Too many attempts. Please wait before trying again.",

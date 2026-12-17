@@ -1,3 +1,4 @@
+import { ArchiveButton, Collections, favoriteKey } from "./Collections";
 import { useLaunchReady } from "./launch";
 import Heart from "lucide-react-native/icons/heart";
 import * as SecureStore from "expo-secure-store";
@@ -845,6 +846,15 @@ export function Portfolio({
                   }}
                 />
               )}
+              {db && current && !!complete.length && !state && (
+                <ArchiveButton
+                  key={current.id}
+                  db={db}
+                  rows={complete}
+                  tr={tr}
+                  name={current.display_name}
+                />
+              )}
               {children}
               <View style={s.card}>
                 <Text style={s.heading}>{l("Ayarlar", "Settings")}</Text>
@@ -928,6 +938,11 @@ export function Portfolio({
                   <ArrowLeft size={19} color={c.ink} />
                   <Text style={s.label}>{labels[tab]}</Text>
                 </Pressable>
+                <MemoryHeart
+                  key={item.id}
+                  storageKey={favoriteKey(uid, item.id)}
+                  tr={tr}
+                />
                 {writable && (
                   <Button
                     text={l("Düzenle", "Edit")}
@@ -1197,6 +1212,17 @@ export function Portfolio({
                     </Text>
                     <ChevronDown size={15} color={c.sub} />
                   </Pressable>
+                  <Collections
+                    key={current.id}
+                    rows={complete}
+                    tr={tr}
+                    db={db}
+                    uid={uid}
+                    view={(row) => {
+                      scope("");
+                      view(row);
+                    }}
+                  />
                   {shortcuts}
                   {heading(l("Yıllara göre", "By year"), 1)}
                   {Array.from(groups, ([key, entries]) => (
@@ -1232,11 +1258,11 @@ export function Portfolio({
                     {l("2 / 3   ·   İlk anı", "2 / 3   ·   First memory")}
                   </Text>
                   <Text style={s.heading}>
-                    {l("İlk anınızla başlayın", "Begin with a memory")}
+                    {l("İlk hikâyeniz ne olsun?", "Begin with a memory")}
                   </Text>
                   <Text style={s.body}>
                     {l(
-                      "Bir fotoğraf, sertifika veya proje seçin. Kaydetmeden önce taslağı gözden geçirebilirsiniz.",
+                      "Bir fotoğraf, sertifika veya proje seç. İstersen sadece birkaç cümle yaz.",
                       "Choose a photo, certificate or project. Review your draft before saving.",
                     )}
                   </Text>
@@ -1254,13 +1280,29 @@ export function Portfolio({
                   primary
                   text={
                     !complete.length
-                      ? l("İlk anıyı ekle", "Add first memory")
+                      ? l(
+                          "İlk anıyı veya başarıyı ekle",
+                          "Add a first memory or achievement",
+                        )
                       : l("＋  Yeni içerik ekle", "＋  Add an entry")
                   }
                   press={() => go(2)}
                 />
               )}
-              {!featured && shortcuts}
+              {!featured && !!complete.length && (
+                <Collections
+                  key={current.id}
+                  rows={complete}
+                  tr={tr}
+                  db={db}
+                  uid={uid}
+                  view={(row) => {
+                    scope("");
+                    view(row);
+                  }}
+                />
+              )}
+              {!featured && !!complete.length && shortcuts}
               {!db && (
                 <Text style={s.meta}>
                   {l(
@@ -1336,6 +1378,13 @@ export function Portfolio({
                   key={current.id}
                   db={db ?? client}
                   localBooks={localBooks}
+                  localChange={(book, remove) =>
+                    setLocalBooks((old) =>
+                      remove
+                        ? old.filter((b) => b.id !== book.id)
+                        : [book, ...old],
+                    )
+                  }
                   covers={covers}
                   studentId={current.id}
                   uid={db ? uid : ""}

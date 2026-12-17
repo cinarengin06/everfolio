@@ -1,3 +1,6 @@
+import { BookMenu, PublicActions } from "./Distribution";
+import { curate } from "./smart";
+import { randomUUID } from "expo-crypto";
 import { loadPdfPhotoSources, pdfPhotos } from "./pdfPhotos";
 import { Image } from "react-native";
 import ThumbsUp from "lucide-react-native/icons/thumbs-up";
@@ -78,6 +81,7 @@ export function PortfolioLibrary({
   publicOnly = false,
   covers = {},
   localBooks,
+  localChange,
   studentId,
   uid,
   tr,
@@ -86,6 +90,7 @@ export function PortfolioLibrary({
 }: {
   db: SupabaseClient<Database> | null;
   localBooks: SavedPortfolio[];
+  localChange: (book: SavedPortfolio, remove: boolean) => void;
   publicOnly?: boolean;
   covers?: Record<string, string | number>;
   studentId: string;
@@ -113,6 +118,83 @@ export function PortfolioLibrary({
   const [error, fail] = useState(false);
   const [revision, refresh] = useState(0);
 
+  const [discovery, search] = useState(""),
+    [topic, describe] = useState(""),
+    [filter, apply] = useState(""),
+    [offset, paginate] = useState(0);
+  const [composer, compose] = useState(false),
+    [noMatch, miss] = useState(false);
+  const publishedEntries = moments.filter((m) => m.status === "published");
+  const years = Array.from(
+    new Set(
+      publishedEntries
+        .map((m) => m.event_date?.slice(0, 4) || m.school_year)
+        .filter(Boolean),
+    ),
+  )
+    .sort()
+    .reverse();
+  async function createBook(
+    title: string,
+    settings: SavedPortfolio["settings"],
+    preview: boolean,
+  ) {
+    const payload = {
+      title: title.slice(0, 120),
+      student_id: studentId,
+      settings,
+    };
+    const created =
+      db && uid
+        ? (
+            await db
+              .from("portfolios")
+              .insert(payload)
+              .select("*")
+              .single()
+              .throwOnError()
+          ).data
+        : {
+            ...payload,
+            id: randomUUID(),
+            created_at: new Date().toISOString(),
+          };
+    if (!db || !uid) localChange(created, false);
+    if (preview) {
+      compose(false);
+      open(created);
+    }
+  }
+  function generate(year?: string) {
+    const picked = year
+      ? publishedEntries.filter(
+          (m) => (m.event_date?.slice(0, 4) || m.school_year) === year,
+        )
+      : curate(publishedEntries, topic);
+    if (!picked.length) {
+      miss(true);
+      return;
+    }
+    miss(false);
+    const ids = picked
+      .sort((a, b) => (a.event_date ?? "").localeCompare(b.event_date ?? ""))
+      .map((r) => r.id);
+    void update(() =>
+      createBook(
+        year
+          ? year + l(" Yıllığı", " Yearbook")
+          : topic.trim() || l("Öne çıkan anılar", "Highlights"),
+        {
+          ids,
+          layout: year ? "album" : "story",
+          theme: 0,
+          photos: true,
+          edits: {},
+        },
+        true,
+      ),
+    );
+  }
   useEffect(() => {
     let active = true;
     wait(true);
@@ -141,8 +223,9 @@ export function PortfolioLibrary({
         .from("published_portfolios")
         .select("id,title,description,published_at,thumbnail,theme")
         .order("published_at", { ascending: false });
+      if (feed && filter) query.ilike("title", "%" + filter + "%");
       const published = feed
-        ? (await query.limit(50).throwOnError()).data
+        ? (await query.range(offset, offset + 49).throwOnError()).data
         : saved.length
           ? (
               await query
@@ -153,7 +236,7 @@ export function PortfolioLibrary({
                 .throwOnError()
             ).data
           : [];
-      if (feed && saved.length) {
+      if (feed && !filter && !offset && saved.length) {
         const missing = saved.filter(
           (book) => !published.some((page) => page.id === book.id),
         );
@@ -211,7 +294,17 @@ export function PortfolioLibrary({
     return () => {
       active = false;
     };
-  }, [db, studentId, feed, publicOnly, uid, revision, localBooks]);
+  }, [
+    db,
+    studentId,
+    feed,
+    publicOnly,
+    uid,
+    revision,
+    localBooks,
+    filter,
+    offset,
+  ]);
 
   async function viewPublication(page: PublishedPortfolio, editing = false) {
     if (!db || saving) return;
@@ -413,6 +506,101 @@ export function PortfolioLibrary({
           />
         </View>
       )}
+      {feed ? (
+        <View style={s.stack}>
+          <Field
+            label={l("Paylaşılanlarda keşfet", "Discover portfolios")}
+            value={discovery}
+            onChangeText={search}
+            placeholder={l("Başlığa göre ara", "Search by title")}
+          />
+          <View style={s.wrap}>
+            <Button
+              text={l("Ara", "Search")}
+              press={() => {
+                apply(discovery.trim());
+                paginate(0);
+              }}
+            />
+            {!!filter && (
+              <Button
+                text={l("Tümü", "All")}
+                press={() => {
+                  search("");
+                  apply("");
+                  paginate(0);
+                }}
+              />
+            )}
+            {offset > 0 && (
+              <Button
+                text={l("Önceki", "Previous")}
+                press={() => paginate((n) => Math.max(0, n - 50))}
+              />
+            )}
+            {pages.length >= 50 && (
+              <Button
+                text={l("Sonraki", "Next")}
+                press={() => paginate((n) => n + 50)}
+              />
+            )}
+          </View>
+        </View>
+      ) : (
+        !!publishedEntries.length && (
+          <>
+            <Button
+              text={l(
+                "Akıllı portfolyo ve yıllık",
+                "Smart portfolio and yearbook",
+              )}
+              press={() => compose(!composer)}
+            />
+            {composer && (
+              <View style={s.card}>
+                <Text style={s.meta}>
+                  {l(
+                    "Konuyla ilişkili, birbirinden farklı en fazla 12 anı seçilir. Yıllık ise yılın tüm anılarını içerir. Sonuç özel olarak kaydedilir.",
+                    "Select up to 12 relevant, varied memories or every entry from a year. Saved privately.",
+                  )}
+                </Text>
+                <Field
+                  label={l("Konu (isteğe bağlı)", "Topic (optional)")}
+                  value={topic}
+                  onChangeText={describe}
+                  placeholder={l(
+                    "Robotik, spor, sanat…",
+                    "Robotics, sports, art…",
+                  )}
+                />
+                <Button
+                  disabled={saving}
+                  text={l("Akıllı seç ve oluştur", "Curate and create")}
+                  press={() => generate()}
+                />
+                {noMatch && (
+                  <Text style={s.meta}>
+                    {l(
+                      "Eşleşme yok. Farklı bir konu dene.",
+                      "No matches. Try another topic.",
+                    )}
+                  </Text>
+                )}
+                <View style={s.wrap}>
+                  {years.map((year) => (
+                    <Button
+                      key={year}
+                      disabled={saving}
+                      text={year + l(" yıllığı", " yearbook")}
+                      press={() => generate(year)}
+                    />
+                  ))}
+                </View>
+              </View>
+            )}
+          </>
+        )
+      )}
       {loading && <Loading label={l("Yükleniyor…", "Loading…")} />}
       {!loading &&
         !feed &&
@@ -451,6 +639,32 @@ export function PortfolioLibrary({
                   page ? l("Herkese açık", "Public") : l("Özel", "Private"),
                 ].join(" · ")}
                 onOpen={() => open(p)}
+              />
+              <BookMenu
+                db={uid ? db : null}
+                book={p}
+                moments={moments}
+                tr={tr}
+                copy={async () => {
+                  await createBook(
+                    p.title.slice(0, 108) + l(" · Kopya", " · Copy"),
+                    p.settings,
+                    false,
+                  );
+                  refresh((n) => n + 1);
+                }}
+                remove={async () => {
+                  if (db && uid)
+                    await db
+                      .from("portfolios")
+                      .delete()
+                      .eq("id", p.id)
+                      .select("id")
+                      .single()
+                      .throwOnError();
+                  else localChange(p, true);
+                  refresh((n) => n + 1);
+                }}
               />
               {!!uid &&
                 db &&
@@ -762,6 +976,7 @@ export function PortfolioLibrary({
               onOpen={() => void viewPublication(p)}
             />
             <View style={footer}>{reactions(p)}</View>
+            <PublicActions db={db} uid={uid} id={p.id} tr={tr} />
           </View>
         ))}
       {reading && (

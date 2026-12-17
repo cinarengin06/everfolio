@@ -1,3 +1,4 @@
+import { Welcome, useWelcome } from "../src/Welcome";
 import { finishLaunch, useLaunchReady } from "../src/launch";
 import { useDesign, tokens, Brand, Journey, Loading } from "../src/design";
 import * as Linking from "expo-linking";
@@ -138,7 +139,8 @@ export default function Home() {
       setBusy(false);
     }
   }
-  useLaunchReady(signed === false);
+  const intro = useWelcome(signed);
+  useLaunchReady(signed === false && intro.seen !== null);
   useEffect(() => {
     if (web) return;
     const fallback = setTimeout(finishLaunch, 6000);
@@ -170,6 +172,13 @@ export default function Home() {
         }}
       />
     );
+  if (signed === null || intro.seen === null)
+    return (
+      <SafeAreaView style={s.page}>
+        <Loading label={t("loading")} />
+      </SafeAreaView>
+    );
+  if (!intro.seen && !expired) return <Welcome finish={intro.finish} />;
   const waiting = code !== undefined && !signed;
   const label = code === undefined ? t("email") : t("code");
   return (

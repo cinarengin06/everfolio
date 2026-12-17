@@ -1,3 +1,4 @@
+import { media, suggest, visualDraft } from "./smart";
 import { AlbumArt } from "./AlbumArt";
 import Images from "lucide-react-native/icons/images";
 import Video from "lucide-react-native/icons/video";
@@ -406,6 +407,69 @@ export function Capture({
     void purge();
     if (!native)
       files.forEach((x) => x.preview && URL.revokeObjectURL(x.preview));
+  }
+  async function localDraft() {
+    if (busy) return;
+    wait(l("Cihazda okunuyor…", "Reading on device…"));
+    fail("");
+    try {
+      const parts: string[] = [],
+        labels: string[] = [];
+      for (const item of files) {
+        if (
+          media &&
+          (item.kind.startsWith("image/") || item.kind === "application/pdf")
+        ) {
+          if (item.kind.startsWith("image/"))
+            labels.push(...(await media.labels(item.file.uri).catch(() => [])));
+          try {
+            parts.push(await media.recognize(item.file.uri));
+          } catch {
+            /* editable fallback */
+          }
+        }
+      }
+      const text = parts.join("\n").trim();
+      const source =
+        text ||
+        [
+          v("title"),
+          v("description"),
+          ...files.map((f) =>
+            f.file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " "),
+          ),
+        ]
+          .filter(Boolean)
+          .join("\n");
+      const { certificate, ...fields } = suggest(source, tr);
+      const visual = visualDraft(labels, tr);
+      if (visual && !text) Object.assign(fields, visual);
+      else if (visual)
+        fields.tags = [visual.tags, fields.tags].filter(Boolean).join(", ");
+      if (certificate && !initial) select("certificate");
+      set((old) => ({
+        ...old,
+        ...Object.fromEntries(
+          Object.entries(fields).filter(
+            ([k, value]) => value && !old[k]?.trim(),
+          ),
+        ),
+      }));
+      show(true);
+      tell(
+        text || visual
+          ? l(
+              "İçerik cihazda analiz edildi. Önerileri kaydetmeden önce kontrol et.",
+              "Analyzed on device. Check suggestions before saving.",
+            )
+          : l(
+              "Metinden ve dosya adından öneriler hazırlandı.",
+              "Suggestions from text and filenames.",
+            ),
+      );
+    } finally {
+      wait("");
+    }
   }
   async function analyze() {
     ask(false);
@@ -863,11 +927,25 @@ export function Capture({
       )}
       {!busy && !saved && (
         <>
-          {db && !!files.length && !review && (
+          {!!files.length && !review && (
+            <Button
+              primary
+              text={
+                media
+                  ? l(
+                      "Cihazda oku ve taslak hazırla",
+                      "Read and draft on device",
+                    )
+                  : l("Dosya adından öner", "Suggest from filename")
+              }
+              press={() => void localDraft()}
+            />
+          )}
+          {db && endpoint && !!files.length && !review && (
             <Button
               primary
               text={l("AI ile taslak hazırla", "Prepare AI draft")}
-              press={() => ask(true)}
+              press={() => (endpoint ? ask(true) : void localDraft())}
             />
           )}
           {!review ? (
@@ -912,6 +990,11 @@ export function Capture({
                   </View>
                 </>
               )}
+              <Button
+                text={l("Eksik alanları öner", "Suggest missing fields")}
+                disabled={!files.length && !v("title") && !v("description")}
+                press={() => void localDraft()}
+              />
               {field("title", l("Başlık", "Title"))}
               <View style={s.wrap}>
                 {[
@@ -1015,7 +1098,7 @@ export function Capture({
               {db && !!files.length && (
                 <Button
                   text={l("Yeniden analiz et", "Reanalyze")}
-                  press={() => ask(true)}
+                  press={() => (endpoint ? ask(true) : void localDraft())}
                 />
               )}
             </>
