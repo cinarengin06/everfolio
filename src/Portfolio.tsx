@@ -1,3 +1,4 @@
+import { useLaunchReady } from "./launch";
 import Heart from "lucide-react-native/icons/heart";
 import * as SecureStore from "expo-secure-store";
 import { modes, useTheme } from "./theme";
@@ -177,7 +178,8 @@ export function Portfolio({
     [expanded, toggle] = useState(false);
   const [focus, open] = useState(""),
     [edit, editing] = useState<Entry>(),
-    [state, mark] = useState(""),
+    [resultFor, resolveStudent] = useState<string>(),
+    [loadError, markError] = useState(false),
     [refresh, reload] = useState(0);
   const ref = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const current = students.find((x) => x.id === selected) ?? students[0],
@@ -215,7 +217,9 @@ export function Portfolio({
   const list = complete.filter(
     (x) => !sessionYear || sessionYear === x.school_year,
   );
-  const remoteCovers = useCovers(
+  const state =
+    db && id ? (resultFor !== id ? "loading" : loadError ? "error" : "") : "";
+  const { covers: remoteCovers, ready: coversReady } = useCovers(
     db,
     complete
       .slice(0, 80)
@@ -234,6 +238,7 @@ export function Portfolio({
           }),
         ),
       };
+  useLaunchReady(state === "error" || (!state && coversReady));
   const featured =
     list.find((x) => x.status === "published" && covers[x.id]) ??
     list.find((x) => x.status === "published") ??
@@ -290,7 +295,6 @@ export function Portfolio({
     if (!db || !id) return;
     let live = true;
     async function load() {
-      if (!builderRef.current) mark("loading");
       const result: Entry[] = [];
       try {
         for (let start = 0; ; start += 200) {
@@ -307,12 +311,14 @@ export function Portfolio({
         }
         if (live) {
           setData(result);
-          mark("");
+          markError(false);
+          resolveStudent(id);
         }
       } catch {
         if (live && !builderRef.current) {
           setData([]);
-          mark("error");
+          markError(true);
+          resolveStudent(id);
         }
       }
     }
@@ -903,7 +909,10 @@ export function Portfolio({
               <Text style={s.body}>{t("error")}</Text>
               <Button
                 text={l("Tekrar dene", "Retry")}
-                press={() => reload((x) => x + 1)}
+                press={() => {
+                  resolveStudent(undefined);
+                  reload((x) => x + 1);
+                }}
               />
             </>
           ) : state === "loading" ? (

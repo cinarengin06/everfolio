@@ -369,7 +369,10 @@ export function Fade({
   children: ReactNode;
 }) {
   const opacity = useRef(new Animated.Value(1)).current;
+  const lastPage = useRef(page);
   useEffect(() => {
+    if (lastPage.current === page) return;
+    lastPage.current = page;
     let live = true;
     void AccessibilityInfo.isReduceMotionEnabled()
       .then((reduce) => {

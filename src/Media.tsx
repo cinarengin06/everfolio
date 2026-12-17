@@ -153,6 +153,7 @@ export function Cover({
 }
 type DB = SupabaseClient<Database>;
 export function useCovers(db: DB | null, ids: string, refresh = 0) {
+  const [resolved, resolve] = useState("");
   const [covers, set] = useState<Record<string, string>>({});
   useEffect(() => {
     if (!db || !ids) return;
@@ -180,12 +181,18 @@ export function useCovers(db: DB | null, ids: string, refresh = 0) {
       );
       if (live) set(Object.fromEntries(pairs));
     }
-    void load();
-    const timer = setInterval(load, 150000);
+    const refreshImages = () =>
+      load()
+        .catch(() => {})
+        .finally(() => {
+          if (live) resolve(ids);
+        });
+    void refreshImages();
+    const timer = setInterval(refreshImages, 150000);
     return () => {
       live = false;
       clearInterval(timer);
     };
   }, [db, ids, refresh]);
-  return covers;
+  return { covers, ready: !db || !ids || resolved === ids };
 }

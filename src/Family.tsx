@@ -38,6 +38,7 @@ export function Family({
   const { i18n, t } = useTranslation();
   const l = (tr: string, en: string) => (i18n.language === "tr" ? tr : en);
   const pendingFamily = useRef("");
+  const [initialized, initialize] = useState(false);
   const [groups, set] = useState<Group[]>([]);
   const [manage, toggleManage] = useState(false);
   const [selected, select] = useState("");
@@ -97,7 +98,10 @@ export function Family({
           }
         })
         .finally(() => {
-          if (live) wait(false);
+          if (live) {
+            wait(false);
+            initialize(true);
+          }
         });
     };
     refresh();
@@ -248,6 +252,14 @@ export function Family({
     }
     return row;
   }
+  if (!initialized)
+    return (
+      <View
+        style={{ flex: 1, backgroundColor: c.bg, justifyContent: "center" }}
+      >
+        <Loading label={l("Yükleniyor…", "Loading…")} />
+      </View>
+    );
   return (
     <Portfolio
       key={id}
