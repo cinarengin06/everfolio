@@ -21,6 +21,7 @@ export function exportHtml(
   photos: ReadonlyMap<string, string | string[]> = new Map(),
   layout: PdfLayout = "story",
   digital = false,
+  videos: ReadonlyMap<string, string[]> = new Map(),
 ) {
   const { ink, accent, cover } =
     portfolioPalettes[theme] ?? portfolioPalettes[0];
@@ -36,7 +37,7 @@ export function exportHtml(
       .join("");
   }
   return `<!doctype html><html lang="${tr ? "tr" : "en"}"><head><meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; media-src data:; style-src 'unsafe-inline'">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>${esc(title)}</title><style>
   @page{size:A4;margin:18mm;@bottom-right{content:counter(page);font:10pt Arial}}
@@ -60,7 +61,7 @@ export function exportHtml(
     .map(
       (r, i) => `<section id="p${i + 1}">
   <small>${i + 1} / ${entries.length} · ${esc(displayDate(r.event_date, tr))}</small>
-  <h2>${esc(r.title)}</h2>${photo(r)}<p>${esc(r.description)}</p>${digital ? `<small>${r.tags.map((t) => "#" + esc(t)).join(" ")}</small><nav><a href="#p${i}">← ${tr ? "Geri" : "Back"}</a><a href="#p${i + 1 === entries.length ? 0 : i + 2}">${i + 1 === entries.length ? (tr ? "Kapak" : "Cover") : tr ? "İleri" : "Next"} →</a></nav>` : ""}</section>`,
+  <h2>${esc(r.title)}</h2>${photo(r)}${digital ? (videos.get(r.id) ?? []).map((url) => `<video controls playsinline preload="metadata" style="width:100%;max-height:68vh;border-radius:14px" src="${esc(url)}"></video>`).join("") : ""}<p>${esc(r.description)}</p>${digital ? `<small>${r.tags.map((t) => "#" + esc(t)).join(" ")}</small><nav><a href="#p${i}">← ${tr ? "Geri" : "Back"}</a><a href="#p${i + 1 === entries.length ? 0 : i + 2}">${i + 1 === entries.length ? (tr ? "Kapak" : "Cover") : tr ? "İleri" : "Next"} →</a></nav>` : ""}</section>`,
     )
     .join("")}</body></html>`;
 }

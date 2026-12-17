@@ -38,8 +38,10 @@ export const fileExtensions: Record<string, string> = {
 export function Attachments({
   db,
   students,
+  hasCover = false,
   moment,
 }: {
+  hasCover?: boolean;
   db: SupabaseClient<Database>;
   students: Student[];
   moment?: { id: string; title: string };
@@ -78,6 +80,7 @@ export function Attachments({
           m.map((x) => x.id),
         )
         .in("status", ["ready", "rejected", "quarantine"])
+        .order("storage_key")
         .throwOnError();
       if (moment) {
         const pairs = await Promise.all(
@@ -150,6 +153,11 @@ export function Attachments({
       }
     }
   }
+  const coverId = hasCover
+    ? rows
+        ?.filter((r) => r.status === "ready" && r.mime.startsWith("image/"))
+        .slice(-1)[0]?.id
+    : undefined;
   return (
     <View style={s.stack}>
       <Pressable
@@ -170,7 +178,7 @@ export function Attachments({
       )}
       {rows?.map((item) => (
         <View key={item.id} style={s.card}>
-          {urls[item.id] && (
+          {item.id !== coverId && urls[item.id] && (
             <Preview uri={urls[item.id]} name={item.title} mime={item.mime} />
           )}
           <Text style={s.body}>

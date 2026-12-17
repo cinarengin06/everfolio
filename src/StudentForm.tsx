@@ -25,7 +25,7 @@ export function StudentForm({
   const [name, rename] = useState(student?.display_name ?? "");
   const [school, setSchool] = useState(student?.school ?? "");
   const [grade, setGrade] = useState(student?.grade ?? "");
-  const [more, expand] = useState(!!student);
+  const [more, expand] = useState(first || !!student);
   const [busy, wait] = useState(false);
   const [error, fail] = useState(false);
   const [photo, setPhoto] = useState<string | null | undefined>(
@@ -90,63 +90,57 @@ export function StudentForm({
   }
   return (
     <View style={s.card}>
-      {first && (
-        <Text style={[s.label, { color: c.accent }]}>
-          {l("1 / 3   ·   Öğrenci profili", "1 / 3   ·   Student profile")}
-        </Text>
-      )}
       <Text style={s.heading}>
-        {student
-          ? l("Profili düzenle", "Edit profile")
-          : l("Kimin hikâyesini biriktirelim?", "Whose story shall we tell?")}
-      </Text>
-      <Text style={s.meta}>
         {first
-          ? l(
-              "Bir takma ad yeterli. Sizin için özel bir aile alanı oluşturacağız.",
-              "A nickname is enough. We’ll create a private family space for you.",
-            )
-          : l(
-              "Takma ad kullanabilirsiniz. Okul ve sınıf isteğe bağlı.",
-              "You can use a nickname. School and grade are optional.",
-            )}
+          ? l("Çocuğunu tanıyalım", "Your child’s profile")
+          : student
+            ? l("Profili düzenle", "Edit profile")
+            : l("Öğrenci ekle", "Add student")}
       </Text>
-      {photo && (
-        <Image
-          accessibilityLabel={l("Profil fotoğrafı", "Profile photo")}
-          source={{ uri: "data:image/jpeg;base64," + photo }}
-          style={{
-            width: 104,
-            height: 104,
-            borderRadius: 52,
-            alignSelf: "center",
-            borderColor: c.soft,
-            borderWidth: 4,
-          }}
-        />
+      {!first && (
+        <>
+          {photo && (
+            <Image
+              accessibilityLabel={l("Profil fotoğrafı", "Profile photo")}
+              source={{ uri: "data:image/jpeg;base64," + photo }}
+              style={{
+                width: 104,
+                height: 104,
+                borderRadius: 52,
+                alignSelf: "center",
+                borderColor: c.soft,
+                borderWidth: 4,
+              }}
+            />
+          )}
+          <View style={s.wrap}>
+            <Button
+              disabled={busy || picking}
+              text={
+                picking
+                  ? l("Hazırlanıyor…", "Preparing…")
+                  : photo
+                    ? l("Fotoğrafı değiştir", "Change photo")
+                    : l("＋ Profil fotoğrafı ekle", "＋ Add profile photo")
+              }
+              press={() => void pickPhoto()}
+            />
+            {!!photo && (
+              <Button
+                disabled={busy || picking}
+                text={l("Fotoğrafı kaldır", "Remove photo")}
+                press={() => setPhoto(null)}
+              />
+            )}
+          </View>
+        </>
       )}
-      <View style={s.wrap}>
-        <Button
-          disabled={busy || picking}
-          text={
-            picking
-              ? l("Hazırlanıyor…", "Preparing…")
-              : photo
-                ? l("Fotoğrafı değiştir", "Change photo")
-                : l("＋ Profil fotoğrafı ekle", "＋ Add profile photo")
-          }
-          press={() => void pickPhoto()}
-        />
-        {!!photo && (
-          <Button
-            disabled={busy || picking}
-            text={l("Fotoğrafı kaldır", "Remove photo")}
-            press={() => setPhoto(null)}
-          />
-        )}
-      </View>
       <Field
-        label={l("Ad veya takma ad", "Name or nickname")}
+        label={
+          first
+            ? l("Çocuğunun adı", "Child’s name")
+            : l("Ad veya takma ad", "Name or nickname")
+        }
         autoCapitalize="words"
         autoCorrect={false}
         maxLength={80}
@@ -157,14 +151,14 @@ export function StudentForm({
       {more ? (
         <>
           <Field
-            label={l("Sınıf", "Grade")}
+            label={l("Sınıfı (varsa)", "Grade (optional)")}
             maxLength={32}
             value={grade}
             onChangeText={setGrade}
             editable={!busy}
           />
           <Field
-            label={l("Okul", "School")}
+            label={l("Okulu (varsa)", "School (optional)")}
             maxLength={120}
             value={school}
             onChangeText={setSchool}
@@ -193,7 +187,9 @@ export function StudentForm({
             ? l("Kaydediliyor…", "Saving…")
             : student
               ? l("Değişiklikleri kaydet", "Save changes")
-              : l("Profil oluştur", "Create profile")
+              : first
+                ? l("Devam", "Continue")
+                : l("Profil oluştur", "Create profile")
         }
         press={submit}
       />

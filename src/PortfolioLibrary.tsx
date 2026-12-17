@@ -77,6 +77,8 @@ function PortfolioCard({
 }
 
 export function PortfolioLibrary({
+  videos,
+  favorites,
   db,
   publicOnly = false,
   covers = {},
@@ -89,6 +91,8 @@ export function PortfolioLibrary({
   moments,
 }: {
   db: SupabaseClient<Database> | null;
+  videos: Record<string, string[]>;
+  favorites: import("react").ReactNode;
   localBooks: SavedPortfolio[];
   localChange: (book: SavedPortfolio, remove: boolean) => void;
   publicOnly?: boolean;
@@ -479,6 +483,7 @@ export function PortfolioLibrary({
           })}
         </View>
       )}
+      {!feed && favorites}
       {publicOnly && (
         <Text style={s.meta}>
           {l("Oy vermek için giriş yapın.", "Sign in to vote.")}
@@ -636,11 +641,15 @@ export function PortfolioLibrary({
                 }
                 meta={[
                   p.settings.ids.length + " " + l("anı", "entries"),
+                  ...(p.settings.ids.some((id) => videos[id]?.length)
+                    ? ["▶ Video"]
+                    : []),
                   page ? l("Herkese açık", "Public") : l("Özel", "Private"),
                 ].join(" · ")}
                 onOpen={() => open(p)}
               />
               <BookMenu
+                videos={videos}
                 db={uid ? db : null}
                 book={p}
                 moments={moments}

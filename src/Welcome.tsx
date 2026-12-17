@@ -11,12 +11,9 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as SecureStore from "expo-secure-store";
 import { useTranslation } from "react-i18next";
-import Camera from "lucide-react-native/icons/camera";
-import Award from "lucide-react-native/icons/award";
-import ShieldCheck from "lucide-react-native/icons/shield-check";
-import GraduationCap from "lucide-react-native/icons/graduation-cap";
+import Check from "lucide-react-native/icons/circle-check";
 import ArrowRight from "lucide-react-native/icons/arrow-right";
-import { Brand, headingFont, lift, useDesign } from "./design";
+import { Brand, useDesign } from "./design";
 
 const key = "everfolio.intro.v1";
 export function useWelcome(signed: boolean | null) {
@@ -54,258 +51,216 @@ export function useWelcome(signed: boolean | null) {
   }, [signed, seen]);
   return { seen, finish };
 }
-const pictures = [
-  require("./demo-photos/3.jpg"),
-  require("./demo-photos/5.jpg"),
-  require("./demo-photos/17.jpg"),
-  require("./demo-photos/4.jpg"),
-];
-export function Welcome({ finish }: { finish: () => void }) {
+export function Welcome({
+  finish,
+  demo,
+}: {
+  finish: () => void;
+  demo?: () => void;
+}) {
   const { s, c } = useDesign();
-  const { i18n } = useTranslation();
-  const tr = i18n.language === "tr";
+  const { i18n } = useTranslation(),
+    tr = i18n.language === "tr";
   const [step, go] = useState(0);
-  const { height, width } = useWindowDimensions();
-  const compact = height < 720;
+  const { height } = useWindowDimensions();
   const pages = tr
     ? [
         [
-          "İlk resmim",
-          "Her çalışma bir anı",
-          "Fotoğraf, video ve ses kaydı ekle. Sertifikaları, PDF’leri ve sunumları da aynı yerde sakla.",
+          "Bebeklikten üniversiteye",
+          "İlk adımlarını, katıldığı etkinlikleri ve sınav sonuçlarını biriktir. Kazandığı dereceleri, madalyaları ve ödülleri de hikâyesine ekle.",
+          "İlk fotoğraftan mezuniyet gününe",
         ],
         [
-          "İlk konserim",
-          "Yıllar içinde neler değişti?",
-          "İlk piyano dersinden sahneye çıktığı güne kadar çocuğunun gelişimini takip et. Anılarını bir yıllıkta topla.",
+          "Her anıya yer var",
+          "Bir konserin videosunu, ilk şarkısının ses kaydını ya da çizdiği bir resmin fotoğrafını ekle.",
+          "PDF, sunum, fotoğraf, video ve ses",
         ],
         [
-          "Robotik projem",
-          "Okul başvurularına hazırlan",
-          "Bazı okullar başvuruda portfolyo ister. Çocuğunun ilgilerini ve emeğini en iyi anlatan projeleri ve başarıları seç.",
+          "Bir hikâye, farklı portfolyolar",
+          "Anıları seçerek bir STEM koleksiyonu, akademik portfolyo veya yıllık oluştur.",
+          "Okul başvuruları için çalışmalarını bir araya getir.",
         ],
         [
-          "Sahne anılarım",
-          "Neyi paylaşacağına sen karar ver",
-          "Anıların aile alanında kalır. Seçtiklerini PDF olarak gönder veya süreli bir bağlantıyla paylaş.",
+          "Şimdi sen de çocuğun için başla",
+          "Portfolyoyu yazdır, PDF olarak gönder veya dijital sunum bağlantısını paylaş.",
+          "İlk anını eklemek için bir fotoğraf ya da birkaç cümle yeter.",
         ],
       ]
     : [
         [
-          "My first painting",
-          "Every creation tells a story",
-          "Add photos, videos and audio. Keep certificates, PDFs and presentations together.",
+          "From baby steps to graduation",
+          "Keep first steps, school events and exam results alongside medals, awards and competition results.",
+          "From the first photo to graduation day",
         ],
         [
-          "My first concert",
-          "See how far they’ve come",
-          "Follow your child from the first piano lesson to their first concert. Turn memories into a yearbook.",
+          "A place for every memory",
+          "Add a concert video, a recording of a first song or a picture of a drawing.",
+          "PDFs, slides, photos, video and audio",
         ],
         [
-          "My robotics project",
-          "Prepare for school applications",
-          "Some schools ask for a portfolio. Choose projects and achievements that show your child’s interests and effort.",
+          "One story, many portfolios",
+          "Turn selected memories into a STEM collection, an academic portfolio or a yearbook.",
+          "Gather work for school applications.",
         ],
         [
-          "On stage",
-          "You choose what to share",
-          "Memories stay in your family space. Send selected work as a PDF or share a link that expires.",
+          "Start your child’s story",
+          "Print a portfolio, send a PDF or share a link to a digital presentation.",
+          "Start with a picture or a few words.",
         ],
       ];
-  const [caption, title, body] = pages[step];
-  const Icon = [Camera, Award, GraduationCap, ShieldCheck][step];
-  const size = Math.min(width - 92, compact ? 210 : 282);
-  const last = step === 3;
+  const [title, text, hint] = pages[step];
+  const last = step === pages.length - 1;
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
-      <View
-        style={{
-          flex: 1,
+      <ScrollView
+        key={step}
+        contentContainerStyle={{
+          flexGrow: 1,
+          gap: 18,
+          paddingHorizontal: 23,
+          paddingVertical: 12,
           width: "100%",
-          maxWidth: 540,
+          maxWidth: 520,
           alignSelf: "center",
-          paddingHorizontal: 22,
-          paddingBottom: 12,
         }}
       >
-        <View style={[s.between, { minHeight: 56 }]}>
+        <View style={s.between}>
           <Brand />
-          <Pressable
-            accessibilityRole="button"
-            style={{ padding: 12 }}
-            onPress={() => void i18n.changeLanguage(tr ? "en" : "tr")}
-          >
-            <Text style={s.label}>{tr ? "EN" : "TR"}</Text>
-          </Pressable>
+          <View style={s.row}>
+            <Pressable
+              accessibilityRole="button"
+              style={{ padding: 10 }}
+              onPress={() => void i18n.changeLanguage(tr ? "en" : "tr")}
+            >
+              <Text style={s.label}>{tr ? "EN" : "TR"}</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              style={{ paddingVertical: 13 }}
+              onPress={finish}
+            >
+              <Text style={s.meta}>
+                {demo ? (tr ? "Atla" : "Skip") : tr ? "Kapat" : "Close"}
+              </Text>
+            </Pressable>
+          </View>
         </View>
-        <ScrollView
-          key={step}
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={{
-            flexGrow: 1,
-            justifyContent: "center",
-            gap: compact ? 12 : 19,
-            paddingVertical: 14,
-          }}
-        >
+        <View style={{ flex: 1, gap: 20, justifyContent: "center" }}>
           <View
-            accessible={false}
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
             style={{
-              height: size * 0.89 + 30,
-              alignItems: "center",
-              justifyContent: "center",
+              width: "82%",
+              maxWidth: Math.min(285, height * 0.34),
+              aspectRatio: 1,
+              borderRadius: 36,
+              overflow: "hidden",
+              alignSelf: "center",
             }}
           >
-            <View
+            <Image
+              accessible={false}
+              source={require("../assets/brand/intro.png")}
               style={{
                 position: "absolute",
-                width: size,
-                height: size * 0.85,
-                backgroundColor: ["#FFD8C3", "#D1E8EC", "#C8DDF5", "#FFD5D9"][
-                  step
-                ],
-                transform: [{ rotate: "-7deg" }],
-                borderRadius: 24,
+                width: "200%",
+                height: "200%",
+                left: step % 2 ? "-100%" : 0,
+                top: step >= 2 ? "-100%" : 0,
               }}
             />
-            <View
-              style={{
-                width: size,
-                backgroundColor: "#fff",
-                borderRadius: 21,
-                padding: 9,
-                ...lift,
-                transform: [{ rotate: "3deg" }],
-              }}
+          </View>
+          <View style={{ gap: 11 }}>
+            <Text style={s.meta}>{step + 1} / 4</Text>
+            <Text
+              accessibilityRole="header"
+              accessibilityLiveRegion="polite"
+              style={s.title}
             >
-              <Image
-                source={pictures[step]}
-                style={{ width: "100%", height: size * 0.62, borderRadius: 15 }}
-              />
-              <Text
-                style={{
-                  color: "#102B4C",
-                  fontSize: 18,
-                  fontFamily: headingFont,
-                  margin: 9,
-                }}
-              >
-                {caption}
-              </Text>
-              <View
-                style={{
-                  position: "absolute",
-                  right: 10,
-                  bottom: 23,
-                  backgroundColor: "#102B4C",
-                  borderRadius: 30,
-                  padding: 13,
-                  borderWidth: 3,
-                  borderColor: "white",
-                }}
-              >
-                <Icon color="white" size={25} />
-              </View>
+              {title}
+            </Text>
+            <Text style={[s.body, { lineHeight: 24 }]}>{text}</Text>
+            <View style={s.row}>
+              <Check size={19} color={c.accent} />
+              <Text style={[s.meta, { flex: 1 }]}>{hint}</Text>
             </View>
           </View>
+        </View>
+        <View style={{ gap: 10 }}>
           <View
-            style={[s.row, { alignSelf: "center" }]}
-            accessible
-            accessibilityLabel={
-              tr
-                ? "Adım " + (step + 1) + " / 4"
-                : "Step " + (step + 1) + " of 4"
-            }
+            style={[s.row, { justifyContent: "center", paddingVertical: 5 }]}
           >
             {pages.map((_, i) => (
               <View
                 key={i}
                 style={{
-                  height: 7,
+                  height: 6,
                   width: i === step ? 26 : 7,
-                  borderRadius: 5,
-                  backgroundColor: i === step ? c.ink : c.line,
+                  borderRadius: 6,
+                  backgroundColor: i === step ? c.accent : c.line,
                 }}
               />
             ))}
           </View>
-          <Text
-            accessibilityRole="header"
-            accessibilityLiveRegion="polite"
+          <Pressable
+            accessibilityRole="button"
             style={[
-              s.title,
-              { textAlign: "center", fontSize: compact ? 26 : 31 },
-            ]}
-          >
-            {title}
-          </Text>
-          <Text
-            style={[
-              s.body,
+              s.row,
               {
-                textAlign: "center",
-                color: c.sub,
-                fontSize: 17,
-                lineHeight: 25,
-                paddingHorizontal: 6,
+                minHeight: 54,
+                borderRadius: 18,
+                backgroundColor: c.ink,
+                justifyContent: "center",
               },
             ]}
+            onPress={() => (last ? finish() : go(step + 1))}
           >
-            {body}
-          </Text>
-        </ScrollView>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => (last ? finish() : go(step + 1))}
-          style={({ pressed }) => [
-            s.row,
-            {
-              justifyContent: "center",
-              backgroundColor: c.ink,
-              minHeight: 56,
-              borderRadius: 18,
-              opacity: pressed ? 0.8 : 1,
-            },
-          ]}
-        >
-          <Text style={[s.label, { color: c.bg }]}>
-            {last
-              ? tr
-                ? "E-posta ile başla"
-                : "Continue with email"
-              : tr
-                ? "Devam et"
-                : "Continue"}
-          </Text>
-          <ArrowRight size={20} color={c.bg} />
-        </Pressable>
-        <View style={[s.between, { minHeight: 48 }]}>
-          {step > 0 ? (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => go(step - 1)}
-              style={{ padding: 12 }}
-            >
-              <Text style={s.meta}>{tr ? "Geri" : "Back"}</Text>
-            </Pressable>
-          ) : (
-            <View />
-          )}
-          {!last && (
-            <Pressable
-              accessibilityRole="button"
-              onPress={finish}
-              style={{ padding: 12 }}
-            >
-              <Text style={s.label}>
-                {tr ? "Atla ve giriş yap" : "Skip and sign in"}
-              </Text>
-            </Pressable>
-          )}
+            <Text style={[s.label, { color: c.bg }]}>
+              {last && !demo
+                ? tr
+                  ? "Bitir"
+                  : "Finish"
+                : last
+                  ? tr
+                    ? "E-posta ile başla"
+                    : "Continue with email"
+                  : tr
+                    ? "Devam"
+                    : "Continue"}
+            </Text>
+            <ArrowRight color={c.bg} size={20} />
+          </Pressable>
+          <View style={s.between}>
+            {step > 0 ? (
+              <Pressable
+                accessibilityRole="button"
+                style={{ paddingVertical: 14 }}
+                onPress={() => go(step - 1)}
+              >
+                <Text style={s.meta}>{tr ? "Geri" : "Back"}</Text>
+              </Pressable>
+            ) : (
+              <View />
+            )}
+            {demo && (
+              <>
+                <Pressable
+                  accessibilityRole="button"
+                  style={{ paddingVertical: 14 }}
+                  onPress={demo}
+                >
+                  <Text style={s.meta}>{tr ? "Önce dene" : "Try first"}</Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  style={{ paddingVertical: 14 }}
+                  onPress={finish}
+                >
+                  <Text style={s.label}>{tr ? "Hesabım var" : "Sign in"}</Text>
+                </Pressable>
+              </>
+            )}
+          </View>
         </View>
-      </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }

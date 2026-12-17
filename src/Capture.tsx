@@ -131,6 +131,7 @@ export function Capture({
   done,
   cancel,
   own = true,
+  first = false,
   records = [],
 }: {
   students: Student[];
@@ -142,6 +143,7 @@ export function Capture({
   ) => void;
   cancel: () => void;
   own?: boolean;
+  first?: boolean;
   records?: Moment[];
 }) {
   const { i18n } = useTranslation();
@@ -212,7 +214,7 @@ export function Capture({
   const [notice, tell] = useState("");
   const [category, select] = useState(initial?.category ?? "memory");
   const [more, expand] = useState(false);
-  const [review, show] = useState(!!initial);
+  const [review, show] = useState(first || !!initial);
   const [analysis, report] = useState<Analysis | undefined>(
     initial?.intelligence?.analysis,
   );
@@ -792,11 +794,6 @@ export function Capture({
     );
   return (
     <View style={s.stack}>
-      {!initial && review && (!db || loaded) && existing.length === 0 && (
-        <Text style={[s.label, { color: c.accent }]}>
-          {l("3 / 3   ·   Kontrol et ve kaydet", "3 / 3   ·   Review and save")}
-        </Text>
-      )}
       <Text style={[s.heading, { textAlign: "center" }]}>
         {initial
           ? l("Kaydı düzenle", "Edit entry")
@@ -967,7 +964,7 @@ export function Capture({
                   )}
                 </Text>
               )}
-              {!initial && (
+              {!initial && (!first || confirmStudent) && (
                 <>
                   <Text style={s.label}>
                     {confirmStudent
@@ -990,27 +987,31 @@ export function Capture({
                   </View>
                 </>
               )}
-              <Button
-                text={l("Eksik alanları öner", "Suggest missing fields")}
-                disabled={!files.length && !v("title") && !v("description")}
-                press={() => void localDraft()}
-              />
+              {!first && (
+                <Button
+                  text={l("Eksik alanları öner", "Suggest missing fields")}
+                  disabled={!files.length && !v("title") && !v("description")}
+                  press={() => void localDraft()}
+                />
+              )}
               {field("title", l("Başlık", "Title"))}
-              <View style={s.wrap}>
-                {[
-                  ["memory", "Anı", "Memory"],
-                  ["certificate", "Sertifika", "Certificate"],
-                  ["project", "Proje", "Project"],
-                  ["activity", "Etkinlik", "Activity"],
-                ].map(([k, a, b]) => (
-                  <Button
-                    key={k}
-                    primary={category === k}
-                    text={l(a, b)}
-                    press={() => select(k)}
-                  />
-                ))}
-              </View>
+              {!first && (
+                <View style={s.wrap}>
+                  {[
+                    ["memory", "Anı", "Memory"],
+                    ["certificate", "Sertifika", "Certificate"],
+                    ["project", "Proje", "Project"],
+                    ["activity", "Etkinlik", "Activity"],
+                  ].map(([k, a, b]) => (
+                    <Button
+                      key={k}
+                      primary={category === k}
+                      text={l(a, b)}
+                      press={() => select(k)}
+                    />
+                  ))}
+                </View>
+              )}
               {field("description", l("Açıklama", "Description"))}
               {field(
                 "date",
@@ -1027,26 +1028,33 @@ export function Capture({
                   )}
                 </Text>
               )}
-              {chips(
-                "tags",
-                l("Etiketler · virgülle ayırın", "Tags · comma separated"),
-              )}
-              {chips("skills", l("Önerilen beceriler", "Suggested skills"))}
-              <Button
-                text={
-                  more
-                    ? l("Daha az", "Less")
-                    : l("Daha fazla bilgi", "More details")
-                }
-                press={() => expand(!more)}
-              />
-              {more && (
+              {!first && (
                 <>
-                  {field("year", l("Eğitim yılı", "School year"))}
-                  {field("grade", l("Sınıf", "Grade"))}
-                  {field("link", l("Bağlantı (https://)", "Link (https://)"))}
-                  {Object.entries(extra).map(([k, a]) =>
-                    field(k, a[tr ? 0 : 1]),
+                  {chips(
+                    "tags",
+                    l("Etiketler · virgülle ayırın", "Tags · comma separated"),
+                  )}
+                  {chips("skills", l("Önerilen beceriler", "Suggested skills"))}
+                  <Button
+                    text={
+                      more
+                        ? l("Daha az", "Less")
+                        : l("Daha fazla bilgi", "More details")
+                    }
+                    press={() => expand(!more)}
+                  />
+                  {more && (
+                    <>
+                      {field("year", l("Eğitim yılı", "School year"))}
+                      {field("grade", l("Sınıf", "Grade"))}
+                      {field(
+                        "link",
+                        l("Bağlantı (https://)", "Link (https://)"),
+                      )}
+                      {Object.entries(extra).map(([k, a]) =>
+                        field(k, a[tr ? 0 : 1]),
+                      )}
+                    </>
                   )}
                 </>
               )}
@@ -1085,17 +1093,17 @@ export function Capture({
                     ? l("Kaydet", "Save")
                     : target
                       ? l("Ekleri kaydet", "Save attachments")
-                      : l("Portfolyoma ekle", "Add to portfolio")
+                      : l("Anıyı kaydet", "Save memory")
                 }
                 press={() => save("published")}
               />
-              {own && !duplicateRow && (
+              {!first && own && !duplicateRow && (
                 <Button
                   text={l("Taslak olarak sakla", "Save draft")}
                   press={() => save("draft")}
                 />
               )}
-              {db && !!files.length && (
+              {!first && db && !!files.length && (
                 <Button
                   text={l("Yeniden analiz et", "Reanalyze")}
                   press={() => (endpoint ? ask(true) : void localDraft())}
@@ -1112,7 +1120,7 @@ export function Capture({
           press={() => save(saved.status)}
         />
       )}
-      {(!busy || (!!analyzing && !saved)) && (
+      {(!first || !!saved) && (!busy || (!!analyzing && !saved)) && (
         <Button
           text={l("İptal et", "Cancel")}
           press={() => {

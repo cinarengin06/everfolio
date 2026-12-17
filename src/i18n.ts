@@ -1,3 +1,5 @@
+import * as secure from "expo-secure-store";
+import { Platform } from "react-native";
 import { use as registerPlugin } from "i18next";
 import { initReactI18next } from "react-i18next";
 const tr = {
@@ -46,9 +48,31 @@ const en: Record<keyof typeof tr, string> = {
   exit: "Sign out",
   loading: "Checking session…",
 };
-void registerPlugin(initReactI18next).init({
+const i18n = registerPlugin(initReactI18next);
+const initialized = i18n.init({
   lng: "tr",
   fallbackLng: "en",
   resources: { tr: { translation: tr }, en: { translation: en } },
   interpolation: { escapeValue: false },
+});
+
+const languageKey = "everfolio.language";
+export const restoreLanguage = initialized.then(async () => {
+  try {
+    const saved =
+      Platform.OS === "web"
+        ? localStorage.getItem(languageKey)
+        : await secure.getItemAsync(languageKey);
+    if (saved === "en" || saved === "tr") await i18n.changeLanguage(saved);
+  } catch {
+    /* Default to Turkish when local preferences are unavailable. */
+  }
+  i18n.on("languageChanged", (lang) => {
+    if (Platform.OS === "web") {
+      try {
+        localStorage.setItem(languageKey, lang);
+      } catch {}
+    } else void secure.setItemAsync(languageKey, lang).catch(() => {});
+  });
+  return i18n.language;
 });

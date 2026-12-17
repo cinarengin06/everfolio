@@ -1,3 +1,4 @@
+import { videoCopies } from "./videoExport";
 import { media } from "./smart";
 import MonitorUp from "lucide-react-native/icons/monitor-up";
 import FileUp from "lucide-react-native/icons/file-up";
@@ -14,13 +15,14 @@ import type { Moment, SavedPortfolio } from "./auth";
 import { File, Paths } from "expo-file-system";
 import { randomUUID } from "expo-crypto";
 import { displayDate } from "./timeline";
-import { Cover } from "./Media";
+import { Cover, Clip, PostImage } from "./Media";
 import { exportHtml, portfolioPalettes, type PdfLayout } from "./exportHtml";
 export function Builder({
   rows,
   initialId,
   name,
   covers,
+  videos,
   db,
   studentId,
   saved,
@@ -30,6 +32,7 @@ export function Builder({
   initialId?: string;
   name: string;
   covers: Record<string, string | number>;
+  videos: Record<string, string[]>;
   db: Parameters<typeof loadPdfPhotoSources>[0] | null;
   studentId: string;
   saved?: SavedPortfolio;
@@ -71,6 +74,7 @@ export function Builder({
   const selected = ids.flatMap((id) =>
     rows.filter((r) => r.id === id).map((r) => ({ ...r, ...patch[id] })),
   );
+  const [withVideo, shareVideos] = useState(false);
   const cover = selected[0];
   const [photos, include] = useState(saved?.settings.photos ?? true);
   const [gallery, setGallery] = useState<Map<string, string[]>>(new Map());
@@ -228,6 +232,7 @@ export function Builder({
   async function output(share: boolean | "digital") {
     const digital = share === "digital";
     ask(false);
+    shareVideos(false);
     fail("");
     setBusy(true);
     const w =
@@ -252,6 +257,9 @@ export function Builder({
         images,
         layout,
         digital,
+        digital && withVideo
+          ? await videoCopies(db, selectedIds, videos)
+          : undefined,
       );
       if (digital) {
         if (Platform.OS === "web") {
@@ -306,13 +314,17 @@ export function Builder({
     } catch (cause) {
       w?.close();
       fail(
-        cause instanceof Error && cause.message === "pending photos"
+        cause instanceof Error && cause.message === "video size"
           ? tr
-            ? "Seçili anılardan birinin fotoğrafı hâlâ yükleniyor. Fotoğraf hazır olduğunda tekrar dene."
-            : "A selected photo is still uploading. Try again once it is ready."
-          : tr
-            ? "Portfolyo hazırlanamadı veya paylaşılamadı. Tekrar dene."
-            : "The portfolio could not be created or shared. Try again.",
+            ? "Videolar 24 MB sınırını aşıyor. Daha az video seç veya videoları kapat."
+            : "Videos exceed 24 MB. Select fewer clips or turn videos off."
+          : cause instanceof Error && cause.message === "pending photos"
+            ? tr
+              ? "Seçili anılardan birinin fotoğrafı hâlâ yükleniyor. Fotoğraf hazır olduğunda tekrar dene."
+              : "A selected photo is still uploading. Try again once it is ready."
+            : tr
+              ? "Portfolyo hazırlanamadı veya paylaşılamadı. Tekrar dene."
+              : "The portfolio could not be created or shared. Try again.",
       );
     } finally {
       setBusy(false);
@@ -580,7 +592,10 @@ export function Builder({
               <Text style={{ color: c.accent, fontSize: 20 }}>
                 {ids.includes(x.id) ? ids.indexOf(x.id) + 1 : "○"}
               </Text>
-              <Text style={[s.label, { flex: 1 }]}>{x.title}</Text>
+              <Text style={[s.label, { flex: 1 }]}>
+                {x.title}
+                {videos[x.id]?.length ? "  ▶ " + videos[x.id].length : ""}
+              </Text>
             </Pressable>
           ))}
           {!rows.length && (
@@ -601,20 +616,12 @@ export function Builder({
               {photos &&
                 (gallery.get(r.id) ?? (covers[r.id] ? [covers[r.id]] : [])).map(
                   (uri, index) => (
-                    <Cover
-                      key={index}
-                      uri={uri}
-                      category={r.category}
-                      height={
-                        layout === "compact"
-                          ? 150
-                          : layout === "album"
-                            ? 320
-                            : 235
-                      }
-                    />
+                    <PostImage key={index} uri={uri} label={r.title} />
                   ),
                 )}
+              {videos[r.id]?.map((source) => (
+                <Clip key={source} db={db} source={source} />
+              ))}
               <Text style={s.body}>{r.description}</Text>
               {!!r.tags.length && (
                 <Text style={s.meta}>
@@ -698,7 +705,7 @@ export function Builder({
                     : tr
                       ? "Dijital sunumu paylaş"
                       : "Share presentation",
-                run: () => ask("digital"),
+                run: () => (shareVideos(false), ask("digital")),
               },
               {
                 Icon: FileUp,
@@ -789,12 +796,24 @@ export function Builder({
         <Text style={s.body}>
           {confirm === "digital"
             ? tr
-              ? "Öğrenci adı, anı metinleri, etiketler ve seçtiysen fotoğraflar çevrimdışı açılan bir HTML dosyasına eklenir. Video ve diğer dosyalar dahil edilmez. Devam edilsin mi?"
-              : "Export the student name, stories, tags and optional photos as offline HTML? Videos and other files are excluded."
+              ? "Öğrenci adı, anı metinleri, etiketler ve seçtiysen fotoğraflar çevrimdışı açılan bir HTML dosyasına eklenir. Devam edilsin mi?"
+              : "Export the student name, stories, tags and optional photos as offline HTML?"
             : tr
               ? "Öğrenci adı ve seçilen kayıtlar PDF olarak cihaz dışına paylaşılabilir. Onaylıyor musunuz?"
               : "Share the student name and selected entries outside this device?"}
         </Text>
+        {confirm === "digital" &&
+          selected.some((r) => videos[r.id]?.length) && (
+            <Button
+              text={
+                (withVideo ? "☑ " : "☐ ") +
+                (tr
+                  ? "Orijinal videoları da ekle · 24 MB"
+                  : "Include original videos · 24 MB")
+              }
+              press={() => shareVideos(!withVideo)}
+            />
+          )}
         <Button
           text={tr ? "Onayla" : "Confirm"}
           press={() => output(confirm === "digital" ? "digital" : true)}

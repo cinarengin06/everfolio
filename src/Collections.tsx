@@ -1,3 +1,5 @@
+import Bell from "lucide-react-native/icons/bell";
+import { Pressable } from "react-native";
 import { useState, useEffect } from "react";
 import { Text, View, Platform, AppState, Linking, Alert } from "react-native";
 import * as SecureStore from "expo-secure-store";
@@ -83,12 +85,14 @@ export function ArchiveButton({
 }
 
 export function Collections({
+  placement,
   rows,
   tr,
   db,
   uid,
   view,
 }: {
+  placement: "bell" | "profile" | "favorites";
   rows: Moment[];
   tr: boolean;
   db: DB | null;
@@ -123,7 +127,7 @@ export function Collections({
     (r) => db && "created_by" in r && r.created_by !== uid,
   );
   useEffect(() => {
-    if (!db) return;
+    if (!db || placement !== "bell") return;
     let live = true;
     async function load() {
       const result = await db!
@@ -142,7 +146,7 @@ export function Collections({
       live = false;
       sub.remove();
     };
-  }, [db, revision, panel]);
+  }, [db, revision, panel, placement]);
   async function review(target?: string, decision?: string) {
     if (!db) return;
     const { data, error } = await db.rpc("review_publications", {
@@ -200,31 +204,51 @@ export function Collections({
     .reverse();
   return (
     <>
-      {!!past.length && (
-        <Button
-          text={titles.past + " · " + past.length}
-          press={() => open("past")}
-        />
-      )}
-      <View style={s.wrap}>
+      {placement === "bell" ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={titles.inbox + " " + count}
+          onPress={() => {
+            open("inbox");
+            void review();
+          }}
+          style={{
+            width: 44,
+            height: 44,
+            justifyContent: "center",
+            alignItems: "center",
+          }}
+        >
+          <Bell size={22} color={c.ink} />
+          {count > 0 && (
+            <Text
+              style={{
+                position: "absolute",
+                right: 0,
+                top: 0,
+                color: "white",
+                backgroundColor: "#CC4147",
+                borderRadius: 10,
+                paddingHorizontal: 5,
+                fontSize: 12,
+                overflow: "hidden",
+              }}
+            >
+              {count}
+            </Text>
+          )}
+        </Pressable>
+      ) : placement === "favorites" ? (
         <Button
           text={"♡ " + titles.favorites}
           press={() => void showFavorites()}
         />
-        <Button text={titles.summary} press={() => open("summary")} />
-        {db && (
-          <>
-            <Button text={titles.family} press={() => open("family")} />
-            <Button
-              text={titles.inbox + (count ? " · " + count : "")}
-              press={() => {
-                open("inbox");
-                void review();
-              }}
-            />
-          </>
-        )}
-      </View>
+      ) : (
+        <View style={s.wrap}>
+          <Button text={titles.summary} press={() => open("summary")} />
+          {db && <Button text={titles.family} press={() => open("family")} />}
+        </View>
+      )}
       <Sheet open={!!panel} close={() => open("")}>
         <Text style={s.heading}>{titles[panel]}</Text>
         {failure && (

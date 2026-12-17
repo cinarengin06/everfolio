@@ -11,6 +11,101 @@ import { useDesign, tokens } from "./design";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "./auth";
 import { useTranslation } from "react-i18next";
+export function PostImage({
+  uri,
+  label,
+  radius = 16,
+}: {
+  uri: string | number;
+  label: string;
+  radius?: number;
+}) {
+  const [ratio, change] = useState(1.4);
+  useEffect(() => {
+    let live = true;
+    if (Platform.OS === "web" && typeof uri === "string")
+      Image.getSize(
+        uri,
+        (w, h) => {
+          if (live && h) change(Math.max(0.55, Math.min(2.3, w / h)));
+        },
+        () => {},
+      );
+    return () => {
+      live = false;
+    };
+  }, [uri]);
+  return (
+    <Image
+      accessibilityLabel={label}
+      source={typeof uri === "number" ? uri : { uri }}
+      resizeMode="contain"
+      onLoad={({ nativeEvent: { source } }) => {
+        if (source?.width && source.height)
+          change(Math.max(0.55, Math.min(2.3, source.width / source.height)));
+      }}
+      style={{
+        width: "100%",
+        aspectRatio: ratio,
+        borderRadius: radius,
+        backgroundColor: "#8794AB10",
+      }}
+    />
+  );
+}
+export function Clip({ db, source }: { db: DB | null; source: string }) {
+  const [url, set] = useState(""),
+    [waiting, wait] = useState(false),
+    [error, fail] = useState(false);
+  const { i18n } = useTranslation(),
+    tr = i18n.language === "tr";
+  return url ? (
+    <Player uri={url} />
+  ) : (
+    <Pressable
+      accessibilityRole="button"
+      disabled={waiting}
+      onPress={async () => {
+        wait(true);
+        try {
+          if (!db) {
+            set(source);
+            return;
+          }
+          const res = await db.storage
+            .from("everfolio")
+            .createSignedUrl(source, 3600);
+          if (!res.data) throw Error();
+          set(res.data.signedUrl);
+        } catch {
+          fail(true);
+        } finally {
+          wait(false);
+        }
+      }}
+      style={{
+        borderRadius: 18,
+        backgroundColor: "#102B4C",
+        alignItems: "center",
+        padding: 22,
+        gap: 8,
+      }}
+    >
+      <Play size={28} color="white" />
+      <Text style={{ color: "white" }}>
+        {waiting
+          ? "…"
+          : error
+            ? tr
+              ? "Tekrar dene"
+              : "Retry"
+            : tr
+              ? "Videoyu aç"
+              : "Open video"}
+      </Text>
+    </Pressable>
+  );
+}
 function Player({ uri }: { uri: string }) {
   const player = useVideoPlayer(uri);
   return (
@@ -40,12 +135,7 @@ export function Preview({
   return (
     <View style={{ gap: 6 }}>
       {mime.startsWith("image/") ? (
-        <Image
-          accessibilityLabel={name}
-          source={{ uri }}
-          resizeMode="contain"
-          style={{ height: 232, borderRadius: 18 }}
-        />
+        <PostImage uri={uri} label={name} />
       ) : mime.startsWith("video/") || mime.startsWith("audio/") ? (
         <Player uri={uri} />
       ) : mime === "application/pdf" && Platform.OS === "web" ? (
@@ -153,33 +243,51 @@ export function Cover({
 }
 type DB = SupabaseClient<Database>;
 export function useCovers(db: DB | null, ids: string, refresh = 0) {
+  const [videos, setVideos] = useState<Record<string, string[]>>({});
   const [resolved, resolve] = useState("");
   const [covers, set] = useState<Record<string, string>>({});
   useEffect(() => {
     if (!db || !ids) return;
     let live = true;
     async function load() {
-      const { data } = await db!
-        .from("assets")
-        .select("moment_id,storage_key,mime")
-        .in("moment_id", ids.split(","))
-        .eq("status", "ready")
-        .like("mime", "image/%")
-        .order("storage_key")
-        .limit(1000);
-      const pairs = await Promise.all(
-        Array.from(
-          new Map((data ?? []).map((a) => [a.moment_id, a])).values(),
-        ).map(async (a) => [
-          a.moment_id,
-          (
-            await db!.storage
-              .from("everfolio")
-              .createSignedUrl(a.storage_key, 180)
-          ).data?.signedUrl,
-        ]),
+      const data: { moment_id: string; storage_key: string; mime: string }[] =
+        [];
+      const keys = ids.split(",");
+      for (let i = 0; i < keys.length && live; i += 70) {
+        const response = await db!
+          .from("assets")
+          .select("moment_id,storage_key,mime")
+          .in("moment_id", keys.slice(i, i + 70))
+          .eq("status", "ready")
+          .order("storage_key")
+          .throwOnError();
+        data.push(...response.data);
+      }
+      if (!live) return;
+      const clips: Record<string, string[]> = {};
+      for (const file of data ?? [])
+        if (file.mime.startsWith("video/"))
+          (clips[file.moment_id] ??= []).push(file.storage_key);
+      if (live) setVideos(clips);
+      const images = Array.from(
+        new Map(
+          data
+            .filter((a) => a.mime.startsWith("image/"))
+            .map((a) => [a.moment_id, a]),
+        ).values(),
       );
-      if (live) set(Object.fromEntries(pairs));
+      const next: Record<string, string> = {};
+      for (let i = 0; i < images.length && live; i += 70) {
+        const chunk = images.slice(i, i + 70);
+        const urls = await db!.storage.from("everfolio").createSignedUrls(
+          chunk.map((a) => a.storage_key),
+          300,
+        );
+        urls.data?.forEach((result, index) => {
+          if (result.signedUrl) next[chunk[index].moment_id] = result.signedUrl;
+        });
+      }
+      if (live) set(next);
     }
     const refreshImages = () =>
       load()
@@ -194,5 +302,5 @@ export function useCovers(db: DB | null, ids: string, refresh = 0) {
       clearInterval(timer);
     };
   }, [db, ids, refresh]);
-  return { covers, ready: !db || !ids || resolved === ids };
+  return { covers, videos, ready: !db || !ids || resolved === ids };
 }

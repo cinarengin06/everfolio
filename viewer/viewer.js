@@ -54,6 +54,20 @@ async function show() {
     );
     if (part.title) add(page, "h2", part.title);
     for (const photo of part.photos || []) image(page, photo);
+    for (const uri of part.videos || []) {
+      if (
+        typeof uri !== "string" ||
+        !/^data:video\/(mp4|quicktime|webm);base64,/i.test(uri)
+      )
+        continue;
+      const video = add(page, "video");
+      video.preload = "metadata";
+      video.controls = true;
+      video.playsInline = true;
+      video.style.width = "100%";
+      video.style.maxHeight = "70vh";
+      video.src = uri;
+    }
     add(page, "p", part.text);
     if (i + 1 < sections.length) {
       const next = add(page, "a", "Sonraki →");

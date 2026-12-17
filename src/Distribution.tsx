@@ -1,3 +1,4 @@
+import { videoCopies } from "./videoExport";
 import { useState } from "react";
 import { View, Text, Share, Platform } from "react-native";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -75,6 +76,7 @@ export function PublicActions({
   );
 }
 export function BookMenu({
+  videos,
   db,
   book,
   moments,
@@ -83,6 +85,7 @@ export function BookMenu({
   remove,
 }: {
   db: DB | null;
+  videos: Record<string, string[]>;
   book: SavedPortfolio;
   moments: Moment[];
   tr: boolean;
@@ -95,6 +98,7 @@ export function BookMenu({
     [busy, wait] = useState(false),
     [deleting, ask] = useState(false),
     [days, choose] = useState(7),
+    [clips, includeClips] = useState(false),
     [photos, include] = useState(false),
     [error, fail] = useState(false);
   const [links, set] = useState<{ id: string; expires_at: string }[]>([]);
@@ -144,6 +148,9 @@ export function BookMenu({
           960,
         )
       : new Map<string, string[]>();
+    const copies = clips
+      ? await videoCopies(db, ids, videos, 8_000_000)
+      : undefined;
     const snapshot = {
       title: book.title,
       theme: book.settings.theme,
@@ -154,6 +161,7 @@ export function BookMenu({
           .filter(Boolean)
           .join("\n"),
         photos: images.get(r.id) ?? [],
+        videos: copies?.get(r.id) ?? [],
       })),
     };
     const { data } = await db
@@ -174,6 +182,7 @@ export function BookMenu({
       show(false);
       ask(false);
       include(false);
+      includeClips(false);
     }
   };
   return (
@@ -210,6 +219,19 @@ export function BookMenu({
                 />
               ))}
             </View>
+            {entries.some((r) => videos[r.id]?.length) && (
+              <Button
+                disabled={busy}
+                text={
+                  (clips ? "☑ " : "☐ ") +
+                  l(
+                    "Orijinal videoları ekle · 8 MB",
+                    "Include original videos · 8 MB",
+                  )
+                }
+                press={() => includeClips(!clips)}
+              />
+            )}
             {book.settings.photos && (
               <Button
                 disabled={busy}
@@ -295,8 +317,8 @@ export function BookMenu({
         {error && (
           <Text style={{ color: c.danger }}>
             {l(
-              "İşlem tamamlanamadı. Büyük albümler için fotoğrafsız deneyin.",
-              "Operation failed. For large albums try without photos.",
+              "İşlem tamamlanamadı. Video veya fotoğraf eklemeden tekrar deneyin.",
+              "Operation failed. Try without videos or photos.",
             )}
           </Text>
         )}

@@ -1,3 +1,6 @@
+import { Welcome } from "./Welcome";
+import { Mosaic } from "./Mosaic";
+import { PostImage } from "./Media";
 import { ArchiveButton, Collections, favoriteKey } from "./Collections";
 import { useLaunchReady } from "./launch";
 import Heart from "lucide-react-native/icons/heart";
@@ -21,6 +24,7 @@ import {
   TextInput,
   Pressable,
   Linking,
+  Modal,
   AppState,
   Platform,
   Image,
@@ -168,10 +172,12 @@ export function Portfolio({
   const [local, setLocal] = useState(supplied);
   const students = db ? supplied : local;
   const theme = useTheme();
+  const [tour, showTour] = useState(false);
   const [profile, setProfile] = useState<Student | "new" | null>(null);
   const [page, setPage] = useState(0),
     [selected, choose] = useState(""),
     [data, setData] = useState<Entry[]>([]);
+  const [layout, changeLayout] = useState("list");
   const [query, search] = useState(""),
     [category, filter] = useState(""),
     [year, byYear] = useState(""),
@@ -220,14 +226,11 @@ export function Portfolio({
   );
   const state =
     db && id ? (resultFor !== id ? "loading" : loadError ? "error" : "") : "";
-  const { covers: remoteCovers, ready: coversReady } = useCovers(
-    db,
-    complete
-      .slice(0, 80)
-      .map((x) => x.id)
-      .join(","),
-    refresh,
-  );
+  const {
+    covers: remoteCovers,
+    videos: remoteVideos,
+    ready: coversReady,
+  } = useCovers(db, complete.map((x) => x.id).join(","), refresh);
   const covers: Record<string, string | number> = db
     ? remoteCovers
     : {
@@ -239,9 +242,19 @@ export function Portfolio({
           }),
         ),
       };
+  const videos: Record<string, string[]> = db
+    ? remoteVideos
+    : Object.fromEntries(
+        Object.entries(localFiles).map(([id, files]) => [
+          id,
+          files.filter((f) => f.mime.startsWith("video/")).map((f) => f.uri),
+        ]),
+      );
   useLaunchReady(state === "error" || (!state && coversReady));
   const featured =
-    list.find((x) => x.status === "published" && covers[x.id]) ??
+    list.find(
+      (x) => x.status === "published" && (covers[x.id] || videos[x.id]?.length),
+    ) ??
     list.find((x) => x.status === "published") ??
     list[0];
   const recent = list.filter((x) => x !== featured).slice(0, 2);
@@ -250,6 +263,23 @@ export function Portfolio({
 
   const kind = (x: Entry) =>
     kinds[x.category as keyof typeof kinds] ?? kinds.memory;
+  function collection(placement: "bell" | "profile" | "favorites") {
+    return (
+      <Collections
+        placement={placement}
+        key={id + placement}
+        rows={complete}
+        tr={tr}
+        db={db}
+        uid={uid}
+        view={(row) => {
+          scope("");
+          go(1);
+          view(row);
+        }}
+      />
+    );
+  }
   function top() {
     ref.current?.scrollTo({ y: 0, animated: false });
   }
@@ -354,7 +384,14 @@ export function Portfolio({
     top();
   }
   function cover(x: Entry, height: number) {
-    return <Cover uri={covers[x.id]} height={height} category={x.category} />;
+    return (
+      <Cover
+        video={!!videos[x.id]?.length}
+        uri={covers[x.id]}
+        height={height}
+        category={x.category}
+      />
+    );
   }
   function line(x: Entry) {
     return (
@@ -542,11 +579,15 @@ export function Portfolio({
                     color: c.ink,
                   }}
                 >
-                  Moments that last forever.
+                  {l(
+                    "Küçük anlar, sonsuz hatıralar.",
+                    "Moments that last forever.",
+                  )}
                 </Text>
               )}
             </View>
             <View style={s.row}>
+              {db && id && collection("bell")}
               {!db && (
                 <Pressable
                   accessibilityRole="button"
@@ -583,44 +624,7 @@ export function Portfolio({
         )}
         {tab === 1 && !item && current && (
           <View style={s.row}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={labels[0]}
-              onPress={() => go(0)}
-              style={{ minWidth: 48, minHeight: 48, justifyContent: "center" }}
-            >
-              <ArrowLeft size={23} color={c.ink} />
-            </Pressable>
-            <Text
-              style={[
-                s.heading,
-                { flex: 1, textAlign: "center", fontSize: 20 },
-              ]}
-            >
-              {category
-                ? kinds[category as keyof typeof kinds]?.[tr ? 0 : 1]
-                : l(
-                    possessive(current.display_name) + " Zaman Çizelgesi",
-                    current.display_name + "’s Timeline",
-                  )}
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={labels[4]}
-              onPress={() => go(4)}
-              style={{
-                minWidth: 48,
-                minHeight: 48,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <CircleUserRound color={c.ink} />
-            </Pressable>
-          </View>
-        )}
-        {tab === 1 && !item && current && (
-          <View style={s.row}>
+            {db && collection("bell")}
             <Pressable
               accessibilityRole="button"
               style={[
@@ -698,6 +702,7 @@ export function Portfolio({
                 key={edit?.id ?? id}
                 db={db}
                 students={[current, ...students.filter((x) => x.id !== id)]}
+                first={!!db && !edit && !state && !complete.length}
                 initial={edit}
                 own={!edit || edit.created_by === uid}
                 records={
@@ -737,11 +742,7 @@ export function Portfolio({
             />
           ) : tab === 4 ? (
             <>
-              <Text style={s.title}>
-                {id
-                  ? labels[4]
-                  : l("Her anı bir hikâye.", "Every memory tells a story.")}
-              </Text>
+              {id && <Text style={s.title}>{labels[4]}</Text>}
               {!db && (
                 <Text style={s.body}>
                   {l(
@@ -856,58 +857,84 @@ export function Portfolio({
                 />
               )}
               {children}
-              <View style={s.card}>
-                <Text style={s.heading}>{l("Ayarlar", "Settings")}</Text>
-                <Text style={s.label}>{l("Görünüm", "Appearance")}</Text>
-                <View accessibilityRole="radiogroup" style={s.wrap}>
-                  {modes.map((mode, i) => {
-                    const active = theme.mode === mode;
-                    const label = (
-                      tr
-                        ? ["Açık", "Koyu", "Sistem"]
-                        : ["Light", "Dark", "System"]
-                    )[i];
-                    return (
-                      <Pressable
-                        key={mode}
-                        accessibilityRole="radio"
-                        accessibilityLabel={label}
-                        accessibilityState={{ checked: active }}
-                        disabled={theme.saving || !theme.ready}
-                        onPress={() => theme.choose(mode)}
-                        style={{
-                          flexGrow: 1,
-                          minHeight: 46,
-                          justifyContent: "center",
-                          alignItems: "center",
-                          paddingHorizontal: 10,
-                          borderRadius: 16,
-                          backgroundColor: active ? c.ink : c.soft,
-                        }}
+              {current && (
+                <Button
+                  text={l("Tanıtımı tekrar izle", "Replay introduction")}
+                  press={() => showTour(true)}
+                />
+              )}
+              {tour && (
+                <Modal
+                  visible
+                  animationType="slide"
+                  onRequestClose={() => showTour(false)}
+                >
+                  <Welcome finish={() => showTour(false)} />
+                </Modal>
+              )}
+              {current && collection("profile")}
+              {current && (
+                <>
+                  <View style={s.card}>
+                    <Text style={s.heading}>{l("Ayarlar", "Settings")}</Text>
+                    <Text style={s.label}>{l("Görünüm", "Appearance")}</Text>
+                    <View accessibilityRole="radiogroup" style={s.wrap}>
+                      {modes.map((mode, i) => {
+                        const active = theme.mode === mode;
+                        const label = (
+                          tr
+                            ? ["Açık", "Koyu", "Sistem"]
+                            : ["Light", "Dark", "System"]
+                        )[i];
+                        return (
+                          <Pressable
+                            key={mode}
+                            accessibilityRole="radio"
+                            accessibilityLabel={label}
+                            accessibilityState={{ checked: active }}
+                            disabled={theme.saving || !theme.ready}
+                            onPress={() => theme.choose(mode)}
+                            style={{
+                              flexGrow: 1,
+                              minHeight: 46,
+                              justifyContent: "center",
+                              alignItems: "center",
+                              paddingHorizontal: 10,
+                              borderRadius: 16,
+                              backgroundColor: active ? c.ink : c.soft,
+                            }}
+                          >
+                            <Text
+                              style={[
+                                s.label,
+                                { color: active ? c.bg : c.ink },
+                              ]}
+                            >
+                              {active ? "✓ " : ""}
+                              {label}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                    {theme.failed && (
+                      <Text
+                        accessibilityRole="alert"
+                        style={{ color: c.danger }}
                       >
-                        <Text
-                          style={[s.label, { color: active ? c.bg : c.ink }]}
-                        >
-                          {active ? "✓ " : ""}
-                          {label}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-                {theme.failed && (
-                  <Text accessibilityRole="alert" style={{ color: c.danger }}>
-                    {l(
-                      "Tema tercihine erişilemedi. Tekrar seçin.",
-                      "Unable to access your theme preference. Select it again.",
+                        {l(
+                          "Tema tercihine erişilemedi. Tekrar seçin.",
+                          "Unable to access your theme preference. Select it again.",
+                        )}
+                      </Text>
                     )}
-                  </Text>
-                )}
-              </View>
-              <Button
-                text={tr ? "English" : "Türkçe"}
-                press={() => void i18n.changeLanguage(tr ? "en" : "tr")}
-              />
+                  </View>
+                  <Button
+                    text={tr ? "English" : "Türkçe"}
+                    press={() => void i18n.changeLanguage(tr ? "en" : "tr")}
+                  />
+                </>
+              )}
               {!!authError && <Text style={s.body}>{t(authError)}</Text>}
               <Button
                 text={db ? t("exit") : l("Girişe dön", "Sign in")}
@@ -955,7 +982,11 @@ export function Portfolio({
                 )}
               </View>
               <View style={{ ...lift, borderRadius: 22, overflow: "hidden" }}>
-                {cover(item, 270)}
+                {covers[item.id] ? (
+                  <PostImage uri={covers[item.id]} label={item.title} />
+                ) : videos[item.id]?.length ? null : (
+                  cover(item, 270)
+                )}
               </View>
               <Text style={s.title}>{item.title}</Text>
               <View style={s.wrap}>
@@ -980,7 +1011,9 @@ export function Portfolio({
               </Text>
               <Text style={s.body}>{item.description}</Text>
               {!db &&
-                localFiles[item.id]?.map((f) => <Preview key={f.uri} {...f} />)}
+                localFiles[item.id]
+                  ?.filter((f) => f.uri !== covers[item.id])
+                  .map((f) => <Preview key={f.uri} {...f} />)}
               {!db && <DemoEvidence key={item.id} id={item.id} tr={tr} />}
               {!!item.tags.length && (
                 <View style={s.wrap}>
@@ -1029,6 +1062,7 @@ export function Portfolio({
                   key={item.id}
                   db={db}
                   students={[current]}
+                  hasCover={!!covers[item.id]}
                   moment={item}
                 />
               )}
@@ -1089,21 +1123,12 @@ export function Portfolio({
                       accessibilityRole="button"
                       accessibilityLabel={featured.title}
                       onPress={() => view(featured)}
-                      style={{
-                        aspectRatio: 1.72,
-                        width: "100%",
-                        overflow: "hidden",
-                      }}
                     >
                       {covers[featured.id] ? (
-                        <Image
-                          resizeMode="cover"
-                          style={{ width: "100%", height: "100%" }}
-                          source={
-                            typeof covers[featured.id] === "number"
-                              ? (covers[featured.id] as number)
-                              : { uri: String(covers[featured.id]) }
-                          }
+                        <PostImage
+                          uri={covers[featured.id]}
+                          label={featured.title}
+                          radius={0}
                         />
                       ) : (
                         cover(featured, 210)
@@ -1173,13 +1198,10 @@ export function Portfolio({
                             }}
                           >
                             {covers[x.id] ? (
-                              <Image
-                                source={
-                                  typeof covers[x.id] === "number"
-                                    ? (covers[x.id] as number)
-                                    : { uri: String(covers[x.id]) }
-                                }
-                                style={{ width: "100%", aspectRatio: 1.52 }}
+                              <PostImage
+                                uri={covers[x.id]}
+                                label={x.title}
+                                radius={0}
                               />
                             ) : (
                               cover(x, 110)
@@ -1212,17 +1234,6 @@ export function Portfolio({
                     </Text>
                     <ChevronDown size={15} color={c.sub} />
                   </Pressable>
-                  <Collections
-                    key={current.id}
-                    rows={complete}
-                    tr={tr}
-                    db={db}
-                    uid={uid}
-                    view={(row) => {
-                      scope("");
-                      view(row);
-                    }}
-                  />
                   {shortcuts}
                   {heading(l("Yıllara göre", "By year"), 1)}
                   {Array.from(groups, ([key, entries]) => (
@@ -1255,7 +1266,7 @@ export function Portfolio({
               ) : !complete.length && writable ? (
                 <View style={s.card}>
                   <Text style={[s.label, { color: c.accent }]}>
-                    {l("2 / 3   ·   İlk anı", "2 / 3   ·   First memory")}
+                    {l("İlk anı", "First memory")}
                   </Text>
                   <Text style={s.heading}>
                     {l("İlk hikâyeniz ne olsun?", "Begin with a memory")}
@@ -1289,19 +1300,6 @@ export function Portfolio({
                   press={() => go(2)}
                 />
               )}
-              {!featured && !!complete.length && (
-                <Collections
-                  key={current.id}
-                  rows={complete}
-                  tr={tr}
-                  db={db}
-                  uid={uid}
-                  view={(row) => {
-                    scope("");
-                    view(row);
-                  }}
-                />
-              )}
               {!featured && !!complete.length && shortcuts}
               {!db && (
                 <Text style={s.meta}>
@@ -1323,6 +1321,7 @@ export function Portfolio({
                 key={current.id}
                 rows={filterRows(complete, "", "", "", "")}
                 name={current.display_name}
+                videos={videos}
                 covers={covers}
                 db={db}
                 studentId={current.id}
@@ -1375,6 +1374,8 @@ export function Portfolio({
               )}
               {tab === 3 && (
                 <PortfolioLibrary
+                  videos={videos}
+                  favorites={collection("favorites")}
                   key={current.id}
                   db={db ?? client}
                   localBooks={localBooks}
@@ -1399,6 +1400,51 @@ export function Portfolio({
               )}
               {tab !== 3 && (
                 <>
+                  <View
+                    accessibilityRole="tablist"
+                    style={{
+                      flexDirection: "row",
+                      backgroundColor: c.soft,
+                      padding: 4,
+                      borderRadius: 16,
+                    }}
+                  >
+                    {(["year", "month", "all", "list"] as const).map(
+                      (key, index) => (
+                        <Pressable
+                          key={key}
+                          accessibilityRole="tab"
+                          accessibilityState={{ selected: layout === key }}
+                          onPress={() => changeLayout(key)}
+                          style={{
+                            flex: 1,
+                            alignItems: "center",
+                            justifyContent: "center",
+                            minHeight: 42,
+                            borderRadius: 13,
+                            backgroundColor:
+                              key === layout ? c.card : "transparent",
+                          }}
+                        >
+                          <Text
+                            style={[
+                              s.label,
+                              {
+                                fontSize: 13,
+                                color: key === layout ? c.accent : c.sub,
+                              },
+                            ]}
+                          >
+                            {
+                              (tr
+                                ? ["Yıllar", "Aylar", "Tümü", "Liste"]
+                                : ["Years", "Months", "All", "List"])[index]
+                            }
+                          </Text>
+                        </Pressable>
+                      ),
+                    )}
+                  </View>
                   {categoryTabs}
                   <View
                     style={[
@@ -1479,7 +1525,17 @@ export function Portfolio({
                       {l("Eşleşen kayıt yok.", "No matching entries.")}
                     </Text>
                   )}
-                  {category === "certificate" ? (
+                  {layout !== "list" ? (
+                    <Mosaic
+                      key={id}
+                      rows={rows}
+                      mode={layout}
+                      covers={covers}
+                      videos={videos}
+                      tr={tr}
+                      view={view}
+                    />
+                  ) : category === "certificate" ? (
                     <View style={s.stack}>
                       {rows.map((x) => (
                         <Pressable
@@ -1641,17 +1697,23 @@ export function Portfolio({
                 style={
                   i === 2
                     ? {
-                        backgroundColor: c.ink,
+                        backgroundColor: i === tab ? c.accent : c.ink,
                         ...lift,
                         borderRadius: 32,
                         padding: 6,
                         marginTop: -9,
                       }
-                    : undefined
+                    : {
+                        backgroundColor: tab === i ? c.soft : "transparent",
+                        paddingHorizontal: 14,
+                        paddingVertical: 4,
+                        borderRadius: 20,
+                        marginTop: -4,
+                      }
                 }
               >
                 <Icon
-                  color={i === 2 ? c.bg : c.ink}
+                  color={i === 2 ? c.bg : i === tab ? c.accent : c.sub}
                   size={i === 2 ? 22 : 24}
                   strokeWidth={i === tab ? 2.5 : 1.6}
                 />
@@ -1659,7 +1721,7 @@ export function Portfolio({
               {
                 <Text
                   style={{
-                    color: c.ink,
+                    color: i === tab ? c.accent : c.sub,
                     textAlign: "center",
                     fontSize: 11,
                     fontFamily: tab === i ? "InterSemi" : "InterRegular",

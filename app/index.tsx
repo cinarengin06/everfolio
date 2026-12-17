@@ -178,7 +178,8 @@ export default function Home() {
         <Loading label={t("loading")} />
       </SafeAreaView>
     );
-  if (!intro.seen && !expired) return <Welcome finish={intro.finish} />;
+  if (!intro.seen && !expired)
+    return <Welcome demo={() => openDemo(true)} finish={intro.finish} />;
   const waiting = code !== undefined && !signed;
   const label = code === undefined ? t("email") : t("code");
   return (
