@@ -1,3 +1,4 @@
+import { LegalLinks } from "../src/Account";
 import { Welcome, useWelcome } from "../src/Welcome";
 import { finishLaunch, useLaunchReady } from "../src/launch";
 import { useDesign, tokens, Brand, Journey, Loading } from "../src/design";
@@ -317,6 +318,7 @@ export default function Home() {
             <Text style={s.link}>{t("back")}</Text>
           </Pressable>
         )}
+        {signed === false && <LegalLinks />}
       </ScrollView>
     </SafeAreaView>
   );

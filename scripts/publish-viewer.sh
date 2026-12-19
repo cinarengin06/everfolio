@@ -3,12 +3,12 @@ set -eu
 # Ship only the static viewer, never the app or a private credential.
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
-cp viewer/index.html viewer/viewer.js "$dir"
+cp viewer/index.html viewer/viewer.js viewer/privacy.html viewer/terms.html viewer/delete.html viewer/account.js viewer/legal.css "$dir"
 node --env-file=.env.local -e '
 const url=process.env.EXPO_PUBLIC_SUPABASE_URL.replace(/\/$/,""),key=process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 if(!/^sb_publishable_[a-zA-Z0-9_-]+$/.test(key)||url!=="https://jjtytanuvutnxboeehin.supabase.co")throw Error("Invalid public config");
 console.log("const config="+JSON.stringify({url,key})+";")' >"$dir/config.js"
-tree=$(for f in index.html viewer.js config.js; do printf '100644 blob %s\t%s\n' "$(git hash-object -w "$dir/$f")" "$f"; done | git mktree)
+tree=$(for f in index.html viewer.js config.js privacy.html terms.html delete.html account.js legal.css; do printf '100644 blob %s\t%s\n' "$(git hash-object -w "$dir/$f")" "$f"; done | git mktree)
 parent=$(git ls-remote origin refs/heads/gh-pages|cut -f1)
 if [ -n "$parent" ];then git fetch origin gh-pages; fi
 commit=$(git commit-tree "$tree" ${parent:+-p "$parent"} -m 'Publish standalone portfolio reader [skip ci]')

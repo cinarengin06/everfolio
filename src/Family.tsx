@@ -1,3 +1,4 @@
+import { Account } from "./Account";
 import { useDesign, Button, Loading } from "./design";
 import { withProfile, type ProfileFields } from "./profiles";
 import { StudentForm } from "./StudentForm";
@@ -456,6 +457,7 @@ export function Family({
       {group || error
         ? button(l("Yenile", "Refresh"), () => run(async () => {}))
         : null}
+      <Account db={db} uid={uid} families={groups.map(g => g.id)} exit={exit} />
     </Portfolio>
   );
 }
