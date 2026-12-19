@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="tr">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><meta name="referrer" content="no-referrer" /><title>
+    Everfolio · Everfolio hesabını sil / Delete your Everfolio account</title
+  ><link rel="stylesheet" href="legal.css" />
+  <nav><b>Everfolio</b><a href="?lang=tr">TR</a><a href="?lang=en">EN</a></nav>
+  <main>
+    <h1 data-en="Delete your Everfolio account">Everfolio hesabını sil</h1>
+    <p
+      data-en="Deletion is irreversible. All child profiles, memories, files and portfolios in families you own are deleted, including contributions by others. Your memories, uploads and portfolios in other families are also removed. Other accounts remain."
+    >
+      Silme geri alınamaz. Sahibi olduğun ailelerdeki tüm çocuk profilleri,
+      anılar, ekler ve portfolyolar diğer üyelerin katkılarıyla birlikte
+      silinir. Diğer ailelerdeki kendi anıların, dosyaların ve portfolyoların da
+      kaldırılır. Diğer üyelerin hesapları korunur.
+    </p>
+    <p
+      data-en="Affected publications and links close. Account and file cleanup runs in the background. Existing downloads cannot be recalled. Backups expire under provider retention policies."
+    >
+      İlgili yayınlar ve bağlantılar kapanır. Hesap ve dosyalar arka planda
+      silinir. Önceden indirilen kopyalar geri alınamaz. Yedekler sağlayıcının
+      saklama süresi sonunda silinir.
+    </p>
+    <p
+      data-en="If the code does not arrive, email support from your registered address with the subject “Delete Everfolio account”. Never send a code or child data."
+    >
+      Kod alamıyorsan kayıtlı adresinden aşağıdaki desteğe “Everfolio hesap
+      silme” konusuyla yaz. Kod veya çocuk bilgisi gönderme.
+    </p>
+    <form>
+      <label
+        >E-mail<input name="email" type="email" required autocomplete="email"
+      /></label>
+      <div id="confirm" hidden>
+        <label
+          ><span data-en="6-digit code">6 haneli kod</span
+          ><input
+            name="token"
+            required
+            disabled
+            autocomplete="one-time-code"
+            inputmode="numeric"
+            pattern="[0-9]{6}"
+            maxlength="6"
+        /></label>
+      </div>
+      <button data-en="Send verification code">Doğrulama kodu gönder</button>
+    </form>
+    <p role="status"></p>
+    <script src="config.js"></script>
+    <a href="mailto:lunaacademy2026@gmail.com">lunaacademy2026@gmail.com</a>
+  </main>
+  <footer>
+    <a href="privacy.html" data-en="Privacy">Gizlilik</a
+    ><a href="terms.html" data-en="Terms">Koşullar</a
+    ><a href="delete.html" data-en="Delete account">Hesabı sil</a>
+  </footer>
+  <script src="account.js"></script>
+</html>
