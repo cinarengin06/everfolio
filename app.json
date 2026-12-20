@@ -5,6 +5,7 @@
     "scheme": "everfolio",
     "version": "0.1.0",
     "plugins": [
+      "./scripts/withMetro.cjs",
       "expo-router",
       "expo-secure-store",
       [
