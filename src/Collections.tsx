@@ -1,9 +1,11 @@
+import Heart from "lucide-react-native/icons/heart";
+import Undo2 from "lucide-react-native/icons/undo-2";
+import { favoriteKey, isFavorite, setFavorite } from "./favoriteStore";
 import { PortfolioCard } from "./PortfolioLibrary";
 import Bell from "lucide-react-native/icons/bell";
 import { Pressable } from "react-native";
-import { useState, useEffect } from "react";
-import { Text, View, Platform, AppState, Linking, Alert } from "react-native";
-import * as SecureStore from "expo-secure-store";
+import { useState, useEffect, useRef } from "react";
+import { Text, View, AppState, Linking, Alert } from "react-native";
 import type { Database, Moment } from "./auth";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { Button, Sheet, useDesign } from "./design";
@@ -11,8 +13,6 @@ import { keywords } from "./smart";
 import { archive } from "./archive";
 import { displayDate } from "./timeline";
 type DB = SupabaseClient<Database>;
-export const favoriteKey = (uid: string, id: string) =>
-  "everfolio.favorite." + (uid || "demo") + "." + id;
 export function ArchiveButton({
   db,
   rows,
@@ -108,6 +108,32 @@ export function Collections({
   const [panel, open] = useState(""),
     [favorites, set] = useState<Moment[]>([]),
     [failure, fail] = useState(false);
+  const [removedFavorite, setRemovedFavorite] = useState<Moment>();
+  const [changingFavorite, setChangingFavorite] = useState(false);
+  const [favoriteError, setFavoriteError] = useState(false);
+  const favoriteLock = useRef(false);
+
+  async function changeFavorite(row: Moment, selected: boolean) {
+    if (favoriteLock.current) return;
+    favoriteLock.current = true;
+    setChangingFavorite(true);
+    setFavoriteError(false);
+    try {
+      await setFavorite(favoriteKey(uid, row.id), selected);
+      set((old) => {
+        const ids = new Set(old.map((favorite) => favorite.id));
+        if (selected) ids.add(row.id);
+        else ids.delete(row.id);
+        return rows.filter((favorite) => ids.has(favorite.id));
+      });
+      setRemovedFavorite(selected ? undefined : row);
+    } catch {
+      setFavoriteError(true);
+    } finally {
+      favoriteLock.current = false;
+      setChangingFavorite(false);
+    }
+  }
   const [inbox, receive] = useState<
     Database["public"]["Tables"]["activity_inbox"]["Row"][]
   >([]);
@@ -166,12 +192,7 @@ export function Collections({
     fail(false);
     void Promise.all(
       rows.map(async (row) => {
-        const key = favoriteKey(uid, row.id);
-        const value =
-          Platform.OS === "web"
-            ? localStorage.getItem(key)
-            : await SecureStore.getItemAsync(key);
-        return value === "1" ? row : undefined;
+        return (await isFavorite(favoriteKey(uid, row.id))) ? row : undefined;
       }),
     )
       .then((items) => {
@@ -192,6 +213,28 @@ export function Collections({
   if (placement === "favorites")
     return (
       <View style={s.stack}>
+        {removedFavorite && (
+          <View style={s.card}>
+            <Text accessibilityLiveRegion="polite" style={s.body}>
+              {removedFavorite.title} ·{" "}
+              {l("Favoriden çıkarıldı", "Removed from favorites")}
+            </Text>
+            <Button
+              icon={Undo2}
+              text={l("Geri al", "Undo")}
+              disabled={changingFavorite}
+              press={() => void changeFavorite(removedFavorite, true)}
+            />
+          </View>
+        )}
+        {favoriteError && (
+          <Text accessibilityRole="alert" style={{ color: c.danger }}>
+            {l(
+              "Favori güncellenemedi. Tekrar dene.",
+              "Could not update favorite. Try again.",
+            )}
+          </Text>
+        )}
         {loading ? (
           <Text style={s.meta}>{l("Yükleniyor…", "Loading…")}</Text>
         ) : failure ? (
@@ -212,6 +255,26 @@ export function Collections({
                 meta={displayDate(row.event_date, tr)}
                 onOpen={() => view(row)}
               />
+              <View style={{ alignItems: "flex-end" }}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    l("Favoriden çıkar", "Remove from favorites") +
+                    " · " +
+                    row.title
+                  }
+                  disabled={changingFavorite}
+                  onPress={() => void changeFavorite(row, false)}
+                  style={{
+                    width: 44,
+                    height: 44,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <Heart size={23} color="#F45860" fill="#F45860" />
+                </Pressable>
+              </View>
             </View>
           ))
         )}

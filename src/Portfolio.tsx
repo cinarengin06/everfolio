@@ -2,10 +2,10 @@ import { useEdgeBack } from "./edgeBack";
 import { Welcome } from "./Welcome";
 import { Mosaic } from "./Mosaic";
 import { PostImage } from "./Media";
-import { ArchiveButton, Collections, favoriteKey } from "./Collections";
+import { ArchiveButton, Collections } from "./Collections";
+import { favoriteKey, isFavorite, setFavorite } from "./favoriteStore";
 import { useLaunchReady } from "./launch";
 import Heart from "lucide-react-native/icons/heart";
-import * as SecureStore from "expo-secure-store";
 import { modes, useTheme } from "./theme";
 import { ShareMemory } from "./ShareMemory";
 import Trophy from "lucide-react-native/icons/trophy";
@@ -83,11 +83,8 @@ function MemoryHeart({ storageKey, tr }: { storageKey: string; tr: boolean }) {
     let active = true;
     async function load() {
       try {
-        const saved =
-          Platform.OS === "web"
-            ? localStorage.getItem(storageKey)
-            : await SecureStore.getItemAsync(storageKey);
-        if (active) setLiked(saved === "1");
+        const saved = await isFavorite(storageKey);
+        if (active) setLiked(saved);
       } catch {
         if (active) fail(true);
       } finally {
@@ -102,9 +99,7 @@ function MemoryHeart({ storageKey, tr }: { storageKey: string; tr: boolean }) {
   async function toggle() {
     wait(true);
     try {
-      const next = liked ? "0" : "1";
-      if (Platform.OS === "web") localStorage.setItem(storageKey, next);
-      else await SecureStore.setItemAsync(storageKey, next);
+      await setFavorite(storageKey, !liked);
       setLiked(!liked);
       fail(false);
     } catch {
@@ -116,7 +111,15 @@ function MemoryHeart({ storageKey, tr }: { storageKey: string; tr: boolean }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={tr ? "Favori" : "Favorite"}
+      accessibilityLabel={
+        liked
+          ? tr
+            ? "Favoriden çıkar"
+            : "Remove from favorites"
+          : tr
+            ? "Favoriye ekle"
+            : "Add to favorites"
+      }
       accessibilityState={{ selected: liked }}
       disabled={busy}
       onPress={() => void toggle()}

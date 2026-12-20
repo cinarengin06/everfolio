@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { Button, Sheet, useDesign } from "./design";
 import type { Database } from "./auth";
-import { favoriteKey } from "./Collections";
+import { favoriteKey } from "./favoriteStore";
 
 export function LegalLinks() {
   const { c, s } = useDesign();
