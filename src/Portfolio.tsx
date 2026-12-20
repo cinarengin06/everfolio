@@ -20,7 +20,8 @@ import FlaskConical from "lucide-react-native/icons/flask-conical";
 import Volleyball from "lucide-react-native/icons/volleyball";
 import CalendarDays from "lucide-react-native/icons/calendar-days";
 import Images from "lucide-react-native/icons/images";
-import Svg, { Defs, LinearGradient, Stop, Rect } from "react-native-svg";
+import CirclePlus from "lucide-react-native/icons/circle-plus";
+import { useWindowDimensions } from "react-native";
 import { withProfile, type ProfileFields } from "./profiles";
 import { StudentForm } from "./StudentForm";
 import { examples, demoCovers, DemoEvidence } from "./Demo";
@@ -52,7 +53,7 @@ import SlidersHorizontal from "lucide-react-native/icons/sliders-horizontal";
 import Search from "lucide-react-native/icons/search";
 import ChevronDown from "lucide-react-native/icons/chevron-down";
 import ArrowUpRight from "lucide-react-native/icons/arrow-up-right";
-import { Preview, Cover, useCovers } from "./Media";
+import { Preview, Cover, useCovers, useExtraPhotos } from "./Media";
 import { Builder } from "./Builder";
 import { PortfolioLibrary } from "./PortfolioLibrary";
 import { client } from "./client";
@@ -220,7 +221,8 @@ export function Portfolio({
   const labels = tr
     ? ["Ana Sayfa", "Hikâyem", "Ekle", "Portfolyo", "Profil"]
     : ["Home", "Timeline", "Add", "Portfolio", "Profile"];
-  const icons = [House, BookOpen, Plus, Layers, CircleUserRound];
+  const { width: screenWidth } = useWindowDimensions();
+  const icons = [House, BookOpen, CirclePlus, Layers, CircleUserRound];
   const all = db
     ? data
     : [
@@ -236,6 +238,7 @@ export function Portfolio({
   const state =
     db && id ? (resultFor !== id ? "loading" : loadError ? "error" : "") : "";
   const {
+    extraKeys,
     covers: remoteCovers,
     videos: remoteVideos,
     ready: coversReady,
@@ -269,6 +272,18 @@ export function Portfolio({
     ) ??
     list.find((x) => x.status === "published") ??
     list[0];
+  const extraPhotos = useExtraPhotos(
+    db,
+    featured ? extraKeys[featured.id] : undefined,
+  );
+  const morePhotos = db
+    ? extraPhotos
+    : featured
+      ? (localFiles[featured.id] ?? [])
+          .filter((f) => f.mime.startsWith("image/"))
+          .slice(1)
+          .map((f) => f.uri)
+      : [];
   const recent = list.filter((x) => x !== featured).slice(0, 2);
   const item = list.find((x) => x.id === focus);
   const rows = filterRows(list, query, category, year, grade);
@@ -505,13 +520,8 @@ export function Portfolio({
                 fontSize: 14,
                 overflow: "hidden",
                 borderRadius: 19,
-                backgroundColor:
-                  category === k
-                    ? category === "certificate"
-                      ? "#68B0D8"
-                      : tokens.coral
-                    : c.soft,
-                color: category === k ? tokens.navy : c.ink,
+                backgroundColor: category === k ? c.accent : c.soft,
+                color: category === k ? c.bg : c.ink,
               },
             ]}
           >
@@ -562,20 +572,6 @@ export function Portfolio({
   );
   return (
     <SafeAreaView {...edgeBack} style={{ flex: 1, backgroundColor: c.bg }}>
-      {c.ink === tokens.navy && (
-        <View pointerEvents="none" style={{ position: "absolute", inset: 0 }}>
-          <Svg width="100%" height="100%">
-            <Defs>
-              <LinearGradient id="paper" x1="0%" y1="0%" x2="0%" y2="100%">
-                <Stop offset="0" stopColor="#FAFBFC" />
-                <Stop offset=".66" stopColor="#F5F6F8" />
-                <Stop offset="1" stopColor="#EFF2F6" />
-              </LinearGradient>
-            </Defs>
-            <Rect width="100%" height="100%" fill="url(#paper)" />
-          </Svg>
-        </View>
-      )}
       <ScrollView
         ref={ref}
         automaticallyAdjustKeyboardInsets
@@ -590,7 +586,7 @@ export function Portfolio({
           alignSelf: "center",
         }}
       >
-        {tab !== 1 && !item && (
+        {tab !== 1 && tab !== 2 && tab !== 3 && !item && (
           <View style={[s.between, { justifyContent: "flex-end", gap: 8 }]}>
             {tab === 0 && !!firstName && (
               <Pressable
@@ -1125,6 +1121,16 @@ export function Portfolio({
             </>
           ) : tab === 0 ? (
             <>
+              <Text style={[s.meta, { marginTop: -8, fontSize: 16 }]}>
+                {[
+                  current.grade && displayGrade(current.grade, tr),
+                  complete.filter((x) => x.status === "published").length +
+                    " " +
+                    l("anı", "memories"),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </Text>
               {!!sessionYear && (
                 <Button text={sessionYear} press={() => present("year")} />
               )}
@@ -1133,62 +1139,151 @@ export function Portfolio({
                   <View
                     style={{
                       ...lift,
-                      borderRadius: 20,
-                      backgroundColor: c.card,
+                      borderRadius: 24,
+                      padding: 12,
+                      paddingBottom: 2,
+                      backgroundColor: c.soft,
                       overflow: "hidden",
                     }}
                   >
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={featured.title}
-                      onPress={() => view(featured)}
-                    >
-                      {covers[featured.id] ? (
-                        <PostImage
-                          video={!!videos[featured.id]?.length}
-                          uri={covers[featured.id]}
-                          label={featured.title}
-                          radius={0}
-                        />
-                      ) : (
-                        cover(featured, 210)
-                      )}
-                    </Pressable>
-                    <View
-                      style={[
-                        s.row,
-                        { paddingHorizontal: 13, paddingVertical: 10 },
-                      ]}
-                    >
+                    <AttachmentGallery compact key={featured.id}>
                       <Pressable
                         accessibilityRole="button"
-                        style={{ flex: 1 }}
+                        accessibilityLabel={featured.title}
                         onPress={() => view(featured)}
                       >
-                        <Text style={s.meta}>
-                          {[
-                            displayDate(featured.event_date, tr),
-                            kind(featured)[tr ? 0 : 1],
-                          ]
-                            .filter(Boolean)
-                            .join("  ·  ")}
-                        </Text>
-                        <Text style={[s.heading, { fontSize: 23 }]}>
-                          {featured.title}
-                        </Text>
+                        {covers[featured.id] ? (
+                          <PostImage
+                            video={!!videos[featured.id]?.length}
+                            uri={covers[featured.id]}
+                            label={featured.title}
+                            radius={16}
+                          />
+                        ) : (
+                          cover(featured, 210)
+                        )}
                       </Pressable>
+                      {morePhotos.map((uri, i) => (
+                        <Pressable
+                          key={i}
+                          accessibilityRole="button"
+                          accessibilityLabel={featured.title}
+                          onPress={() => view(featured)}
+                        >
+                          <PostImage
+                            uri={uri}
+                            label={featured.title}
+                            radius={16}
+                          />
+                        </Pressable>
+                      ))}
+                    </AttachmentGallery>
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => view(featured)}
+                      style={{ paddingHorizontal: 8, paddingTop: 12, gap: 3 }}
+                    >
+                      <Text style={[s.heading, { fontSize: 24 }]}>
+                        {featured.title}
+                      </Text>
+                      <Text style={s.meta}>
+                        {[
+                          displayDate(featured.event_date, tr),
+                          kind(featured)[tr ? 0 : 1],
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </Text>
+                    </Pressable>
+                    <EntryActions>
                       <MemoryHeart
                         key={featured.id}
-                        storageKey={
-                          "everfolio.favorite." +
-                          (uid || "demo") +
-                          "." +
-                          featured.id
-                        }
+                        storageKey={favoriteKey(uid, featured.id)}
                         tr={tr}
                       />
-                    </View>
+                      <ShareMemory
+                        key={"share-" + featured.id}
+                        videos={videos}
+                        db={db}
+                        item={featured}
+                        tr={tr}
+                        local={localFiles[featured.id]}
+                        cover={photos[featured.id]}
+                        reportError={setShareProblem}
+                      />
+                    </EntryActions>
+                    {shareProblem && (
+                      <Text
+                        accessibilityRole="alert"
+                        style={{ color: c.danger }}
+                      >
+                        {l("Anı paylaşılamadı.", "Could not share memory.")}
+                      </Text>
+                    )}
                   </View>
+                  {!!homeYears.size && heading(l("Yıllara göre", "By year"), 1)}
+                  {!!homeYears.size && (
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      contentContainerStyle={{ gap: 12, paddingBottom: 6 }}
+                    >
+                      {Array.from(homeYears.keys())
+                        .sort()
+                        .reverse()
+                        .map((year) => {
+                          const entries = homeYears.get(year)!;
+                          const feature =
+                            entries.find((entry) => covers[entry.id]) ??
+                            entries[0];
+                          return (
+                            <Pressable
+                              key={year}
+                              accessibilityRole="button"
+                              accessibilityLabel={
+                                year +
+                                " · " +
+                                entries.length +
+                                " " +
+                                l("anı", "memories")
+                              }
+                              onPress={() => {
+                                go(1);
+                                scope("");
+                                byYear(year);
+                              }}
+                              style={({ pressed }) => [
+                                s.card,
+                                {
+                                  width: (Math.min(screenWidth, 600) - 44) / 2,
+                                  padding: 0,
+                                  overflow: "hidden",
+                                  gap: 0,
+                                  opacity: pressed ? 0.72 : 1,
+                                },
+                              ]}
+                            >
+                              {cover(feature, 136)}
+                              <View
+                                style={{
+                                  position: "absolute",
+                                  bottom: 0,
+                                  left: 0,
+                                  right: 0,
+                                  backgroundColor: "#30143670",
+                                  paddingHorizontal: 12,
+                                  paddingVertical: 6,
+                                }}
+                              >
+                                <Text style={[s.title, { color: "white" }]}>
+                                  {year}
+                                </Text>
+                              </View>
+                            </Pressable>
+                          );
+                        })}
+                    </ScrollView>
+                  )}
                   {!!recent.length && (
                     <>
                       <View style={[s.between, { marginTop: 6 }]}>
@@ -1256,66 +1351,6 @@ export function Portfolio({
                     <ChevronDown size={15} color={c.sub} />
                   </Pressable>
                   {shortcuts}
-                  {!!homeYears.size && heading(l("Yıllara göre", "By year"), 1)}
-                  {!!homeYears.size && (
-                    <ScrollView
-                      horizontal
-                      showsHorizontalScrollIndicator={false}
-                      contentContainerStyle={{ gap: 12, paddingBottom: 6 }}
-                    >
-                      {Array.from(homeYears.keys())
-                        .sort()
-                        .reverse()
-                        .map((year) => {
-                          const entries = homeYears.get(year)!;
-                          const feature =
-                            entries.find((entry) => covers[entry.id]) ??
-                            entries[0];
-                          return (
-                            <Pressable
-                              key={year}
-                              accessibilityRole="button"
-                              accessibilityLabel={
-                                year +
-                                " · " +
-                                entries.length +
-                                " " +
-                                l("anı", "memories")
-                              }
-                              onPress={() => {
-                                go(1);
-                                scope("");
-                                byYear(year);
-                              }}
-                              style={({ pressed }) => [
-                                s.card,
-                                {
-                                  width: 204,
-                                  padding: 0,
-                                  overflow: "hidden",
-                                  gap: 0,
-                                  opacity: pressed ? 0.72 : 1,
-                                },
-                              ]}
-                            >
-                              {cover(feature, 114)}
-                              <View style={{ padding: 12, gap: 4 }}>
-                                <View style={s.between}>
-                                  <Text style={s.heading}>{year}</Text>
-                                  <Text style={s.meta}>
-                                    {entries.length} {l("anı", "memories")}
-                                  </Text>
-                                  <ChevronRight size={17} color={c.ink} />
-                                </View>
-                                <Text numberOfLines={1} style={s.meta}>
-                                  {feature.title}
-                                </Text>
-                              </View>
-                            </Pressable>
-                          );
-                        })}
-                    </ScrollView>
-                  )}
                 </>
               ) : !complete.length && writable ? (
                 <View style={s.card}>
@@ -1395,7 +1430,7 @@ export function Portfolio({
             <>
               {tab === 3 && (
                 <View style={s.between}>
-                  <Text style={s.title}>{labels[tab]}</Text>
+                  <Text style={s.title}>{l("Portfolyolar", "Portfolios")}</Text>
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={l(
@@ -1406,7 +1441,7 @@ export function Portfolio({
                       width: 46,
                       height: 46,
                       borderRadius: 23,
-                      backgroundColor: c.ink,
+                      backgroundColor: tokens.peach,
                       alignItems: "center",
                       justifyContent: "center",
                       opacity: pressed ? 0.7 : 1,
@@ -1417,7 +1452,7 @@ export function Portfolio({
                       top();
                     }}
                   >
-                    <Plus size={24} color={c.bg} strokeWidth={2} />
+                    <Plus size={24} color={tokens.navy} strokeWidth={2} />
                   </Pressable>
                 </View>
               )}
@@ -1728,7 +1763,8 @@ export function Portfolio({
         <View
           style={{
             ...lift,
-            backgroundColor: c.card,
+            backgroundColor: c.bg,
+            paddingHorizontal: 6,
             flexDirection: "row",
             maxWidth: 600,
             width: "100%",
@@ -1759,43 +1795,27 @@ export function Portfolio({
               style={{
                 flex: 1,
                 alignItems: "center",
-                gap: 5,
-                minHeight: 50,
+                gap: 2,
+                borderRadius: 20,
+                backgroundColor: i === tab ? c.soft : "transparent",
+                minHeight: 52,
                 opacity: i === 2 && !writable ? 0.35 : 1,
               }}
             >
-              <View
-                style={
-                  i === 2
-                    ? {
-                        backgroundColor: i === tab ? c.accent : c.ink,
-                        ...lift,
-                        borderRadius: 32,
-                        padding: 6,
-                        marginTop: -9,
-                      }
-                    : {
-                        backgroundColor: tab === i ? c.soft : "transparent",
-                        paddingHorizontal: 14,
-                        paddingVertical: 4,
-                        borderRadius: 20,
-                        marginTop: -4,
-                      }
-                }
-              >
+              <View style={{ paddingVertical: 3 }}>
                 <Icon
-                  color={i === 2 ? c.bg : i === tab ? c.accent : c.sub}
-                  size={i === 2 ? 22 : 24}
+                  color={i === tab ? c.accent : c.ink}
+                  size={23}
                   strokeWidth={i === tab ? 2.5 : 1.6}
                 />
               </View>
               {
                 <Text
                   style={{
-                    color: i === tab ? c.accent : c.sub,
+                    color: i === tab ? c.accent : c.ink,
                     textAlign: "center",
                     fontSize: 11,
-                    fontFamily: tab === i ? "InterSemi" : "InterRegular",
+                    fontFamily: "NunitoBold",
                   }}
                 >
                   {labels[i]}

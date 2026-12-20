@@ -19,7 +19,7 @@ import ThumbsUp from "lucide-react-native/icons/thumbs-up";
 import ThumbsDown from "lucide-react-native/icons/thumbs-down";
 import Pencil from "lucide-react-native/icons/pencil";
 import EyeOff from "lucide-react-native/icons/eye-off";
-import BookOpen from "lucide-react-native/icons/book-open";
+import { StoryArt, tokens } from "./design";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AlbumArt } from "./AlbumArt";
 import { Cover } from "./Media";
@@ -51,39 +51,78 @@ export function PortfolioCard({
   image?: string | number;
   onOpen: () => void;
 }) {
-  const { s } = useDesign();
-  const palette = portfolioPalettes[theme] ?? portfolioPalettes[0];
+  const { s, c } = useDesign();
+  const topic = title.toLocaleLowerCase("tr");
+  const tile = /stem|robot|bilim|kodlama|science|teknoloji/.test(topic)
+    ? 1
+    : /spor|başarı|madalya|ödül|yarış|sport|award|swim/.test(topic)
+      ? 2
+      : theme === 1
+        ? 1
+        : 3;
+  const paper = tile === 1 ? "#E6CCFC" : tile === 2 ? "#FFD9CC" : "#FFD4CF";
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={title + ", " + meta}
       onPress={onOpen}
-      style={({ pressed }) => ({ gap: 12, opacity: pressed ? 0.76 : 1 })}
+      style={({ pressed }) => ({ gap: 9, opacity: pressed ? 0.76 : 1 })}
     >
-      <View style={s.row}>
+      <View
+        style={{
+          flexDirection: "row",
+          backgroundColor: paper,
+          borderRadius: 16,
+          alignItems: "center",
+          overflow: "hidden",
+          borderLeftWidth: 6,
+          borderLeftColor: "#571F5826",
+        }}
+      >
         <View
           style={{
-            backgroundColor: palette.cover,
-            borderRadius: 14,
-            padding: 11,
+            flex: 1,
+            paddingHorizontal: 13,
+            paddingVertical: 18,
+            gap: 8,
           }}
         >
-          <BookOpen color={palette.ink} size={23} />
-        </View>
-        <View style={{ flex: 1, gap: 3 }}>
-          <Text style={s.heading} numberOfLines={2}>
+          <Text
+            numberOfLines={3}
+            adjustsFontSizeToFit
+            minimumFontScale={0.75}
+            style={[s.heading, { color: tokens.navy }]}
+          >
             {title}
           </Text>
-          <Text style={s.meta}>{meta}</Text>
+          <Text style={[s.meta, { color: tokens.secondary }]}>{meta}</Text>
         </View>
-        <Text style={[s.meta, { fontSize: 24 }]}>›</Text>
+        {image ? (
+          <View style={{ width: "44%" }}>
+            <Cover category="memory" height={150} uri={image} />
+          </View>
+        ) : (
+          <View style={{ width: "44%", overflow: "hidden" }}>
+            <StoryArt tile={tile} size={146} />
+          </View>
+        )}
       </View>
       {!!description.trim() && (
-        <Text style={[s.body, { lineHeight: 23 }]} numberOfLines={4}>
+        <Text
+          style={[
+            s.body,
+            {
+              fontSize: 14,
+              lineHeight: 20,
+              color: c.sub,
+              paddingHorizontal: 6,
+            },
+          ]}
+          numberOfLines={2}
+        >
           {description.trim()}
         </Text>
       )}
-      {!!image && <Cover category="memory" height={190} uri={image} />}
     </Pressable>
   );
 }
@@ -455,7 +494,9 @@ export function PortfolioLibrary({
         accessibilityRole="tablist"
         style={{
           flexDirection: "row",
-          backgroundColor: c.soft,
+          backgroundColor: c.bg,
+          borderWidth: 1,
+          borderColor: c.accent,
           padding: 4,
           borderRadius: 18,
         }}
@@ -482,7 +523,7 @@ export function PortfolioLibrary({
                 alignItems: "center",
                 justifyContent: "center",
                 borderRadius: 14,
-                backgroundColor: active ? c.card : "transparent",
+                backgroundColor: active ? c.accent : "transparent",
                 opacity: pressed ? 0.7 : 1,
               })}
             >
@@ -492,7 +533,7 @@ export function PortfolioLibrary({
                   {
                     textAlign: "center",
                     fontSize: 13,
-                    color: active ? c.ink : c.sub,
+                    color: active ? c.bg : c.ink,
                   },
                 ]}
               >
@@ -671,7 +712,7 @@ export function PortfolioLibrary({
             })
             .join("\n\n");
           return (
-            <View style={s.card} key={p.id}>
+            <View style={[s.card, { padding: 8, gap: 4 }]} key={p.id}>
               <PortfolioCard
                 title={p.title}
                 description={page?.description || excerpts}
@@ -1020,7 +1061,7 @@ export function PortfolioLibrary({
         feed &&
         db &&
         pages.map((p) => (
-          <View style={s.card} key={p.id}>
+          <View style={[s.card, { padding: 8, gap: 4 }]} key={p.id}>
             <PortfolioCard
               title={p.title}
               description={p.description}

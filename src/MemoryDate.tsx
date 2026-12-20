@@ -121,7 +121,7 @@ export function MemoryDate({
                   borderRadius: 12,
                 }}
               >
-                <Text style={[s.label, selected && { color: "#FFFFFF" }]}>
+                <Text style={[s.label, selected && { color: c.bg }]}>
                   {day}
                 </Text>
               </Pressable>

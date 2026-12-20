@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Text, View } from "react-native";
-import ChevronDown from "lucide-react-native/icons/chevron-down";
+import GraduationCap from "lucide-react-native/icons/graduation-cap";
 import { Button, Sheet, useDesign } from "./design";
 import { ages, preschool, grades, displayGrade, normalizeGrade } from "./grade";
 
@@ -41,7 +41,7 @@ export function GradePicker({
   return (
     <>
       <Button
-        icon={ChevronDown}
+        icon={GraduationCap}
         disabled={disabled}
         text={current ? title + " · " + displayGrade(current, tr) : title}
         press={() => show(true)}

@@ -150,20 +150,20 @@ export function Welcome({
               width: "82%",
               maxWidth: Math.min(285, height * 0.34),
               aspectRatio: 1,
-              borderRadius: 36,
+              borderRadius: 24,
               overflow: "hidden",
               alignSelf: "center",
             }}
           >
             <Image
               accessible={false}
-              source={require("../assets/brand/intro.png")}
+              source={require("../assets/brand/story-art.png")}
               style={{
                 position: "absolute",
                 width: "200%",
                 height: "200%",
-                left: step % 2 ? "-100%" : 0,
-                top: step >= 2 ? "-100%" : 0,
+                left: [3, 0, 1, 2][step] % 2 ? "-100%" : 0,
+                top: [3, 0, 1, 2][step] >= 2 ? "-100%" : 0,
               }}
             />
           </View>
@@ -206,7 +206,7 @@ export function Welcome({
               {
                 minHeight: 54,
                 borderRadius: 18,
-                backgroundColor: c.ink,
+                backgroundColor: c.accent,
                 justifyContent: "center",
               },
             ]}

@@ -8,13 +8,13 @@ export function EntryActions({ children }: { children: ReactNode }) {
   return (
     <View
       style={[
-        s.card,
+        s.row,
         {
           flexDirection: "row",
           flexWrap: "wrap",
           justifyContent: "flex-start",
           gap: 4,
-          padding: 8,
+          paddingVertical: 6,
         },
       ]}
     >
@@ -60,8 +60,14 @@ export function EntryAction({
         opacity: disabled ? 0.4 : pressed ? 0.65 : 1,
       })}
     >
-      <View style={{ backgroundColor: c.soft, borderRadius: 14, padding: 8 }}>
-        <Icon size={20} color={color} fill={selected ? color : "none"} />
+      <View
+        style={{
+          backgroundColor: selected ? c.soft : "transparent",
+          borderRadius: 14,
+          padding: 6,
+        }}
+      >
+        <Icon size={22} color={color} fill={selected ? color : "none"} />
       </View>
       <Text
         style={[s.meta, { textAlign: "center", fontSize: 12, color: c.ink }]}

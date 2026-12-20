@@ -64,7 +64,7 @@ export function PostImage({
             top: 10,
             right: 10,
             borderRadius: 20,
-            backgroundColor: "#102B4CBA",
+            backgroundColor: "#36133EBA",
             padding: 9,
           }}
         >
@@ -106,7 +106,7 @@ export function Clip({ db, source }: { db: DB | null; source: string }) {
       }}
       style={{
         borderRadius: 18,
-        backgroundColor: "#102B4C",
+        backgroundColor: "#36133E",
         alignItems: "center",
         padding: 22,
         gap: 8,
@@ -188,7 +188,7 @@ function Player({
             inset: 0,
             alignItems: "center",
             justifyContent: "center",
-            backgroundColor: "#102B4C",
+            backgroundColor: "#36133E",
             borderRadius: 18,
             overflow: "hidden",
           }}
@@ -202,7 +202,7 @@ function Player({
             style={{
               padding: 14,
               borderRadius: 30,
-              backgroundColor: "#102B4CBA",
+              backgroundColor: "#36133EBA",
             }}
           >
             <Play color="white" size={26} />
@@ -297,10 +297,10 @@ export function Cover({
         alignItems: "center",
         justifyContent: "center",
         backgroundColor: dark
-          ? "#E1EEFB"
+          ? "#F1DFF7"
           : category === "certificate"
-            ? "#F3E5C8"
-            : "#CAD6DC",
+            ? "#FAE9D8"
+            : "#F5E1F7",
         overflow: "hidden",
         borderRadius: 18,
       }}
@@ -324,7 +324,7 @@ export function Cover({
       ) : (
         <Icon
           size={height * 0.42}
-          color={dark ? "#315C91" : "#65491C"}
+          color={dark ? "#7927A5" : "#674C6D"}
           strokeWidth={1.25}
         />
       )}
@@ -334,6 +334,7 @@ export function Cover({
 type DB = SupabaseClient<Database>;
 export function useCovers(db: DB | null, ids: string, refresh = 0) {
   const [videos, setVideos] = useState<Record<string, string[]>>({});
+  const [extraKeys, setExtraKeys] = useState<Record<string, string[]>>({});
   const [resolved, resolve] = useState("");
   const [covers, set] = useState<Record<string, string>>({});
   useEffect(() => {
@@ -366,6 +367,11 @@ export function useCovers(db: DB | null, ids: string, refresh = 0) {
             .map((a) => [a.moment_id, a]),
         ).values(),
       );
+      const extra: Record<string, string[]> = {};
+      const primary = new Set(images);
+      for (const a of data)
+        if (a.mime.startsWith("image/") && !primary.has(a))
+          (extra[a.moment_id] ??= []).push(a.storage_key);
       const next: Record<string, string> = {};
       for (let i = 0; i < images.length && live; i += 70) {
         const chunk = images.slice(i, i + 70);
@@ -377,7 +383,10 @@ export function useCovers(db: DB | null, ids: string, refresh = 0) {
           if (result.signedUrl) next[chunk[index].moment_id] = result.signedUrl;
         });
       }
-      if (live) set(next);
+      if (live) {
+        set(next);
+        setExtraKeys(extra);
+      }
     }
     const refreshImages = () =>
       load()
@@ -392,5 +401,28 @@ export function useCovers(db: DB | null, ids: string, refresh = 0) {
       clearInterval(timer);
     };
   }, [db, ids, refresh]);
-  return { covers, videos, ready: !db || !ids || resolved === ids };
+  return { covers, videos, extraKeys, ready: !db || !ids || resolved === ids };
+}
+
+export function useExtraPhotos(db: DB | null, keys?: string[]) {
+  const [photos, update] = useState<{ keys: string[]; urls: string[] }>();
+  useEffect(() => {
+    if (!db || !keys?.length) return;
+    let active = true;
+    db.storage
+      .from("everfolio")
+      .createSignedUrls(keys, 300)
+      .then(({ data }) => {
+        if (active && data)
+          update({
+            keys,
+            urls: data.flatMap((row) => (row.signedUrl ? [row.signedUrl] : [])),
+          });
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [db, keys]);
+  return photos && keys === photos.keys ? photos.urls : [];
 }

@@ -1,3 +1,4 @@
+import Camera from "lucide-react-native/icons/camera";
 import { GradePicker } from "./GradePicker";
 import { useRef, useState } from "react";
 import { View, Text, Image, Platform } from "react-native";
@@ -109,7 +110,7 @@ export function StudentForm({
                 height: 104,
                 borderRadius: 52,
                 alignSelf: "center",
-                borderColor: c.soft,
+                borderColor: "#FFB37C",
                 borderWidth: 4,
               }}
             />
@@ -117,12 +118,13 @@ export function StudentForm({
           <View style={s.wrap}>
             <Button
               disabled={busy || picking}
+              icon={Camera}
               text={
                 picking
                   ? l("Hazırlanıyor…", "Preparing…")
                   : photo
                     ? l("Fotoğrafı değiştir", "Change photo")
-                    : l("＋ Profil fotoğrafı ekle", "＋ Add profile photo")
+                    : l("Profil fotoğrafı ekle", "Add profile photo")
               }
               press={() => void pickPhoto()}
             />

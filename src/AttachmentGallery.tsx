@@ -14,7 +14,13 @@ import { useDesign } from "./design";
 
 export const SlideVisible = createContext(true);
 
-export function AttachmentGallery({ children }: { children: ReactNode }) {
+export function AttachmentGallery({
+  children,
+  compact = false,
+}: {
+  children: ReactNode;
+  compact?: boolean;
+}) {
   const slides = Children.toArray(children);
   const count = slides.length;
   const { c, s } = useDesign();
@@ -91,18 +97,21 @@ export function AttachmentGallery({ children }: { children: ReactNode }) {
           flexDirection: "row",
           alignItems: "center",
           justifyContent: "center",
+          paddingTop: compact ? 10 : 0,
           gap: 8,
         }}
       >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={tr ? "Önceki ek" : "Previous attachment"}
-          disabled={!index}
-          onPress={() => move(index - 1)}
-          style={{ padding: 11, opacity: index ? 1 : 0.25 }}
-        >
-          <ChevronLeft size={22} color={c.accent} />
-        </Pressable>
+        {!compact && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={tr ? "Önceki ek" : "Previous attachment"}
+            disabled={!index}
+            onPress={() => move(index - 1)}
+            style={{ padding: 11, opacity: index ? 1 : 0.25 }}
+          >
+            <ChevronLeft size={22} color={c.accent} />
+          </Pressable>
+        )}
         {slides.map((_, i) => (
           <View
             key={i}
@@ -115,18 +124,22 @@ export function AttachmentGallery({ children }: { children: ReactNode }) {
             }}
           />
         ))}
-        <Text style={s.meta}>
-          {index + 1} / {count}
-        </Text>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={tr ? "Sonraki ek" : "Next attachment"}
-          disabled={index === count - 1}
-          onPress={() => move(index + 1)}
-          style={{ padding: 11, opacity: index === count - 1 ? 0.25 : 1 }}
-        >
-          <ChevronRight size={22} color={c.accent} />
-        </Pressable>
+        {!compact && (
+          <Text style={s.meta}>
+            {index + 1} / {count}
+          </Text>
+        )}
+        {!compact && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={tr ? "Sonraki ek" : "Next attachment"}
+            disabled={index === count - 1}
+            onPress={() => move(index + 1)}
+            style={{ padding: 11, opacity: index === count - 1 ? 0.25 : 1 }}
+          >
+            <ChevronRight size={22} color={c.accent} />
+          </Pressable>
+        )}
       </View>
     </View>
   );

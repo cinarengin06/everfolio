@@ -43,7 +43,7 @@ function Root() {
   }, [painted]);
   const splash = Platform.OS !== "web" && (launching || !minimum);
   const { dark, ready } = useTheme();
-  const backgroundColor = dark ? "#101723" : "#F5F6F8";
+  const backgroundColor = dark ? "#1E1326" : "#FFFDF7";
   if (Platform.OS !== "web" && (!language || !ready || (!loaded && !error)))
     return null;
   return (

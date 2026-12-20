@@ -1,15 +1,15 @@
 import { AttachmentGallery } from "./AttachmentGallery";
 import { GradePicker } from "./GradePicker";
-import Check from "lucide-react-native/icons/check";
+
 import X from "lucide-react-native/icons/x";
-import { EntryAction, EntryActions } from "./EntryActions";
+
 import { normalizeGrade } from "./grade";
 import { CropPhoto } from "./CropPhoto";
 import { localDate, MemoryDate } from "./MemoryDate";
 import { media, suggest, visualDraft } from "./smart";
-import { AlbumArt } from "./AlbumArt";
+
 import Images from "lucide-react-native/icons/images";
-import Video from "lucide-react-native/icons/video";
+
 import FolderOpen from "lucide-react-native/icons/folder-open";
 import Mic from "lucide-react-native/icons/mic";
 import Camera from "lucide-react-native/icons/camera";
@@ -20,15 +20,7 @@ import * as secure from "expo-secure-store";
 import { sha256 } from "@noble/hashes/sha256";
 import { bytesToHex } from "@noble/hashes/utils";
 import * as Picker from "expo-image-picker";
-import {
-  useDesign,
-  Field,
-  Button,
-  Sheet,
-  Tile,
-  tones,
-  Loading,
-} from "./design";
+import { useDesign, Field, Button, Sheet, Journey, Loading } from "./design";
 import { Preview } from "./Media";
 import {
   matchingStudents,
@@ -272,7 +264,7 @@ export function Capture({
   const [notice, tell] = useState("");
   const [category, select] = useState(initial?.category ?? "memory");
   const [more, expand] = useState(false);
-  const [review, show] = useState(first || !!initial);
+
   const [analysis, report] = useState<Analysis | undefined>(
     initial?.intelligence?.analysis,
   );
@@ -343,6 +335,11 @@ export function Capture({
       <View key={k} style={{ gap: 4 }}>
         <Field
           label={label}
+          placeholder={
+            k === "title"
+              ? l("Örneğin: İlk robotumu yaptım", "For example: My first robot")
+              : undefined
+          }
           value={k === "grade" ? v(k) : (values[k] ?? "")}
           editable={!busy}
           maxLength={k === "title" ? 160 : k === "transcript" ? 10000 : 4000}
@@ -410,7 +407,7 @@ export function Capture({
                 mediaTypes: ["images", "videos"],
               })
             : await Picker.launchImageLibraryAsync({
-                mediaTypes: source === "video" ? ["videos"] : ["images"],
+                mediaTypes: ["images", "videos"],
                 allowsMultipleSelection: true,
               });
         picked = (r.assets ?? []).map((x) => ({
@@ -451,7 +448,8 @@ export function Capture({
       attach(next);
       if (source === "gallery" && next.length === files.length + 1) {
         const item = next[next.length - 1];
-        setCrop({ uri: item.preview!, item });
+        if (item.kind.startsWith("image/"))
+          setCrop({ uri: item.preview!, item });
       }
     } catch {
       fail(
@@ -593,7 +591,7 @@ export function Capture({
           ),
         ),
       }));
-      show(true);
+
       tell(
         text || visual
           ? l(
@@ -704,7 +702,7 @@ export function Capture({
             .map(([key, field]) => [key, field.value]),
         ),
       }));
-      show(true);
+
       tell(l("Anı önerileri hazır.", "Memory suggestions are ready."));
     } catch {
       if (!signal.aborted)
@@ -934,61 +932,61 @@ export function Capture({
     );
   return (
     <View style={s.stack}>
-      <Text style={[s.heading, { textAlign: "center" }]}>
-        {initial
-          ? l("Kaydı düzenle", "Edit entry")
-          : review
-            ? l("Anı bilgileri", "Memory details")
-            : l("Yeni Anı Ekle", "Add a memory")}
-      </Text>
-      {!saved && !busy && (
-        <View style={s.stack}>
-          <View style={[s.wrap, { alignItems: "stretch" }]}>
-            {(
-              [
-                ["gallery", "Fotoğraf", "Photo", Images, 1],
-
-                [
-                  "files",
-                  "PDF / Sunum / Dosya",
-                  "PDF / Slides / File",
-                  FolderOpen,
-                  0,
-                ],
-                ["video", "Video", "Video", Video, 1],
-                ["audio", "Ses / MP3 / WAV", "Audio / MP3 / WAV", Mic, 5],
-              ] as const
-            ).map(([key, a, b, Icon, index]) => (
-              <Tile
-                wide
-                key={key}
-                label={l(a, b)}
-                index={index}
-                icon={<Icon size={38} color={tones[index][2]} />}
-                press={() => void pick(key)}
-              />
-            ))}
-          </View>
+      <View style={s.row}>
+        {(!first || !!saved) && (!busy || (!!analyzing && !saved)) && (
           <Pressable
             accessibilityRole="button"
-            onPress={() => void pick("camera")}
-            style={({ pressed }) => [
-              s.row,
-              {
-                backgroundColor: c.card,
-                justifyContent: "center",
-                minHeight: 52,
-                borderRadius: 16,
-                borderWidth: 1,
-                borderColor: c.line,
-                opacity: pressed ? 0.7 : 1,
-              },
-            ]}
+            accessibilityLabel={l("İptal", "Cancel")}
+            style={{ height: 48, width: 44, justifyContent: "center" }}
+            onPress={() => {
+              controller.current?.abort();
+              finish();
+              cancel();
+            }}
           >
-            <Camera color={c.accent} size={22} />
-            <Text style={s.label}>{l("Kamera", "Camera")}</Text>
+            <X size={26} color={c.ink} />
           </Pressable>
-          {!review && !files.length && <AlbumArt />}
+        )}
+        <Text style={s.title}>
+          {initial
+            ? l("Kaydı düzenle", "Edit entry")
+            : l("Anı ekle", "Add memory")}
+        </Text>
+      </View>
+      {!saved && !busy && (
+        <View style={{ gap: 10 }}>
+          {!initial && !files.length && <Journey tile={0} height={168} />}
+          <Button
+            primary
+            icon={Images}
+            text={l("Fotoğraf veya video seç", "Choose photo or video")}
+            press={() => void pick("gallery")}
+          />
+          <View style={s.row}>
+            <View style={{ flex: 1 }}>
+              <Button
+                icon={FolderOpen}
+                text={l("Dosya ekle", "Add file")}
+                press={() => void pick("files")}
+              />
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={l("Kamera", "Camera")}
+              onPress={() => void pick("camera")}
+              style={[s.input, { width: 50, alignItems: "center" }]}
+            >
+              <Camera size={22} color={c.ink} />
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={l("Ses kaydı ekle", "Add audio")}
+              onPress={() => void pick("audio")}
+              style={[s.input, { width: 50, alignItems: "center" }]}
+            >
+              <Mic size={22} color={c.ink} />
+            </Pressable>
+          </View>
           <Text style={s.meta}>
             {l(
               "En fazla 6 dosya · Toplam 160 MB",
@@ -1003,7 +1001,7 @@ export function Capture({
               )}
             </Text>
           )}
-          {!db && !review && !files.length && (
+          {!db && !initial && !first && !files.length && (
             <Button
               text={l("Örnek belgeyi incele", "Review sample")}
               press={analyze}
@@ -1011,7 +1009,7 @@ export function Capture({
           )}
         </View>
       )}
-      {!db && review && analysis && (
+      {!db && analysis && (
         <View style={s.card}>
           <Text style={s.label}>ROBOTICS WORKSHOP</Text>
           <Text style={s.meta}>
@@ -1115,14 +1113,14 @@ export function Capture({
           {notice}
         </Text>
       )}
-      {!!error && (!review || !!saved) && (
+      {!!error && !!saved && (
         <Text accessibilityRole="alert" style={{ color: c.danger }}>
           {error}
         </Text>
       )}
       {!busy && !saved && (
         <>
-          {!!files.length && !review && (
+          {!!files.length && !initial && !first && !analysis && (
             <Button
               primary
               text={
@@ -1136,189 +1134,162 @@ export function Capture({
               press={() => void localDraft()}
             />
           )}
-          {db && endpoint && !!files.length && !review && (
+          {db &&
+            endpoint &&
+            !!files.length &&
+            !initial &&
+            !first &&
+            !analysis && (
+              <Button
+                primary
+                text={l("AI ile taslak hazırla", "Prepare AI draft")}
+                press={() => (endpoint ? ask(true) : void localDraft())}
+              />
+            )}
+          {analysis?.partial && (
+            <Text style={s.meta}>
+              {l(
+                "Örneklenmiş içerik. Eksik bölümleri kontrol edin.",
+                "Sampled content. Review missing details.",
+              )}
+            </Text>
+          )}
+          {!initial && ((!first && students.length > 1) || confirmStudent) && (
+            <>
+              <Text style={s.label}>
+                {confirmStudent
+                  ? l("Öğrenciyi doğrulayın", "Confirm student")
+                  : l("Öğrenci", "Student")}
+              </Text>
+              <View style={s.wrap}>
+                {students.map((x) => (
+                  <Button
+                    key={x.id}
+                    primary={!confirmStudent && sid === x.id}
+                    text={x.display_name}
+                    press={() => {
+                      selectStudent(x.id);
+                      confirm(false);
+                      match("");
+                    }}
+                  />
+                ))}
+              </View>
+            </>
+          )}
+          {field("title", l("Anı başlığı", "Memory title"))}
+          <MemoryDate
+            value={v("date")}
+            tr={tr}
+            change={(date) => set((old) => ({ ...old, date }))}
+          />
+          <GradePicker
+            tr={tr}
+            disabled={!!busy}
+            value={v("grade")}
+            change={(grade) => set((old) => ({ ...old, grade }))}
+          />
+          {!first && (
             <Button
-              primary
-              text={l("AI ile taslak hazırla", "Prepare AI draft")}
-              press={() => (endpoint ? ask(true) : void localDraft())}
+              text={l("Eksik alanları öner", "Suggest missing fields")}
+              disabled={!files.length && !v("title") && !v("description")}
+              press={() => void localDraft()}
             />
           )}
-          {!review ? (
-            <Button
-              primary
-              text={l("Anı bilgilerini gir →", "Enter memory details →")}
-              press={() => {
-                show(true);
-                fail("");
-              }}
-            />
-          ) : (
+          {!first && (
+            <View style={s.wrap}>
+              {[
+                ["memory", "Anı", "Memory"],
+                ["certificate", "Sertifika", "Certificate"],
+                ["project", "Proje", "Project"],
+                ["activity", "Etkinlik", "Activity"],
+              ].map(([k, a, b]) => (
+                <Button
+                  key={k}
+                  primary={category === k}
+                  text={l(a, b)}
+                  press={() => select(k)}
+                />
+              ))}
+            </View>
+          )}
+          {field("description", l("Açıklama", "Description"))}
+          {!first && (
             <>
-              {analysis?.partial && (
-                <Text style={s.meta}>
-                  {l(
-                    "Örneklenmiş içerik. Eksik bölümleri kontrol edin.",
-                    "Sampled content. Review missing details.",
-                  )}
-                </Text>
+              {chips(
+                "tags",
+                l("Etiketler · virgülle ayırın", "Tags · comma separated"),
               )}
-              {!initial && (!first || confirmStudent) && (
-                <>
-                  <Text style={s.label}>
-                    {confirmStudent
-                      ? l("Öğrenciyi doğrulayın", "Confirm student")
-                      : l("Öğrenci", "Student")}
-                  </Text>
-                  <View style={s.wrap}>
-                    {students.map((x) => (
-                      <Button
-                        key={x.id}
-                        primary={!confirmStudent && sid === x.id}
-                        text={x.display_name}
-                        press={() => {
-                          selectStudent(x.id);
-                          confirm(false);
-                          match("");
-                        }}
-                      />
-                    ))}
-                  </View>
-                </>
-              )}
-              {!first && (
-                <Button
-                  text={l("Eksik alanları öner", "Suggest missing fields")}
-                  disabled={!files.length && !v("title") && !v("description")}
-                  press={() => void localDraft()}
-                />
-              )}
-              {field("title", l("Başlık", "Title"))}
-              {!first && (
-                <View style={s.wrap}>
-                  {[
-                    ["memory", "Anı", "Memory"],
-                    ["certificate", "Sertifika", "Certificate"],
-                    ["project", "Proje", "Project"],
-                    ["activity", "Etkinlik", "Activity"],
-                  ].map(([k, a, b]) => (
-                    <Button
-                      key={k}
-                      primary={category === k}
-                      text={l(a, b)}
-                      press={() => select(k)}
-                    />
-                  ))}
-                </View>
-              )}
-              {field("description", l("Açıklama", "Description"))}
-              <MemoryDate
-                value={v("date")}
-                tr={tr}
-                change={(date) => set((old) => ({ ...old, date }))}
+              {chips("skills", l("Önerilen beceriler", "Suggested skills"))}
+              <Button
+                text={
+                  more
+                    ? l("Daha az", "Less")
+                    : l("Daha fazla bilgi", "More details")
+                }
+                press={() => expand(!more)}
               />
-              <GradePicker
-                tr={tr}
-                disabled={!!busy}
-                value={v("grade")}
-                change={(grade) => set((old) => ({ ...old, grade }))}
-              />
-              {!first && (
+              {more && (
                 <>
-                  {chips(
-                    "tags",
-                    l("Etiketler · virgülle ayırın", "Tags · comma separated"),
-                  )}
-                  {chips("skills", l("Önerilen beceriler", "Suggested skills"))}
-                  <Button
-                    text={
-                      more
-                        ? l("Daha az", "Less")
-                        : l("Daha fazla bilgi", "More details")
-                    }
-                    press={() => expand(!more)}
-                  />
-                  {more && (
-                    <>
-                      {field("year", l("Eğitim yılı", "School year"))}
-                      {field(
-                        "link",
-                        l("Bağlantı (https://)", "Link (https://)"),
-                      )}
-                      {Object.entries(extra).map(([k, a]) =>
-                        field(k, a[tr ? 0 : 1]),
-                      )}
-                    </>
+                  {field("year", l("Eğitim yılı", "School year"))}
+                  {field("link", l("Bağlantı (https://)", "Link (https://)"))}
+                  {Object.entries(extra).map(([k, a]) =>
+                    field(k, a[tr ? 0 : 1]),
                   )}
                 </>
-              )}
-              {duplicateRow && (
-                <View style={s.card}>
-                  <Text style={s.label}>
-                    {l("Benzer kayıt", "Possible match")} · {duplicateRow.title}
-                  </Text>
-                  {!!files.length && (
-                    <Button
-                      primary={!!target}
-                      text={l("Mevcut kayda ekle", "Attach to existing")}
-                      press={() => match(duplicateRow.id)}
-                    />
-                  )}
-                  <Button
-                    primary={merge === "new"}
-                    text={l("Yeni kayıt oluştur", "Create separate entry")}
-                    press={() => match("new")}
-                  />
-                </View>
-              )}
-              {!!error && (
-                <Text
-                  accessibilityRole="alert"
-                  style={[s.body, { color: c.danger }]}
-                >
-                  {error}
-                </Text>
-              )}
-              {!first && db && !!files.length && (
-                <Button
-                  text={l("Yeniden analiz et", "Reanalyze")}
-                  press={() => (endpoint ? ask(true) : void localDraft())}
-                />
               )}
             </>
           )}
+          {duplicateRow && (
+            <View style={s.card}>
+              <Text style={s.label}>
+                {l("Benzer kayıt", "Possible match")} · {duplicateRow.title}
+              </Text>
+              {!!files.length && (
+                <Button
+                  primary={!!target}
+                  text={l("Mevcut kayda ekle", "Attach to existing")}
+                  press={() => match(duplicateRow.id)}
+                />
+              )}
+              <Button
+                primary={merge === "new"}
+                text={l("Yeni kayıt oluştur", "Create separate entry")}
+                press={() => match("new")}
+              />
+            </View>
+          )}
+          {!!error && (
+            <Text
+              accessibilityRole="alert"
+              style={[s.body, { color: c.danger }]}
+            >
+              {error}
+            </Text>
+          )}
+          {!first && db && !!files.length && (!!analysis || !!initial) && (
+            <Button
+              text={l("Yeniden analiz et", "Reanalyze")}
+              press={() => (endpoint ? ask(true) : void localDraft())}
+            />
+          )}
         </>
       )}
-      {((!busy && (review || saved)) || (!first && (!busy || analyzing))) && (
-        <EntryActions>
-          {!busy && (review || saved) && (
-            <EntryAction
-              icon={Check}
-              label={saved ? l("Yeniden dene", "Retry") : l("Kaydet", "Save")}
-              hint={
-                saved
-                  ? l("Ekleri yeniden dene", "Retry attachments")
-                  : initial
-                    ? l("Değişiklikleri kaydet", "Save changes")
-                    : target
-                      ? l("Ekleri kaydet", "Save attachments")
-                      : l("Anıyı kaydet", "Save memory")
-              }
-              disabled={!saved && !!duplicateRow && !target && merge !== "new"}
-              run={() => void save()}
-            />
-          )}
-          {(!first || !!saved) && (!busy || (!!analyzing && !saved)) && (
-            <EntryAction
-              icon={X}
-              label={l("İptal", "Cancel")}
-              run={() => {
-                controller.current?.abort();
-                finish();
-                cancel();
-              }}
-            />
-          )}
-        </EntryActions>
+      {!busy && (
+        <Button
+          primary
+          text={
+            saved
+              ? l("Ekleri yeniden dene", "Retry attachments")
+              : initial
+                ? l("Değişiklikleri kaydet", "Save changes")
+                : target
+                  ? l("Ekleri kaydet", "Save attachments")
+                  : l("Anıyı kaydet", "Save memory")
+          }
+          disabled={!saved && !!duplicateRow && !target && merge !== "new"}
+          press={() => void save()}
+        />
       )}
       <Sheet open={consent} close={() => ask(false)}>
         <Text style={s.heading}>

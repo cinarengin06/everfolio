@@ -28,49 +28,49 @@ import {
 import type { ReactNode } from "react";
 import { useRef, useEffect } from "react";
 export const headingFont = "NunitoBlack";
-export const lift = { boxShadow: "0 5px 13px rgba(27, 45, 70, 0.105)" };
+export const lift = { boxShadow: "0 3px 9px rgba(65, 22, 73, 0.07)" };
 export const tones = [
   ["#FFF6EC", "#983621", "#FF704E"],
-  ["#E8F1F7", "#2D607F", "#489AD3"],
-  ["#FFF3DA", "#875000", "#FF9E08"],
+  ["#F1DFF7", "#592573", "#7927A5"],
+  ["#FFEADB", "#89421F", "#FFB37C"],
   ["#FCEEF0", "#923552", "#F36887"],
   ["#FFF3E8", "#644B88", "#8E78BD"],
   ["#EFF2E7", "#246252", "#44A891"],
 ] as const;
-export const yearColors = ["#FF805F", "#65ACD4", "#FFB634", "#65ACD4"] as const;
+export const yearColors = ["#FFB37C", "#DAB2F1", "#F8C5B7", "#D8C7F8"] as const;
 export const tokens = {
-  navy: "#0F2B4C",
-  gold: "#FFD166",
-  peach: "#FFB27D",
-  secondary: "#64748B",
-  ivory: "#F5F6F8",
-  slate: "#E9EEF6",
-  coral: "#FF6F61",
-  text: "#343434",
+  navy: "#36133E",
+  gold: "#FFB37C",
+  peach: "#FFB37C",
+  secondary: "#674C6D",
+  ivory: "#FFFDF7",
+  slate: "#F1DFF7",
+  coral: "#7927A5",
+  text: "#36133E",
   space: [4, 8, 12, 16, 20, 24, 32],
   touch: 48,
   radius: 18,
 };
 const light = {
-  bg: "#F5F6F8",
+  bg: "#FFFDF7",
   ink: tokens.navy,
-  body: "#303D4B",
+  body: "#503454",
   card: "#FFFFFF",
-  sub: "#526177",
-  line: "#DFE3EA",
-  soft: "#EAEFF5",
-  accent: "#B43C25",
+  sub: "#674C6D",
+  line: "#E5D7DF",
+  soft: "#F1DFF7",
+  accent: "#7927A5",
   danger: "#99382D",
 };
 const night = {
-  bg: "#101723",
-  ink: "#F9F6EF",
-  body: "#F5EFE4",
-  card: "#1E2A40",
-  sub: "#C1CADA",
-  line: "#3D4B64",
-  soft: "#383647",
-  accent: "#EED19C",
+  bg: "#1E1326",
+  ink: "#FFF8FC",
+  body: "#F5E6F6",
+  card: "#302039",
+  sub: "#DCC3E4",
+  line: "#563D60",
+  soft: "#493054",
+  accent: "#E1ADFF",
   danger: "#FFB3A9",
 };
 export function useDesign() {
@@ -78,7 +78,7 @@ export function useDesign() {
   const s = StyleSheet.create({
     title: {
       fontFamily: headingFont,
-      fontSize: 27,
+      fontSize: 28,
       letterSpacing: -0.55,
 
       color: c.ink,
@@ -105,9 +105,9 @@ export function useDesign() {
     },
     card: {
       ...lift,
-      borderRadius: 22,
+      borderRadius: 18,
       borderColor: c.line,
-      borderWidth: 0,
+      borderWidth: 1,
       padding: 16,
       backgroundColor: c.card,
       gap: 12,
@@ -120,7 +120,7 @@ export function useDesign() {
       borderColor: c.line,
       color: c.ink,
       padding: 12,
-      borderRadius: 16,
+      borderRadius: 13,
       backgroundColor: c.card,
     },
     row: { flexDirection: "row", alignItems: "center", gap: 8 },
@@ -211,7 +211,7 @@ export function Button({
 }) {
   const { c } = useDesign();
   const Icon = icon ?? actionIcons.get(text);
-  const color = primary ? tokens.navy : c.ink;
+  const color = primary ? "#FFFFFF" : c.ink;
   return (
     <Pressable
       accessibilityRole="button"
@@ -228,7 +228,7 @@ export function Button({
         paddingHorizontal: 16,
         transform: [{ scale: pressed ? 0.975 : 1 }],
         paddingVertical: 10,
-        borderRadius: 16,
+        borderRadius: 13,
         borderWidth: 1,
         borderColor: primary ? tokens.coral : c.line,
         backgroundColor: primary ? tokens.coral : c.card,
@@ -364,19 +364,57 @@ export function Brand({ home = false }: { home?: boolean }) {
     </View>
   );
 }
-export function Journey({ height = 120 }: { height?: number }) {
+export function StoryArt({
+  tile = 0,
+  size = 160,
+}: {
+  tile?: number;
+  size?: number;
+}) {
   return (
-    <Image
+    <View
       accessible={false}
-      source={require("../assets/brand/journey.png")}
-      resizeMode="contain"
       style={{
-        width: "100%",
-        maxWidth: 420,
-        height,
+        width: size,
+        height: size,
+        overflow: "hidden",
         alignSelf: "center",
       }}
-    />
+    >
+      <Image
+        accessible={false}
+        fadeDuration={0}
+        source={require("../assets/brand/story-art.png")}
+        style={{
+          position: "absolute",
+          width: "200%",
+          height: "200%",
+          left: tile % 2 ? "-100%" : 0,
+          top: tile >= 2 ? "-100%" : 0,
+        }}
+      />
+    </View>
+  );
+}
+export function Journey({
+  height = 120,
+  tile = 3,
+}: {
+  height?: number;
+  tile?: number;
+}) {
+  return (
+    <View
+      style={{
+        borderRadius: 18,
+        overflow: "hidden",
+        height,
+        justifyContent: "center",
+        backgroundColor: tile === 0 ? "#EED4FC" : "#FFD4CF",
+      }}
+    >
+      <StoryArt size={Math.round(height * 1.16)} tile={tile} />
+    </View>
   );
 }
 export function Loading({ label }: { label: string }) {
