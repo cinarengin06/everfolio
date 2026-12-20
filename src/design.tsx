@@ -1,3 +1,14 @@
+import ArrowLeft from "lucide-react-native/icons/arrow-left";
+import Check from "lucide-react-native/icons/check";
+import Copy from "lucide-react-native/icons/copy";
+import Crop from "lucide-react-native/icons/crop";
+import Download from "lucide-react-native/icons/download";
+import Ellipsis from "lucide-react-native/icons/ellipsis";
+import Pencil from "lucide-react-native/icons/pencil";
+import Plus from "lucide-react-native/icons/plus";
+import ShareIcon from "lucide-react-native/icons/share";
+import Trash2 from "lucide-react-native/icons/trash-2";
+import X from "lucide-react-native/icons/x";
 import { useTranslation } from "react-i18next";
 import { useTheme } from "./theme";
 import {
@@ -129,25 +140,88 @@ export function useDesign() {
   });
   return { s, c };
 }
+const actionIcons: ReadonlyMap<string, typeof Plus> = new Map([
+  ["Geri", ArrowLeft],
+  ["Back", ArrowLeft],
+  ["Portfolyolarıma dön", ArrowLeft],
+  ["Back to my portfolios", ArrowLeft],
+  ["Kaydet", Check],
+  ["Save", Check],
+  ["Anıyı kaydet", Check],
+  ["Save memory", Check],
+  ["Ekleri kaydet", Check],
+  ["Save attachments", Check],
+  ["Onayla", Check],
+  ["Confirm", Check],
+  ["Kopyala", Copy],
+  ["Duplicate", Copy],
+  ["Kırp", Crop],
+  ["Crop", Crop],
+  ["Kırpmayı uygula", Crop],
+  ["Apply crop", Crop],
+  ["Arşivi indir · ZIP", Download],
+  ["Download archive · ZIP", Download],
+  ["Yönet ve paylaş", Ellipsis],
+  ["Manage and share", Ellipsis],
+  ["Düzenle", Pencil],
+  ["Edit", Pencil],
+  ["Oluştur", Plus],
+  ["Create", Plus],
+  ["Portfolyo oluştur", Plus],
+  ["Create portfolio", Plus],
+  ["Anıyı paylaş", ShareIcon],
+  ["Share memory", ShareIcon],
+  ["Paylaş", ShareIcon],
+  ["Share", ShareIcon],
+  ["Bağlantı oluştur ve paylaş", ShareIcon],
+  ["Create and share link", ShareIcon],
+  ["Sil", Trash2],
+  ["Delete", Trash2],
+  ["Portfolyoyu sil", Trash2],
+  ["Delete portfolio", Trash2],
+  ["Kalıcı olarak sil", Trash2],
+  ["Permanently delete", Trash2],
+  ["Kaydı sil", Trash2],
+  ["Delete entry", Trash2],
+  ["Kaldır", Trash2],
+  ["Remove", Trash2],
+  ["Kapat", X],
+  ["Close", X],
+  ["Vazgeç", X],
+  ["Cancel", X],
+  ["İptal", X],
+]);
+
 export function Button({
   text,
   press,
   primary = false,
   disabled = false,
+  icon,
+  iconAbove = false,
+  accessibilityLabel,
 }: {
   text: string;
   press: () => void;
   primary?: boolean;
   disabled?: boolean;
+  icon?: typeof Plus;
+  iconAbove?: boolean;
+  accessibilityLabel?: string;
 }) {
   const { c } = useDesign();
+  const Icon = icon ?? actionIcons.get(text);
+  const color = primary ? tokens.navy : c.ink;
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? text}
       disabled={disabled}
       onPress={press}
       style={({ pressed }) => ({
         minHeight: 48,
+        flexDirection: iconAbove ? "column" : "row",
+        gap: Icon ? 7 : 0,
         justifyContent: "center",
         alignItems: "center",
         maxWidth: "100%",
@@ -161,9 +235,11 @@ export function Button({
         opacity: disabled ? 0.45 : pressed ? 0.72 : 1,
       })}
     >
+      {Icon && <Icon size={iconAbove ? 22 : 18} color={color} />}
       <Text
         style={{
-          color: primary ? tokens.navy : c.ink,
+          color,
+          flexShrink: 1,
           fontSize: 16,
           fontFamily: "NunitoBold",
           textAlign: "center",

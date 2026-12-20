@@ -156,7 +156,14 @@ export type Database = {
     };
     Views: Record<never, never>;
     Functions: {
-      request_account_deletion: { Args: { confirmation: string }; Returns: boolean };
+      replace_memory_photo: {
+        Args: { mid: string; original: string; replacement: string };
+        Returns: undefined;
+      };
+      request_account_deletion: {
+        Args: { confirmation: string };
+        Returns: boolean;
+      };
       review_publications: {
         Args: { target?: string; decision?: string };
         Returns: { id: string; title: string; reason: string }[] | null;

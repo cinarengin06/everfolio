@@ -1,3 +1,4 @@
+import { PortfolioCard } from "./PortfolioLibrary";
 import Bell from "lucide-react-native/icons/bell";
 import { Pressable } from "react-native";
 import { useState, useEffect } from "react";
@@ -86,6 +87,7 @@ export function ArchiveButton({
 
 export function Collections({
   placement,
+  covers,
   rows,
   tr,
   db,
@@ -93,6 +95,7 @@ export function Collections({
   view,
 }: {
   placement: "bell" | "profile" | "favorites";
+  covers?: Record<string, string | number>;
   rows: Moment[];
   tr: boolean;
   db: DB | null;
@@ -156,39 +159,72 @@ export function Collections({
     if (error) fail(true);
     else queue(data);
   }
-  async function showFavorites() {
-    open("favorites");
+  useEffect(() => {
+    if (placement !== "favorites") return;
+    let active = true;
     wait(true);
     fail(false);
-    set([]);
-    try {
-      const list: Moment[] = [];
-      for (const r of rows) {
-        const key = favoriteKey(uid, r.id);
-        if (
-          (Platform.OS === "web"
+    void Promise.all(
+      rows.map(async (row) => {
+        const key = favoriteKey(uid, row.id);
+        const value =
+          Platform.OS === "web"
             ? localStorage.getItem(key)
-            : await SecureStore.getItemAsync(key)) === "1"
-        )
-          list.push(r);
-      }
-      set(list);
-    } catch {
-      fail(true);
-    } finally {
-      wait(false);
-    }
-  }
+            : await SecureStore.getItemAsync(key);
+        return value === "1" ? row : undefined;
+      }),
+    )
+      .then((items) => {
+        if (active)
+          set(items.filter((row): row is Moment => row !== undefined));
+      })
+      .catch(() => {
+        if (active) fail(true);
+      })
+      .finally(() => {
+        if (active) wait(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [placement, rows, uid]);
+
+  if (placement === "favorites")
+    return (
+      <View style={s.stack}>
+        {loading ? (
+          <Text style={s.meta}>{l("Yükleniyor…", "Loading…")}</Text>
+        ) : failure ? (
+          <Text style={{ color: c.danger }}>
+            {l("Favoriler açılamadı.", "Could not load favorites.")}
+          </Text>
+        ) : !favorites.length ? (
+          <Text style={s.meta}>
+            {l("Henüz favori anı yok.", "No favorite memories yet.")}
+          </Text>
+        ) : (
+          favorites.map((row) => (
+            <View key={row.id} style={s.card}>
+              <PortfolioCard
+                title={row.title}
+                description={row.description}
+                image={covers?.[row.id]}
+                meta={displayDate(row.event_date, tr)}
+                onOpen={() => view(row)}
+              />
+            </View>
+          ))
+        )}
+      </View>
+    );
   const names: Record<string, string> = {
     memory: l("Aileye yeni anı eklendi", "New family memory"),
     edit: l("Anı güncellendi", "Memory updated"),
     like: l("Portfolyon beğenildi", "Portfolio liked"),
     dislike: l("Portfolyona olumsuz oy geldi", "Portfolio downvoted"),
   };
-  const list =
-    panel === "favorites" ? favorites : panel === "family" ? family : past;
+  const list = panel === "family" ? family : past;
   const titles: Record<string, string> = {
-    favorites: l("Favoriler", "Favorites"),
     family: l("Aileden", "Family"),
     past: l("Geçmişten bugün", "On this day"),
     summary: l("Gelişim özeti", "Growth summary"),
@@ -238,11 +274,6 @@ export function Collections({
             </Text>
           )}
         </Pressable>
-      ) : placement === "favorites" ? (
-        <Button
-          text={"♡ " + titles.favorites}
-          press={() => void showFavorites()}
-        />
       ) : (
         <View style={s.wrap}>
           <Button text={titles.summary} press={() => open("summary")} />

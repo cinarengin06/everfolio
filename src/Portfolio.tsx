@@ -201,6 +201,9 @@ export function Portfolio({
   >({});
   const [localBooks, setLocalBooks] = useState<SavedPortfolio[]>([]);
   const [builder, build] = useState(false);
+  const [portfolioSection, setPortfolioSection] = useState<
+    "mine" | "shared" | "favorites"
+  >("mine");
   const [portfolioPreview, setPortfolioPreview] = useState(false);
   const builderRef = useRef(builder);
   builderRef.current = builder;
@@ -268,6 +271,7 @@ export function Portfolio({
     return (
       <Collections
         placement={placement}
+        covers={placement === "favorites" ? covers : undefined}
         key={id + placement}
         rows={complete}
         tr={tr}
@@ -275,7 +279,7 @@ export function Portfolio({
         uid={uid}
         view={(row) => {
           scope("");
-          go(1);
+          go(placement === "favorites" ? 3 : 1);
           view(row);
         }}
       />
@@ -305,12 +309,18 @@ export function Portfolio({
   }
   function done(
     row: Moment,
-    files?: { uri: string; name: string; mime: string }[],
+    files?: { uri: string; name: string; mime: string; replaces?: string }[],
   ) {
     if (files?.length)
       setLocalFiles((old) => ({
         ...old,
-        [row.id]: [...(old[row.id] ?? []), ...files],
+        [row.id]: [
+          ...(old[row.id] ?? []).map(
+            (photo) =>
+              files.find((file) => file.replaces === photo.uri) ?? photo,
+          ),
+          ...files.filter((file) => !file.replaces),
+        ],
       }));
     retain(false);
     scope("");
@@ -682,7 +692,7 @@ export function Portfolio({
                 students={[current, ...students.filter((x) => x.id !== id)]}
                 first={!!db && !edit && !state && !complete.length}
                 initial={edit}
-                own={!edit || edit.created_by === uid}
+                localPhotos={!db && edit ? localFiles[edit.id] : undefined}
                 records={
                   db ? complete : all.filter((x) => !removed.includes(x.id))
                 }
@@ -941,7 +951,11 @@ export function Portfolio({
                   style={[s.row, { minHeight: 48 }]}
                 >
                   <ArrowLeft size={19} color={c.ink} />
-                  <Text style={s.label}>{labels[tab]}</Text>
+                  <Text style={s.label}>
+                    {tab === 3 && portfolioSection === "favorites"
+                      ? l("Favoriler", "Favorites")
+                      : labels[tab]}
+                  </Text>
                 </Pressable>
                 <MemoryHeart
                   key={item.id}
@@ -1344,6 +1358,8 @@ export function Portfolio({
                 <PortfolioLibrary
                   videos={videos}
                   favorites={collection("favorites")}
+                  section={portfolioSection}
+                  selectSection={setPortfolioSection}
                   key={current.id}
                   db={db ?? client}
                   localBooks={localBooks}

@@ -1,3 +1,5 @@
+import Mail from "lucide-react-native/icons/mail";
+import Check from "lucide-react-native/icons/check";
 import { LegalLinks } from "../src/Account";
 import { Welcome, useWelcome } from "../src/Welcome";
 import { finishLaunch, useLaunchReady } from "../src/launch";
@@ -272,11 +274,28 @@ export default function Home() {
               !client || busy || (waiting && !/^\d{6}$/.test(code ?? ""))
             }
             style={[
-              signed ? {} : s.action,
+              signed
+                ? {}
+                : [
+                    s.action,
+                    {
+                      flexDirection: "row",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      gap: 8,
+                    },
+                  ],
               (!client || busy) && { opacity: 0.6 },
             ]}
             onPress={submit}
           >
+            {!signed &&
+              !busy &&
+              (waiting ? (
+                <Check color={tokens.navy} size={19} />
+              ) : (
+                <Mail color={tokens.navy} size={19} />
+              ))}
             <Text style={signed ? s.link : s.white}>
               {busy ? "…" : t(signed ? "exit" : waiting ? "verify" : "send")}
             </Text>

@@ -1,3 +1,5 @@
+import { CropPhoto } from "./CropPhoto";
+import { localDate, MemoryDate } from "./MemoryDate";
 import { media, suggest, visualDraft } from "./smart";
 import { AlbumArt } from "./AlbumArt";
 import Images from "lucide-react-native/icons/images";
@@ -55,6 +57,7 @@ function randomUUID() {
 }
 type Item = {
   state?: Checkpoint;
+  replaces?: string;
   hash?: string;
   preview?: string;
   aid: string;
@@ -122,6 +125,15 @@ async function upload(
       .throwOnError();
     if (!["quarantine", "ready"].includes(data)) throw Error("upload");
   }
+  if (item.replaces) {
+    await db
+      .rpc("replace_memory_photo", {
+        mid,
+        original: item.replaces,
+        replacement: aid,
+      })
+      .throwOnError();
+  }
   if (native) await secure.deleteItemAsync(slot);
 }
 export function Capture({
@@ -130,21 +142,21 @@ export function Capture({
   initial,
   done,
   cancel,
-  own = true,
   first = false,
   records = [],
+  localPhotos = [],
 }: {
   students: Student[];
   db: DB | null;
   initial?: Moment;
   done: (
     row: Moment,
-    files?: { uri: string; name: string; mime: string }[],
+    files?: { uri: string; name: string; mime: string; replaces?: string }[],
   ) => void;
   cancel: () => void;
-  own?: boolean;
   first?: boolean;
   records?: Moment[];
+  localPhotos?: { uri: string; name: string; mime: string }[];
 }) {
   const { i18n } = useTranslation();
   const l = (a: string, b: string) => (i18n.language === "tr" ? a : b);
@@ -204,9 +216,49 @@ export function Capture({
           tags: initial.tags.join(", "),
           link: initial.link ?? "",
         }
-      : {},
+      : { date: localDate() },
   );
   const [files, attach] = useState<Item[]>([]);
+  const [photos, setPhotos] = useState<
+    { id: string; storage_key: string; url?: string }[]
+  >([]);
+  const [crop, setCrop] = useState<{
+    uri: string;
+    item?: Item;
+    original?: string;
+  }>();
+  useEffect(() => {
+    if (!initial || !db) return;
+    let active = true;
+    void db
+      .from("assets")
+      .select("id,storage_key")
+      .eq("moment_id", initial.id)
+      .eq("status", "ready")
+      .like("mime", "image/%")
+      .order("storage_key")
+      .then(async ({ data, error }) => {
+        if (error) {
+          if (active)
+            fail(l("Fotoğraflar yüklenemedi.", "Could not load photos."));
+          return;
+        }
+        const items = await Promise.all(
+          (data ?? []).map(async (photo) => ({
+            ...photo,
+            url: (
+              await db.storage
+                .from("everfolio")
+                .createSignedUrl(photo.storage_key, 600)
+            ).data?.signedUrl,
+          })),
+        );
+        if (active) setPhotos(items);
+      });
+    return () => {
+      active = false;
+    };
+  }, [db, initial?.id]);
   const [saved, lock] = useState<Moment>();
   const pendingInsert = useRef<string | undefined>(undefined);
   const saving = useRef(false);
@@ -376,6 +428,10 @@ export function Capture({
       )
         throw Error();
       attach(next);
+      if (source === "gallery" && next.length === files.length + 1) {
+        const item = next[next.length - 1];
+        setCrop({ uri: item.preview!, item });
+      }
     } catch {
       fail(
         l(
@@ -386,6 +442,65 @@ export function Capture({
     } finally {
       wait("");
     }
+  }
+  async function editPhoto(id: string, storageKey: string) {
+    if (!db || busy) return;
+    wait(l("Fotoğraf açılıyor…", "Opening photo…"));
+    fail("");
+    try {
+      const { data } = await db.storage
+        .from("everfolio")
+        .createSignedUrl(storageKey, 600);
+      if (!data?.signedUrl) throw Error();
+      setCrop({ uri: data.signedUrl, original: id });
+    } catch {
+      fail(l("Fotoğraf açılamadı.", "Could not open the photo."));
+    } finally {
+      wait("");
+    }
+  }
+  async function applyCrop(uri: string) {
+    if (!crop) return;
+    const old = crop.item;
+    const name = (old?.file.name.replace(/\.[^.]+$/, "") ?? "photo") + ".jpg";
+    const webFile = native
+      ? undefined
+      : new globalThis.File([await (await fetch(uri)).blob()], name, {
+          type: "image/jpeg",
+        });
+    const nbytes = webFile?.size ?? new File(uri).size ?? 0;
+    const kind = fileKind(name, nbytes);
+    const file: DocumentPickerAsset = {
+      uri,
+      name,
+      size: nbytes,
+      file: webFile,
+      mimeType: kind,
+    };
+    const hash = await digest(file, nbytes);
+    const other = files.filter(
+      (x) =>
+        x.aid !== old?.aid && (!crop.original || x.replaces !== crop.original),
+    );
+    if (
+      other.length >= 6 ||
+      other.reduce((sum, x) => sum + x.nbytes, nbytes) > 160000000
+    )
+      throw Error();
+    if (old && !native && old.preview) URL.revokeObjectURL(old.preview);
+    attach([
+      ...other,
+      {
+        aid: randomUUID(),
+        file,
+        nbytes,
+        kind,
+        hash,
+        replaces: crop.original ?? old?.replaces,
+        preview: native ? uri : URL.createObjectURL(webFile!),
+      },
+    ]);
+    setCrop(undefined);
   }
   async function headers() {
     const token = (await db?.auth.getSession())?.data.session?.access_token;
@@ -558,15 +673,16 @@ export function Capture({
           ? f.category.value
           : "memory",
       );
-      set(
-        Object.fromEntries(
+      set((old) => ({
+        ...old,
+        ...Object.fromEntries(
           Object.entries(f)
-            .filter(([k]) => k !== "student")
-            .map(([k, d]) => [k, d.value]),
+            .filter(([key]) => key !== "student" && key !== "date")
+            .map(([key, field]) => [key, field.value]),
         ),
-      );
+      }));
       show(true);
-      tell(l("Portfolyo taslağınız hazır.", "Portfolio draft ready."));
+      tell(l("Anı önerileri hazır.", "Memory suggestions are ready."));
     } catch {
       if (!signal.aborted)
         fail(
@@ -580,18 +696,18 @@ export function Capture({
       wait("");
     }
   }
-  async function save(status: string) {
+  async function save() {
     if (saving.current) return;
-    const rawDate = v("date").replace(
-      /^(\d{1,2})[./](\d{1,2})[./](\d{4})$/,
-      (_, day, month, year) =>
-        year + "-" + month.padStart(2, "0") + "-" + day.padStart(2, "0"),
-    );
+    const rawDate = v("date");
     const date = dateValue.safeParse(rawDate),
       link = urlValue.safeParse(v("link"));
     if (
       !target &&
-      (!date.success || !link.success || !v("title") || confirmStudent)
+      (!date.success ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(rawDate) ||
+        !link.success ||
+        !v("title") ||
+        confirmStudent)
     ) {
       fail(
         l(
@@ -620,7 +736,7 @@ export function Capture({
           event_date: date.data ?? null,
           link: link.data ?? null,
           category,
-          status,
+          status: "published",
           grade: v("grade"),
           school_year: v("year"),
           tags: chunks("tags"),
@@ -648,6 +764,7 @@ export function Capture({
             uri: x.preview!,
             name: x.file.name,
             mime: x.kind,
+            replaces: x.replaces,
           })),
         );
         return;
@@ -689,7 +806,7 @@ export function Capture({
       if (files.length) {
         const known = new Set(row.intelligence?.hashes ?? []);
         for (const file of files) {
-          if (known.has(file.hash!)) continue;
+          if (!file.replaces && known.has(file.hash!)) continue;
           await upload(db, row.id, file, slot, (n) =>
             wait(l("Yükleniyor ", "Uploading ") + n + "%"),
           );
@@ -720,8 +837,8 @@ export function Capture({
         : err.message?.includes("moments_event_date_check") ||
             err.code === "22008"
           ? l(
-              "Tarihi kontrol edin veya boş bırakın.",
-              "Check the date or leave it blank.",
+              "Takvimden geçerli bir tarih seçin.",
+              "Choose a valid date from the calendar.",
             )
           : err.code === "42501"
             ? l("Bu işlem için erişim izni yok.", "Permission denied.")
@@ -879,9 +996,63 @@ export function Capture({
           </Text>
         </View>
       )}
+      {!saved &&
+        !busy &&
+        photos
+          .filter((photo) => !files.some((file) => file.replaces === photo.id))
+          .map((photo, index) => (
+            <View key={photo.id} style={s.card}>
+              {!!photo.url && (
+                <Preview
+                  name={l("Fotoğraf", "Photo")}
+                  uri={photo.url}
+                  mime="image/jpeg"
+                />
+              )}
+              <Button
+                text={l("Kırp", "Crop")}
+                accessibilityLabel={
+                  l("Fotoğrafı kırp", "Crop photo") + " " + (index + 1)
+                }
+                press={() => void editPhoto(photo.id, photo.storage_key)}
+              />
+            </View>
+          ))}
+      {!db &&
+        !saved &&
+        !busy &&
+        localPhotos
+          .filter(
+            (photo) =>
+              photo.mime.startsWith("image/") &&
+              !files.some((file) => file.replaces === photo.uri),
+          )
+          .map((photo) => (
+            <View style={s.card} key={photo.uri}>
+              <Preview {...photo} />
+              <Button
+                text={l("Kırp", "Crop")}
+                press={() => setCrop({ uri: photo.uri, original: photo.uri })}
+              />
+            </View>
+          ))}
+      {crop && (
+        <CropPhoto
+          uri={crop.uri}
+          tr={tr}
+          close={() => setCrop(undefined)}
+          save={applyCrop}
+        />
+      )}
       {files.map((x, i) => (
         <View key={x.aid} style={s.card}>
           <Preview name={x.file.name} uri={x.preview!} mime={x.kind} />
+          {!saved && !busy && x.kind.startsWith("image/") && (
+            <Button
+              text={l("Kırp", "Crop")}
+              press={() => setCrop({ uri: x.preview!, item: x })}
+            />
+          )}
           {!saved && !busy && (
             <Button
               text={l("Kaldır", "Remove")}
@@ -1013,21 +1184,11 @@ export function Capture({
                 </View>
               )}
               {field("description", l("Açıklama", "Description"))}
-              {field(
-                "date",
-                l(
-                  "Tarih (isteğe bağlı) · 12.05.2026, 2026-05-12, 2026-05 veya 2026",
-                  "Optional date · YYYY, YYYY-MM or YYYY-MM-DD",
-                ),
-              )}
-              {analysis && !v("date") && (
-                <Text style={s.meta}>
-                  {l(
-                    "Tarih bulunamadı. Boş bırakabilirsiniz.",
-                    "No date found. Optional.",
-                  )}
-                </Text>
-              )}
+              <MemoryDate
+                value={v("date")}
+                tr={tr}
+                change={(date) => set((old) => ({ ...old, date }))}
+              />
               {!first && (
                 <>
                   {chips(
@@ -1095,14 +1256,8 @@ export function Capture({
                       ? l("Ekleri kaydet", "Save attachments")
                       : l("Anıyı kaydet", "Save memory")
                 }
-                press={() => save("published")}
+                press={() => save()}
               />
-              {!first && own && !duplicateRow && (
-                <Button
-                  text={l("Taslak olarak sakla", "Save draft")}
-                  press={() => save("draft")}
-                />
-              )}
               {!first && db && !!files.length && (
                 <Button
                   text={l("Yeniden analiz et", "Reanalyze")}
@@ -1117,7 +1272,7 @@ export function Capture({
         <Button
           primary
           text={l("Ekleri yeniden dene", "Retry attachments")}
-          press={() => save(saved.status)}
+          press={() => save()}
         />
       )}
       {(!first || !!saved) && (!busy || (!!analyzing && !saved)) && (

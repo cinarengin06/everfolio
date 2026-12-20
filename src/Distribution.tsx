@@ -188,7 +188,7 @@ export function BookMenu({
   return (
     <>
       <Button
-        text={l("•••  Yönet ve paylaş", "•••  Manage and share")}
+        text={l("Yönet ve paylaş", "Manage and share")}
         press={() => {
           show(true);
           void run(reload);
@@ -287,16 +287,29 @@ export function BookMenu({
             ))}
           </>
         )}
-        <Button
-          disabled={busy}
-          text={l("Kopyala", "Duplicate")}
-          press={() =>
-            void run(async () => {
-              await copy();
-              show(false);
-            })
-          }
-        />
+        <View style={s.wrap}>
+          <Button
+            iconAbove
+            disabled={busy}
+            text={l("Kopyala", "Duplicate")}
+            press={() =>
+              void run(async () => {
+                await copy();
+                show(false);
+              })
+            }
+          />
+          <Button
+            iconAbove
+            disabled={busy}
+            text={
+              deleting
+                ? l("Kalıcı olarak sil", "Permanently delete")
+                : l("Portfolyoyu sil", "Delete portfolio")
+            }
+            press={() => (deleting ? void run(remove) : ask(true))}
+          />
+        </View>
         {deleting && (
           <Text style={{ color: c.danger }}>
             {l(
@@ -305,15 +318,6 @@ export function BookMenu({
             )}
           </Text>
         )}
-        <Button
-          disabled={busy}
-          text={
-            deleting
-              ? l("Kalıcı olarak sil", "Permanently delete")
-              : l("Portfolyoyu sil", "Delete portfolio")
-          }
-          press={() => (deleting ? void run(remove) : ask(true))}
-        />
         {error && (
           <Text style={{ color: c.danger }}>
             {l(

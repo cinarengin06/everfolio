@@ -25,7 +25,7 @@ import type {
 import { Button, Field, useDesign, Loading } from "./design";
 
 const jpeg = (data: string) => "data:image/jpeg;base64," + data;
-function PortfolioCard({
+export function PortfolioCard({
   title,
   description,
   meta,
@@ -80,6 +80,8 @@ function PortfolioCard({
 export function PortfolioLibrary({
   videos,
   favorites,
+  section: selectedSection,
+  selectSection,
   db,
   publicOnly = false,
   covers = {},
@@ -94,6 +96,8 @@ export function PortfolioLibrary({
   db: SupabaseClient<Database> | null;
   videos: Record<string, string[]>;
   favorites: import("react").ReactNode;
+  section: "mine" | "shared" | "favorites";
+  selectSection: (section: "mine" | "shared" | "favorites") => void;
   localBooks: SavedPortfolio[];
   localChange: (book: SavedPortfolio, remove: boolean) => void;
   publicOnly?: boolean;
@@ -109,7 +113,8 @@ export function PortfolioLibrary({
   const close = () => read(undefined);
   const edgeBack = useEdgeBack(!!reading, close);
   const l = (a: string, b: string) => (tr ? a : b);
-  const [feed, setFeed] = useState(publicOnly);
+  const section = publicOnly ? "shared" : selectedSection;
+  const feed = section === "shared";
   const [mine, setMine] = useState<SavedPortfolio[]>([]);
   const [pages, setPages] = useState<PublishedPortfolio[]>([]);
   const [votes, setVotes] = useState<Record<string, number>>({});
@@ -432,60 +437,74 @@ export function PortfolioLibrary({
       );
     });
   }
+  const tabs =
+    !publicOnly && db ? (
+      <View
+        accessibilityRole="tablist"
+        style={{
+          flexDirection: "row",
+          backgroundColor: c.soft,
+          padding: 4,
+          borderRadius: 18,
+        }}
+      >
+        {(["mine", "shared", "favorites"] as const).map((next) => {
+          const active = section === next;
+          return (
+            <Pressable
+              key={next}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: active }}
+              onPress={() => {
+                if (!active) {
+                  choose(undefined);
+                  notify("");
+                  setDraft(undefined);
+                  setRemoving(undefined);
+                  selectSection(next);
+                }
+              }}
+              style={({ pressed }) => ({
+                flex: 1,
+                minHeight: 44,
+                alignItems: "center",
+                justifyContent: "center",
+                borderRadius: 14,
+                backgroundColor: active ? c.card : "transparent",
+                opacity: pressed ? 0.7 : 1,
+              })}
+            >
+              <Text
+                style={[
+                  s.label,
+                  {
+                    textAlign: "center",
+                    fontSize: 13,
+                    color: active ? c.ink : c.sub,
+                  },
+                ]}
+              >
+                {next === "shared"
+                  ? l("Paylaşılanlar", "Shared")
+                  : next === "favorites"
+                    ? l("Favoriler", "Favorites")
+                    : l("Benimkiler", "Mine")}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    ) : null;
+  if (section === "favorites")
+    return (
+      <View style={s.stack}>
+        {tabs}
+        {favorites}
+      </View>
+    );
   return (
     <View style={s.stack}>
-      {!publicOnly && !!db && (
-        <View
-          accessibilityRole="tablist"
-          style={{
-            flexDirection: "row",
-            backgroundColor: c.soft,
-            padding: 4,
-            borderRadius: 18,
-          }}
-        >
-          {[false, true].map((shared) => {
-            const active = feed === shared;
-            return (
-              <Pressable
-                key={String(shared)}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: active }}
-                onPress={() => {
-                  if (!active) {
-                    choose(undefined);
-                    notify("");
-                    setDraft(undefined);
-                    setRemoving(undefined);
-                    setFeed(shared);
-                  }
-                }}
-                style={({ pressed }) => ({
-                  flex: 1,
-                  minHeight: 44,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  borderRadius: 14,
-                  backgroundColor: active ? c.card : "transparent",
-                  opacity: pressed ? 0.7 : 1,
-                })}
-              >
-                <Text
-                  style={[
-                    s.label,
-                    { textAlign: "center", color: active ? c.ink : c.sub },
-                  ]}
-                >
-                  {shared
-                    ? l("Paylaşılanlar", "Shared")
-                    : l("Benimkiler", "Mine")}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      )}
-      {!feed && favorites}
+      {tabs}
       {publicOnly && (
         <Text style={s.meta}>
           {l("Oy vermek için giriş yapın.", "Sign in to vote.")}
