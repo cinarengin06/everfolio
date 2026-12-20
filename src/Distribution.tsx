@@ -1,3 +1,9 @@
+import More from "lucide-react-native/icons/ellipsis";
+import Copy from "lucide-react-native/icons/copy";
+import Trash from "lucide-react-native/icons/trash-2";
+import Lock from "lucide-react-native/icons/lock";
+import X from "lucide-react-native/icons/x";
+import Link from "lucide-react-native/icons/link";
 import ShareIcon from "lucide-react-native/icons/share";
 import Flag from "lucide-react-native/icons/flag";
 import { EntryAction, EntryActions } from "./EntryActions";
@@ -65,6 +71,7 @@ export function PublicActions({
           multiline
         />
         <Button
+          icon={Flag}
           text={l("Bildirimi gönder", "Send report")}
           disabled={!reason.trim()}
           press={async () => {
@@ -79,7 +86,11 @@ export function PublicActions({
             show(false);
           }}
         />
-        <Button text={l("İptal", "Cancel")} press={() => show(false)} />
+        <Button
+          icon={X}
+          text={l("İptal", "Cancel")}
+          press={() => show(false)}
+        />
       </Sheet>
     </>
   );
@@ -196,9 +207,11 @@ export function BookMenu({
   };
   return (
     <>
-      <Button
-        text={l("Yönet ve paylaş", "Manage and share")}
-        press={() => {
+      <EntryAction
+        icon={More}
+        label={l("Diğer", "More")}
+        hint={l("Yönet ve paylaş", "Manage and share")}
+        run={() => {
           show(true);
           void run(reload);
         }}
@@ -257,6 +270,7 @@ export function BookMenu({
             <Button
               primary
               disabled={busy || !entries.length}
+              icon={Link}
               text={l("Bağlantı oluştur ve paylaş", "Create and share link")}
               press={() => void run(create)}
             />
@@ -271,16 +285,18 @@ export function BookMenu({
                 <Text selectable style={s.meta}>
                   {base + "s/" + link.id}
                 </Text>
-                <View style={s.wrap}>
-                  <Button
+                <EntryActions>
+                  <EntryAction
+                    icon={ShareIcon}
                     disabled={busy}
-                    text={l("Paylaş", "Share")}
-                    press={() => void run(() => send(base + "s/" + link.id))}
+                    label={l("Paylaş", "Share")}
+                    run={() => void run(() => send(base + "s/" + link.id))}
                   />
-                  <Button
+                  <EntryAction
+                    icon={Lock}
                     disabled={busy}
-                    text={l("Erişimi kapat", "Revoke")}
-                    press={() =>
+                    label={l("Erişimi kapat", "Revoke")}
+                    run={() =>
                       void run(async () => {
                         await db
                           .from("portfolio_links")
@@ -291,34 +307,37 @@ export function BookMenu({
                       })
                     }
                   />
-                </View>
+                </EntryActions>
               </View>
             ))}
           </>
         )}
-        <View style={s.wrap}>
-          <Button
-            iconAbove
+        <EntryActions>
+          <EntryAction
+            icon={Copy}
+
             disabled={busy}
-            text={l("Kopyala", "Duplicate")}
-            press={() =>
+            label={l("Kopyala", "Duplicate")}
+            run={() =>
               void run(async () => {
                 await copy();
                 show(false);
               })
             }
           />
-          <Button
-            iconAbove
+          <EntryAction
+            icon={Trash}
+            danger
+
             disabled={busy}
-            text={
+            label={
               deleting
                 ? l("Kalıcı olarak sil", "Permanently delete")
                 : l("Portfolyoyu sil", "Delete portfolio")
             }
-            press={() => (deleting ? void run(remove) : ask(true))}
+            run={() => (deleting ? void run(remove) : ask(true))}
           />
-        </View>
+        </EntryActions>
         {deleting && (
           <Text style={{ color: c.danger }}>
             {l(
@@ -335,7 +354,12 @@ export function BookMenu({
             )}
           </Text>
         )}
-        <Button disabled={busy} text={l("Kapat", "Close")} press={close} />
+        <Button
+          icon={X}
+          disabled={busy}
+          text={l("Kapat", "Close")}
+          press={close}
+        />
       </Sheet>
     </>
   );

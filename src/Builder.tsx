@@ -1,3 +1,5 @@
+import ArrowUp from "lucide-react-native/icons/arrow-up";
+import X from "lucide-react-native/icons/x";
 import { GradePicker } from "./GradePicker";
 import Check from "lucide-react-native/icons/check";
 import Eye from "lucide-react-native/icons/eye";
@@ -529,6 +531,7 @@ export function Builder({
             ))}
           </View>
           <Button
+            icon={Images}
             primary={photos}
             text={
               (tr ? "Fotoğrafları ekle" : "Include photos") +
@@ -672,6 +675,8 @@ export function Builder({
                 <Text style={s.label}>{i + 1}</Text>
                 {i > 0 && (
                   <Button
+                    icon={ArrowUp}
+                    iconAbove
                     text={tr ? "Yukarı" : "Up"}
                     press={() => {
                       const next = [...ids];
@@ -683,6 +688,8 @@ export function Builder({
                 )}
                 {i > 0 && (
                   <Button
+                    icon={Images}
+                    iconAbove
                     text={tr ? "Kapak yap" : "Use as cover"}
                     press={() =>
                       select([r.id, ...ids.filter((k) => k !== r.id)])
@@ -850,10 +857,15 @@ export function Builder({
             />
           )}
         <Button
+          icon={Check}
           text={tr ? "Onayla" : "Confirm"}
           press={() => output(confirm === "digital" ? "digital" : true)}
         />
-        <Button text={tr ? "İptal" : "Cancel"} press={() => ask(false)} />
+        <Button
+          icon={X}
+          text={tr ? "İptal" : "Cancel"}
+          press={() => ask(false)}
+        />
       </Sheet>
     </View>
   );

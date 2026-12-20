@@ -1,3 +1,14 @@
+import { EntryAction, EntryActions } from "./EntryActions";
+import Eye from "lucide-react-native/icons/eye";
+import Globe from "lucide-react-native/icons/globe";
+import Images from "lucide-react-native/icons/images";
+import Refresh from "lucide-react-native/icons/refresh-cw";
+import X from "lucide-react-native/icons/x";
+import Search from "lucide-react-native/icons/search";
+import Sparkles from "lucide-react-native/icons/sparkles";
+import ArrowLeft from "lucide-react-native/icons/arrow-left";
+import ArrowRight from "lucide-react-native/icons/arrow-right";
+import Book from "lucide-react-native/icons/book";
 import { useEdgeBack } from "./edgeBack";
 import { BookMenu, PublicActions } from "./Distribution";
 import { curate } from "./smart";
@@ -527,6 +538,7 @@ export function PortfolioLibrary({
             )}
           </Text>
           <Button
+            icon={Refresh}
             text={l("Yenile", "Refresh")}
             press={() => refresh((n) => n + 1)}
           />
@@ -542,6 +554,7 @@ export function PortfolioLibrary({
           />
           <View style={s.wrap}>
             <Button
+              icon={Search}
               text={l("Ara", "Search")}
               press={() => {
                 apply(discovery.trim());
@@ -560,12 +573,14 @@ export function PortfolioLibrary({
             )}
             {offset > 0 && (
               <Button
+                icon={ArrowLeft}
                 text={l("Önceki", "Previous")}
                 press={() => paginate((n) => Math.max(0, n - 50))}
               />
             )}
             {pages.length >= 50 && (
               <Button
+                icon={ArrowRight}
                 text={l("Sonraki", "Next")}
                 press={() => paginate((n) => n + 50)}
               />
@@ -576,6 +591,7 @@ export function PortfolioLibrary({
         !!publishedEntries.length && (
           <>
             <Button
+              icon={Sparkles}
               text={l(
                 "Akıllı portfolyo ve yıllık",
                 "Smart portfolio and yearbook",
@@ -601,6 +617,7 @@ export function PortfolioLibrary({
                 />
                 <Button
                   disabled={saving}
+                  icon={Sparkles}
                   text={l("Akıllı seç ve oluştur", "Curate and create")}
                   press={() => generate()}
                 />
@@ -617,6 +634,7 @@ export function PortfolioLibrary({
                     <Button
                       key={year}
                       disabled={saving}
+                      icon={Book}
                       text={year + l(" yıllığı", " yearbook")}
                       press={() => generate(year)}
                     />
@@ -669,78 +687,19 @@ export function PortfolioLibrary({
                 ].join(" · ")}
                 onOpen={() => open(p)}
               />
-              <BookMenu
-                videos={videos}
-                db={uid ? db : null}
-                book={p}
-                moments={moments}
-                tr={tr}
-                copy={async () => {
-                  await createBook(
-                    p.title.slice(0, 108) + l(" · Kopya", " · Copy"),
-                    p.settings,
-                    false,
-                  );
-                  refresh((n) => n + 1);
-                }}
-                remove={async () => {
-                  if (db && uid)
-                    await db
-                      .from("portfolios")
-                      .delete()
-                      .eq("id", p.id)
-                      .select("id")
-                      .single()
-                      .throwOnError();
-                  else localChange(p, true);
-                  refresh((n) => n + 1);
-                }}
-              />
-              {!!uid &&
-                db &&
-                (page ? (
-                  <View style={footer}>
-                    {reactions(page)}
-                    <View style={{ flex: 1 }} />
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={l(
-                        "Yayını düzenle",
-                        "Edit publication",
-                      )}
-                      disabled={saving}
-                      onPress={() => {
-                        choose(undefined);
-                        notify("");
-                        void viewPublication(page, true);
-                      }}
-                      style={({ pressed }) => ({
-                        padding: 12,
-                        borderRadius: 22,
-                        backgroundColor: pressed ? c.soft : "transparent",
-                      })}
-                    >
-                      <Pencil size={19} color={c.sub} />
-                    </Pressable>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={l("Yayını kaldır", "Unpublish")}
-                      disabled={saving}
-                      onPress={() => setRemoving(p.id)}
-                      style={({ pressed }) => ({
-                        padding: 12,
-                        borderRadius: 22,
-                        backgroundColor: pressed ? c.soft : "transparent",
-                      })}
-                    >
-                      <EyeOff size={19} color={c.sub} />
-                    </Pressable>
-                  </View>
-                ) : (
-                  <Button
+              <EntryActions>
+                <EntryAction
+                  icon={Eye}
+                  label={l("İncele", "View")}
+                  run={() => open(p)}
+                />
+                {!!uid && db && !page && (
+                  <EntryAction
+                    icon={Globe}
+                    label={l("Yayınla", "Publish")}
                     disabled={saving}
-                    text={l("Herkese açık yap", "Make public")}
-                    press={() => {
+                    hint={l("Herkese açık yap", "Make public")}
+                    run={() => {
                       choose(undefined);
                       notify("");
                       setDraft({
@@ -751,7 +710,60 @@ export function PortfolioLibrary({
                       });
                     }}
                   />
-                ))}
+                )}
+                {!!uid && db && page && (
+                  <>
+                    <EntryAction
+                      icon={Pencil}
+                      label={l("Düzenle", "Edit")}
+                      hint={l("Yayını düzenle", "Edit publication")}
+                      disabled={saving}
+                      run={() => {
+                        choose(undefined);
+                        notify("");
+                        void viewPublication(page, true);
+                      }}
+                    />
+                    <EntryAction
+                      icon={EyeOff}
+                      label={l("Gizle", "Hide")}
+                      hint={l("Yayını kaldır", "Unpublish")}
+                      disabled={saving}
+                      run={() => setRemoving(p.id)}
+                    />
+                  </>
+                )}
+                <BookMenu
+                  videos={videos}
+                  db={uid ? db : null}
+                  book={p}
+                  moments={moments}
+                  tr={tr}
+                  copy={async () => {
+                    await createBook(
+                      p.title.slice(0, 108) + l(" · Kopya", " · Copy"),
+                      p.settings,
+                      false,
+                    );
+                    refresh((n) => n + 1);
+                  }}
+                  remove={async () => {
+                    if (db && uid)
+                      await db
+                        .from("portfolios")
+                        .delete()
+                        .eq("id", p.id)
+                        .select("id")
+                        .single()
+                        .throwOnError();
+                    else localChange(p, true);
+                    refresh((n) => n + 1);
+                  }}
+                />
+              </EntryActions>
+              {!!uid && db && page && (
+                <View style={footer}>{reactions(page)}</View>
+              )}
               {db && page && removing === p.id && (
                 <View style={s.stack}>
                   <Text style={s.body}>
@@ -763,11 +775,13 @@ export function PortfolioLibrary({
                   <View style={s.wrap}>
                     <Button
                       disabled={saving}
+                      icon={X}
                       text={l("İptal", "Cancel")}
                       press={() => setRemoving(undefined)}
                     />
                     <Button
                       disabled={saving}
+                      icon={EyeOff}
                       text={l("Yayını kaldır", "Unpublish")}
                       press={() =>
                         void update(async () => {
@@ -812,6 +826,7 @@ export function PortfolioLibrary({
                   </Text>
                   <Button
                     disabled={saving}
+                    icon={Images}
                     text={l(
                       "Anılardan fotoğraf seç",
                       "Choose photos from memories",
@@ -898,6 +913,7 @@ export function PortfolioLibrary({
                             />
                             <Button
                               disabled={saving}
+                              icon={X}
                               text={l("Kaldır", "Remove")}
                               press={() =>
                                 setDraft({
@@ -913,6 +929,7 @@ export function PortfolioLibrary({
                       </ScrollView>
                       <Button
                         disabled={saving}
+                        icon={X}
                         text={l("Tüm fotoğrafları kaldır", "Remove all photos")}
                         press={() => setDraft({ ...draft, gallery: [] })}
                       />
@@ -926,60 +943,73 @@ export function PortfolioLibrary({
                       )}
                     </Text>
                   )}
-                  <Button
-                    text={l("Anılardan yeniden doldur", "Refresh from entries")}
-                    press={() =>
-                      setDraft({
-                        ...draft,
-                        description: excerpts.slice(0, 4000),
-                      })
-                    }
-                  />
-                  <Button
-                    text={l("Vazgeç", "Cancel")}
-                    press={() => {
-                      choose(undefined);
-                      notify("");
-                      setDraft(undefined);
-                    }}
-                  />
-                  <Button
-                    primary
-                    disabled={
-                      saving || !draft.title.trim() || !draft.description.trim()
-                    }
-                    text={l("Herkese açık yayınla", "Publish publicly")}
-                    press={() =>
-                      void update(async () => {
-                        const table = db.from("published_portfolios");
-                        const gallery = draft.gallery ?? [];
-                        const thumbnail = gallery.length
-                          ? (
-                              await pdfPhotos(
-                                ["cover"],
-                                { cover: jpeg(gallery[0]) },
-                                undefined,
-                                1,
-                                360,
-                              )
-                            ).get("cover")?.[0]
-                          : null;
-                        if (gallery.length && !thumbnail) throw Error();
-                        const values = {
-                          gallery,
-                          thumbnail: thumbnail ?? null,
-                          theme: p.settings.theme,
-                          title: draft.title.trim(),
-                          description: draft.description.trim(),
-                        };
-                        await (
-                          page
-                            ? table.update(values).eq("id", p.id)
-                            : table.insert({ id: p.id, ...values })
-                        ).throwOnError();
-                      })
-                    }
-                  />
+                  <EntryActions>
+                    {" "}
+                    <EntryAction
+                      icon={Refresh}
+                      label={l("Doldur", "Refill")}
+                      hint={l(
+                        "Anılardan yeniden doldur",
+                        "Refresh from entries",
+                      )}
+                      run={() =>
+                        setDraft({
+                          ...draft,
+                          description: excerpts.slice(0, 4000),
+                        })
+                      }
+                    />
+                    <EntryAction
+                      icon={X}
+                      label={l("Vazgeç", "Cancel")}
+                      hint={l("Vazgeç", "Cancel")}
+                      run={() => {
+                        choose(undefined);
+                        notify("");
+                        setDraft(undefined);
+                      }}
+                    />
+                    <EntryAction
+                      icon={Globe}
+                      label={l("Yayınla", "Publish")}
+                      disabled={
+                        saving ||
+                        !draft.title.trim() ||
+                        !draft.description.trim()
+                      }
+                      hint={l("Herkese açık yayınla", "Publish publicly")}
+                      run={() =>
+                        void update(async () => {
+                          const table = db.from("published_portfolios");
+                          const gallery = draft.gallery ?? [];
+                          const thumbnail = gallery.length
+                            ? (
+                                await pdfPhotos(
+                                  ["cover"],
+                                  { cover: jpeg(gallery[0]) },
+                                  undefined,
+                                  1,
+                                  360,
+                                )
+                              ).get("cover")?.[0]
+                            : null;
+                          if (gallery.length && !thumbnail) throw Error();
+                          const values = {
+                            gallery,
+                            thumbnail: thumbnail ?? null,
+                            theme: p.settings.theme,
+                            title: draft.title.trim(),
+                            description: draft.description.trim(),
+                          };
+                          await (
+                            page
+                              ? table.update(values).eq("id", p.id)
+                              : table.insert({ id: p.id, ...values })
+                          ).throwOnError();
+                        })
+                      }
+                    />
+                  </EntryActions>{" "}
                 </>
               )}
             </View>
@@ -1022,7 +1052,11 @@ export function PortfolioLibrary({
                 alignItems: "flex-start",
               }}
             >
-              <Button text={l("‹ Paylaşılanlar", "‹ Shared")} press={close} />
+              <Button
+                icon={ArrowLeft}
+                text={l("Paylaşılanlar", "Shared")}
+                press={close}
+              />
             </View>
             <ScrollView
               contentContainerStyle={{
