@@ -26,10 +26,10 @@
       ]
     ],
     "ios": {
-      "bundleIdentifier": "app.everfolio.dev"
+      "bundleIdentifier": "com.lunaacademy.everfolio"
     },
     "android": {
-      "package": "app.everfolio.dev",
+      "package": "com.lunaacademy.everfolio",
       "adaptiveIcon": {
         "foregroundImage": "./assets/brand/adaptive.png",
         "backgroundColor": "#F5F6F8"
