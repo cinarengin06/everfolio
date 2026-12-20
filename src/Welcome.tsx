@@ -13,7 +13,7 @@ import * as SecureStore from "expo-secure-store";
 import { useTranslation } from "react-i18next";
 import Check from "lucide-react-native/icons/circle-check";
 import ArrowRight from "lucide-react-native/icons/arrow-right";
-import { Brand, useDesign } from "./design";
+import { useDesign } from "./design";
 
 const key = "everfolio.intro.v1";
 export function useWelcome(signed: boolean | null) {
@@ -125,7 +125,6 @@ export function Welcome({
         }}
       >
         <View style={s.between}>
-          <Brand />
           <View style={s.row}>
             <Pressable
               accessibilityRole="button"

@@ -3,7 +3,7 @@ import Check from "lucide-react-native/icons/check";
 import { LegalLinks } from "../src/Account";
 import { Welcome, useWelcome } from "../src/Welcome";
 import { finishLaunch, useLaunchReady } from "../src/launch";
-import { useDesign, tokens, Brand, Journey, Loading } from "../src/design";
+import { useDesign, tokens, Journey, Loading } from "../src/design";
 import * as Linking from "expo-linking";
 import { Family } from "../src/Family";
 import "../src/i18n";
@@ -189,7 +189,6 @@ export default function Home() {
       <SafeAreaView style={s.page}>
         <ScrollView contentContainerStyle={s.content}>
           <View style={s.row}>
-            <Brand />
             <Pressable
               accessibilityRole="button"
               onPress={() => i18n.changeLanguage(tr ? "en" : "tr")}
@@ -230,7 +229,6 @@ export default function Home() {
         keyboardDismissMode="on-drag"
       >
         <View style={s.row}>
-          <Brand />
           <Pressable
             accessibilityRole="button"
             onPress={() => i18n.changeLanguage(tr ? "en" : "tr")}

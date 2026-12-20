@@ -57,7 +57,6 @@ import { client } from "./client";
 import {
   Button,
   Sheet,
-  Brand,
   Fade,
   Loading,
   tones,
@@ -587,37 +586,7 @@ export function Portfolio({
         }}
       >
         {tab !== 1 && !item && (
-          <View
-            style={[
-              s.between,
-              tab === 0 && {
-                borderBottomWidth: 1,
-                borderColor: c.line,
-                paddingBottom: 14,
-              },
-            ]}
-          >
-            <View style={{ flexShrink: 1 }}>
-              <Brand home={tab === 0} />
-              {tab === 0 && (
-                <Text
-                  adjustsFontSizeToFit
-                  numberOfLines={1}
-                  style={{
-                    fontFamily:
-                      Platform.OS === "ios" ? "Times New Roman" : "serif",
-                    fontStyle: "italic",
-                    fontSize: 17,
-                    color: c.ink,
-                  }}
-                >
-                  {l(
-                    "Küçük anlar, sonsuz hatıralar.",
-                    "Moments that last forever.",
-                  )}
-                </Text>
-              )}
-            </View>
+          <View style={[s.between,{justifyContent:"flex-end",paddingBottom:tab===0?10:0}]}>
             <View style={s.row}>
               {db && id && collection("bell")}
               {!db && (
