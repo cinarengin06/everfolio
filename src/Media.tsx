@@ -1,3 +1,4 @@
+import { videoFrame } from "./useVideoPosters";
 import { SlideVisible } from "./AttachmentGallery";
 import { useState, useEffect, useContext } from "react";
 import { Text, Image, Pressable, View, Platform, Linking } from "react-native";
@@ -16,10 +17,12 @@ export function PostImage({
   uri,
   label,
   radius = 16,
+  video = false,
 }: {
   uri: string | number;
   label: string;
   radius?: number;
+  video?: boolean;
 }) {
   const [ratio, change] = useState(1.4);
   useEffect(() => {
@@ -37,21 +40,38 @@ export function PostImage({
     };
   }, [uri]);
   return (
-    <Image
-      accessibilityLabel={label}
-      source={typeof uri === "number" ? uri : { uri }}
-      resizeMode="contain"
-      onLoad={({ nativeEvent: { source } }) => {
-        if (source?.width && source.height)
-          change(Math.max(0.55, Math.min(2.3, source.width / source.height)));
-      }}
-      style={{
-        width: "100%",
-        aspectRatio: ratio,
-        borderRadius: radius,
-        backgroundColor: "#8794AB10",
-      }}
-    />
+    <View>
+      <Image
+        accessibilityLabel={label}
+        source={typeof uri === "number" ? uri : { uri }}
+        resizeMode="contain"
+        onLoad={({ nativeEvent: { source } }) => {
+          if (source?.width && source.height)
+            change(Math.max(0.55, Math.min(2.3, source.width / source.height)));
+        }}
+        style={{
+          width: "100%",
+          aspectRatio: ratio,
+          borderRadius: radius,
+          backgroundColor: "#8794AB10",
+        }}
+      />
+      {video && (
+        <View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            top: 10,
+            right: 10,
+            borderRadius: 20,
+            backgroundColor: "#102B4CBA",
+            padding: 9,
+          }}
+        >
+          <Play size={18} color="white" />
+        </View>
+      )}
+    </View>
   );
 }
 export function Clip({ db, source }: { db: DB | null; source: string }) {
@@ -107,24 +127,89 @@ export function Clip({ db, source }: { db: DB | null; source: string }) {
     </Pressable>
   );
 }
-function Player({ uri }: { uri: string }) {
+function Player({
+  uri,
+  showPoster = false,
+}: {
+  uri: string;
+  showPoster?: boolean;
+}) {
+  const [poster, setPoster] = useState("");
+  const [started, start] = useState(false);
+  const { i18n } = useTranslation();
   const player = useVideoPlayer(uri);
   const visible = useContext(SlideVisible);
   useEffect(() => {
     if (!visible) player.pause();
   }, [visible, player]);
+  useEffect(() => {
+    if (!showPoster || !visible || started || poster) return;
+    let live = true;
+    void videoFrame(uri)
+      .then((image) => {
+        if (live) setPoster(image);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [uri, visible, started, poster, showPoster]);
+  useEffect(() => {
+    const sub = player.addListener("playingChange", ({ isPlaying }) => {
+      if (isPlaying) start(true);
+    });
+    return () => sub.remove();
+  }, [player]);
   return (
-    <VideoView
-      player={player}
-      style={{
-        width: "100%",
-        height: 210,
-        borderRadius: 18,
-        overflow: "hidden",
-      }}
-      nativeControls
-      contentFit="contain"
-    />
+    <View>
+      <VideoView
+        player={player}
+        style={{
+          width: "100%",
+          height: 210,
+          borderRadius: 18,
+          overflow: "hidden",
+        }}
+        nativeControls
+        contentFit="contain"
+      />
+      {poster && !started && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={
+            i18n.language === "tr" ? "Videoyu oynat" : "Play video"
+          }
+          onPress={() => {
+            start(true);
+            player.play();
+          }}
+          style={{
+            position: "absolute",
+            inset: 0,
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: "#102B4C",
+            borderRadius: 18,
+            overflow: "hidden",
+          }}
+        >
+          <Image
+            source={{ uri: poster }}
+            resizeMode="contain"
+            style={{ position: "absolute", width: "100%", height: "100%" }}
+          />
+          <View
+            style={{
+              padding: 14,
+              borderRadius: 30,
+              backgroundColor: "#102B4CBA",
+            }}
+          >
+            <Play color="white" size={26} />
+          </View>
+        </Pressable>
+      )}
+    </View>
   );
 }
 export function Preview({
@@ -142,7 +227,7 @@ export function Preview({
       {mime.startsWith("image/") ? (
         <PostImage uri={uri} label={name} />
       ) : mime.startsWith("video/") || mime.startsWith("audio/") ? (
-        <Player uri={uri} />
+        <Player key={uri} uri={uri} showPoster={mime.startsWith("video/")} />
       ) : mime === "application/pdf" && Platform.OS === "web" ? (
         <iframe
           title={name}

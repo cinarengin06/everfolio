@@ -1,3 +1,4 @@
+import { useVideoPosters } from "./useVideoPosters";
 import { AttachmentGallery } from "./AttachmentGallery";
 import { PrintMemory } from "./PrintMemory";
 import Pencil from "lucide-react-native/icons/pencil";
@@ -239,7 +240,7 @@ export function Portfolio({
     videos: remoteVideos,
     ready: coversReady,
   } = useCovers(db, complete.map((x) => x.id).join(","), refresh);
-  const covers: Record<string, string | number> = db
+  const photos: Record<string, string | number> = db
     ? remoteCovers
     : {
         ...demoCovers,
@@ -258,6 +259,9 @@ export function Portfolio({
           files.filter((f) => f.mime.startsWith("video/")).map((f) => f.uri),
         ]),
       );
+  const posters = useVideoPosters(db, videos, photos);
+  const covers = { ...posters, ...photos };
+  const firstName = current?.display_name.trim().split(/\s+/)[0];
   useLaunchReady(state === "error" || (!state && coversReady));
   const featured =
     list.find(
@@ -587,12 +591,27 @@ export function Portfolio({
         }}
       >
         {tab !== 1 && !item && (
-          <View
-            style={[
-              s.between,
-              { justifyContent: "flex-end", paddingBottom: tab === 0 ? 10 : 0 },
-            ]}
-          >
+          <View style={[s.between, { justifyContent: "flex-end", gap: 8 }]}>
+            {tab === 0 && !!firstName && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={l("Öğrenciyi değiştir", "Switch student")}
+                onPress={() => present("student")}
+                style={[s.row, { minHeight: 48, flex: 1 }]}
+              >
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.72}
+                  style={[s.title, { flexShrink: 1, fontSize: 24 }]}
+                >
+                  {tr
+                    ? possessive(firstName) + " Hikâyesi"
+                    : firstName + "’s Story"}
+                </Text>
+                {students.length > 1 && <ChevronDown size={17} color={c.sub} />}
+              </Pressable>
+            )}
             <View style={s.row}>
               {db && id && collection("bell")}
               {!db && (
@@ -1059,7 +1078,7 @@ export function Portfolio({
                   item={item}
                   name={current.display_name}
                   db={db}
-                  cover={covers[item.id]}
+                  cover={photos[item.id]}
                   tr={tr}
                   localPhotos={localFiles[item.id]
                     ?.filter((file) => file.mime.startsWith("image/"))
@@ -1072,7 +1091,7 @@ export function Portfolio({
                   item={item}
                   tr={tr}
                   local={localFiles[item.id]}
-                  cover={covers[item.id]}
+                  cover={photos[item.id]}
                   reportError={setShareProblem}
                 />
                 {writable && (owner || uid === item.created_by) && (
@@ -1105,19 +1124,6 @@ export function Portfolio({
             </>
           ) : tab === 0 ? (
             <>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={l("Öğrenciyi değiştir", "Switch student")}
-                onPress={() => present("student")}
-                style={[s.row, { minHeight: 48 }]}
-              >
-                <Text style={[s.title, { flexShrink: 1 }]}>
-                  {tr
-                    ? possessive(current.display_name) + " hikâyesi"
-                    : current.display_name + "’s story"}
-                </Text>
-                {students.length > 1 && <ChevronDown size={17} color={c.sub} />}
-              </Pressable>
               {!!sessionYear && (
                 <Button text={sessionYear} press={() => present("year")} />
               )}
@@ -1138,6 +1144,7 @@ export function Portfolio({
                     >
                       {covers[featured.id] ? (
                         <PostImage
+                          video={!!videos[featured.id]?.length}
                           uri={covers[featured.id]}
                           label={featured.title}
                           radius={0}
@@ -1211,6 +1218,7 @@ export function Portfolio({
                           >
                             {covers[x.id] ? (
                               <PostImage
+                                video={!!videos[x.id]?.length}
                                 uri={covers[x.id]}
                                 label={x.title}
                                 radius={0}
@@ -1363,7 +1371,7 @@ export function Portfolio({
                 rows={filterRows(complete, "", "", "", "")}
                 name={current.display_name}
                 videos={videos}
-                covers={covers}
+                covers={photos}
                 db={db}
                 studentId={current.id}
                 saved={
@@ -1428,7 +1436,7 @@ export function Portfolio({
                         : [book, ...old],
                     )
                   }
-                  covers={covers}
+                  covers={photos}
                   studentId={current.id}
                   uid={db ? uid : ""}
                   tr={tr}
