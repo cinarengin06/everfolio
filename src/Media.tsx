@@ -1,4 +1,5 @@
-import { useState, useEffect } from "react";
+import { SlideVisible } from "./AttachmentGallery";
+import { useState, useEffect, useContext } from "react";
 import { Text, Image, Pressable, View, Platform, Linking } from "react-native";
 import { useVideoPlayer, VideoView } from "expo-video";
 import FileText from "lucide-react-native/icons/file-text";
@@ -108,6 +109,10 @@ export function Clip({ db, source }: { db: DB | null; source: string }) {
 }
 function Player({ uri }: { uri: string }) {
   const player = useVideoPlayer(uri);
+  const visible = useContext(SlideVisible);
+  useEffect(() => {
+    if (!visible) player.pause();
+  }, [visible, player]);
   return (
     <VideoView
       player={player}

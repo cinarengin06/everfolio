@@ -1,7 +1,8 @@
+import { AttachmentGallery } from "./AttachmentGallery";
 import { Preview } from "./Media";
 import { useDesign, Button } from "./design";
 import { useEffect, useState } from "react";
-import { Text, View, Pressable, Linking, Platform } from "react-native";
+import { Text, View, Linking, Platform } from "react-native";
 import { Directory, File, Paths } from "expo-file-system";
 import { randomUUID } from "expo-crypto";
 import * as Sharing from "expo-sharing";
@@ -38,10 +39,10 @@ export const fileExtensions: Record<string, string> = {
 export function Attachments({
   db,
   students,
-  hasCover = false,
+  fallback,
   moment,
 }: {
-  hasCover?: boolean;
+  fallback?: React.ReactNode;
   db: SupabaseClient<Database>;
   students: Student[];
   moment?: { id: string; title: string };
@@ -91,7 +92,7 @@ export function Attachments({
               (
                 await db.storage
                   .from("everfolio")
-                  .createSignedUrl(x.storage_key, 180)
+                  .createSignedUrl(x.storage_key, 3600)
               ).data?.signedUrl,
             ]),
         );
@@ -153,67 +154,53 @@ export function Attachments({
       }
     }
   }
-  const coverId = hasCover
-    ? rows
-        ?.filter((r) => r.status === "ready" && r.mime.startsWith("image/"))
-        .slice(-1)[0]?.id
-    : undefined;
+  if (!rows?.length && !error) return <>{fallback}</>;
   return (
     <View style={s.stack}>
-      <Pressable
-        accessibilityRole="button"
-        style={[s.card, { paddingVertical: 14 }]}
-        onPress={() => (rows ? set(undefined) : load())}
-      >
-        <Text style={s.label}>
-          {rows
-            ? l("Ekleri kapat", "Hide files")
-            : moment
-              ? l("Ekleri göster", "Show files")
-              : l("Son 20 kaydın ekleri", "Files from the last 20 entries")}
-        </Text>
-      </Pressable>
-      {rows?.length === 0 && (
-        <Text style={s.body}>{l("Henüz ek yok.", "No attachments yet.")}</Text>
-      )}
-      {rows?.map((item) => (
-        <View key={item.id} style={s.card}>
-          {item.id !== coverId && urls[item.id] && (
-            <Preview uri={urls[item.id]} name={item.title} mime={item.mime} />
-          )}
-          <Text style={s.body}>
-            {item.title} · {(item.bytes / 1e6).toFixed(2)} MB
-          </Text>
-          {item.status === "ready" ? (
-            <>
-              <View style={s.wrap}>
-                <Button
-                  text={l("Orijinali indir", "Download original")}
-                  press={() => void download(item)}
-                />
-                {Platform.OS !== "web" && (
-                  <Button
-                    primary
-                    disabled={sharing}
-                    text={l("Dosyayı paylaş", "Share file")}
-                    press={() => void share(item)}
-                  />
-                )}
-              </View>
-            </>
-          ) : (
+      {!rows?.length && fallback}
+      <AttachmentGallery>
+        {rows?.map((item) => (
+          <View key={item.id} style={s.card}>
+            {urls[item.id] && (
+              <Preview uri={urls[item.id]} name={item.title} mime={item.mime} />
+            )}
             <Text style={s.body}>
-              {item.status === "rejected"
-                ? l("Reddedildi", "Rejected")
-                : l("Ek hazır değil", "File unavailable")}
+              {item.title} · {(item.bytes / 1e6).toFixed(2)} MB
             </Text>
-          )}
-        </View>
-      ))}
+            {item.status === "ready" ? (
+              <>
+                <View style={s.wrap}>
+                  <Button
+                    text={l("Orijinali indir", "Download original")}
+                    press={() => void download(item)}
+                  />
+                  {Platform.OS !== "web" && (
+                    <Button
+                      primary
+                      disabled={sharing}
+                      text={l("Dosyayı paylaş", "Share file")}
+                      press={() => void share(item)}
+                    />
+                  )}
+                </View>
+              </>
+            ) : (
+              <Text style={s.body}>
+                {item.status === "rejected"
+                  ? l("Reddedildi", "Rejected")
+                  : l("Ek hazır değil", "File unavailable")}
+              </Text>
+            )}
+          </View>
+        ))}
+      </AttachmentGallery>
       {error && (
         <Text accessibilityRole="alert" style={[s.body, { color: c.danger }]}>
           {l("Dosyaya erişilemedi.", "File unavailable.")}
         </Text>
+      )}
+      {error && (
+        <Button text={l("Tekrar dene", "Retry")} press={() => void load()} />
       )}
     </View>
   );

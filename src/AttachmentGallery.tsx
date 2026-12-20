@@ -1,0 +1,133 @@
+import {
+  Children,
+  createContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { Pressable, ScrollView, Text, View } from "react-native";
+import ChevronLeft from "lucide-react-native/icons/chevron-left";
+import ChevronRight from "lucide-react-native/icons/chevron-right";
+import { useTranslation } from "react-i18next";
+import { useDesign } from "./design";
+
+export const SlideVisible = createContext(true);
+
+export function AttachmentGallery({ children }: { children: ReactNode }) {
+  const slides = Children.toArray(children);
+  const count = slides.length;
+  const { c, s } = useDesign();
+  const tr = useTranslation().i18n.language === "tr";
+  const scroll = useRef<ScrollView>(null);
+  const contentWidth = useRef(0);
+  const [width, resize] = useState(0);
+  const [page, select] = useState(0);
+  const [heights, measure] = useState<Record<string, number>>({});
+  const index = Math.max(0, Math.min(page, count - 1));
+  useEffect(() => {
+    if (page >= count) select(Math.max(0, count - 1));
+  }, [count, page]);
+  if (count < 2) return <>{slides}</>;
+  const key = (i: number) => String((slides[i] as { key?: string }).key ?? i);
+  function move(i: number) {
+    const next = Math.max(0, Math.min(count - 1, i));
+    select(next);
+    scroll.current?.scrollTo({ x: next * width, animated: false });
+  }
+  return (
+    <View onLayout={(e) => resize(e.nativeEvent.layout.width)}>
+      {width > 0 && (
+        <ScrollView
+          ref={scroll}
+          horizontal
+          pagingEnabled
+          directionalLockEnabled
+          showsHorizontalScrollIndicator={false}
+          style={{ height: heights[key(index)], flexGrow: 0 }}
+          contentContainerStyle={{ alignItems: "flex-start" }}
+          onContentSizeChange={(w) => {
+            if (w !== contentWidth.current) {
+              contentWidth.current = w;
+              scroll.current?.scrollTo({ x: index * width, animated: false });
+            }
+          }}
+          scrollEventThrottle={32}
+          onScroll={(e) =>
+            select(
+              Math.max(
+                0,
+                Math.min(
+                  count - 1,
+                  Math.round(e.nativeEvent.contentOffset.x / width),
+                ),
+              ),
+            )
+          }
+        >
+          {slides.map((slide, i) => (
+            <View
+              key={key(i)}
+              style={{ width }}
+              accessibilityElementsHidden={i !== index}
+              importantForAccessibility={
+                i === index ? "auto" : "no-hide-descendants"
+              }
+              onLayout={(e) => {
+                const h = Math.ceil(e.nativeEvent.layout.height);
+                const id = key(i);
+                measure((old) => (old[id] === h ? old : { ...old, [id]: h }));
+              }}
+            >
+              <SlideVisible.Provider value={i === index}>
+                {slide}
+              </SlideVisible.Provider>
+            </View>
+          ))}
+        </ScrollView>
+      )}
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 8,
+        }}
+      >
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={tr ? "Önceki ek" : "Previous attachment"}
+          disabled={!index}
+          onPress={() => move(index - 1)}
+          style={{ padding: 11, opacity: index ? 1 : 0.25 }}
+        >
+          <ChevronLeft size={22} color={c.accent} />
+        </Pressable>
+        {slides.map((_, i) => (
+          <View
+            key={i}
+            style={{
+              height: 7,
+              width: i === index ? 18 : 7,
+              borderRadius: 4,
+              backgroundColor: c.accent,
+              opacity: i === index ? 1 : 0.25,
+            }}
+          />
+        ))}
+        <Text style={s.meta}>
+          {index + 1} / {count}
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={tr ? "Sonraki ek" : "Next attachment"}
+          disabled={index === count - 1}
+          onPress={() => move(index + 1)}
+          style={{ padding: 11, opacity: index === count - 1 ? 0.25 : 1 }}
+        >
+          <ChevronRight size={22} color={c.accent} />
+        </Pressable>
+      </View>
+    </View>
+  );
+}

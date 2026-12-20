@@ -1,3 +1,4 @@
+import { AttachmentGallery } from "./AttachmentGallery";
 import { GradePicker } from "./GradePicker";
 import Check from "lucide-react-native/icons/check";
 import X from "lucide-react-native/icons/x";
@@ -1018,46 +1019,6 @@ export function Capture({
           </Text>
         </View>
       )}
-      {!saved &&
-        !busy &&
-        photos
-          .filter((photo) => !files.some((file) => file.replaces === photo.id))
-          .map((photo, index) => (
-            <View key={photo.id} style={s.card}>
-              {!!photo.url && (
-                <Preview
-                  name={l("Fotoğraf", "Photo")}
-                  uri={photo.url}
-                  mime="image/jpeg"
-                />
-              )}
-              <Button
-                text={l("Kırp", "Crop")}
-                accessibilityLabel={
-                  l("Fotoğrafı kırp", "Crop photo") + " " + (index + 1)
-                }
-                press={() => void editPhoto(photo.id, photo.storage_key)}
-              />
-            </View>
-          ))}
-      {!db &&
-        !saved &&
-        !busy &&
-        localPhotos
-          .filter(
-            (photo) =>
-              photo.mime.startsWith("image/") &&
-              !files.some((file) => file.replaces === photo.uri),
-          )
-          .map((photo) => (
-            <View style={s.card} key={photo.uri}>
-              <Preview {...photo} />
-              <Button
-                text={l("Kırp", "Crop")}
-                press={() => setCrop({ uri: photo.uri, original: photo.uri })}
-              />
-            </View>
-          ))}
       {crop && (
         <CropPhoto
           uri={crop.uri}
@@ -1066,26 +1027,70 @@ export function Capture({
           save={applyCrop}
         />
       )}
-      {files.map((x, i) => (
-        <View key={x.aid} style={s.card}>
-          <Preview name={x.file.name} uri={x.preview!} mime={x.kind} />
-          {!saved && !busy && x.kind.startsWith("image/") && (
-            <Button
-              text={l("Kırp", "Crop")}
-              press={() => setCrop({ uri: x.preview!, item: x })}
-            />
-          )}
-          {!saved && !busy && (
-            <Button
-              text={l("Kaldır", "Remove")}
-              press={() => {
-                if (!native) URL.revokeObjectURL(x.preview!);
-                attach(files.filter((_, j) => j !== i));
-              }}
-            />
-          )}
-        </View>
-      ))}
+      <AttachmentGallery>
+        {!saved &&
+          !busy &&
+          photos
+            .filter(
+              (photo) => !files.some((file) => file.replaces === photo.id),
+            )
+            .map((photo, index) => (
+              <View key={photo.id} style={s.card}>
+                {!!photo.url && (
+                  <Preview
+                    name={l("Fotoğraf", "Photo")}
+                    uri={photo.url}
+                    mime="image/jpeg"
+                  />
+                )}
+                <Button
+                  text={l("Kırp", "Crop")}
+                  accessibilityLabel={
+                    l("Fotoğrafı kırp", "Crop photo") + " " + (index + 1)
+                  }
+                  press={() => void editPhoto(photo.id, photo.storage_key)}
+                />
+              </View>
+            ))}
+        {!db &&
+          !saved &&
+          !busy &&
+          localPhotos
+            .filter(
+              (photo) =>
+                photo.mime.startsWith("image/") &&
+                !files.some((file) => file.replaces === photo.uri),
+            )
+            .map((photo) => (
+              <View style={s.card} key={photo.uri}>
+                <Preview {...photo} />
+                <Button
+                  text={l("Kırp", "Crop")}
+                  press={() => setCrop({ uri: photo.uri, original: photo.uri })}
+                />
+              </View>
+            ))}
+        {files.map((x, i) => (
+          <View key={x.aid} style={s.card}>
+            <Preview name={x.file.name} uri={x.preview!} mime={x.kind} />
+            {!saved && !busy && x.kind.startsWith("image/") && (
+              <Button
+                text={l("Kırp", "Crop")}
+                press={() => setCrop({ uri: x.preview!, item: x })}
+              />
+            )}
+            {!saved && !busy && (
+              <Button
+                text={l("Kaldır", "Remove")}
+                press={() => {
+                  if (!native) URL.revokeObjectURL(x.preview!);
+                  attach(files.filter((_, j) => j !== i));
+                }}
+              />
+            )}
+          </View>
+        ))}
+      </AttachmentGallery>
       {files.length > 1 && (
         <Text style={s.meta}>
           {l(

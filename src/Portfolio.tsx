@@ -1,3 +1,4 @@
+import { AttachmentGallery } from "./AttachmentGallery";
 import { PrintMemory } from "./PrintMemory";
 import Pencil from "lucide-react-native/icons/pencil";
 import Trash2 from "lucide-react-native/icons/trash-2";
@@ -586,7 +587,12 @@ export function Portfolio({
         }}
       >
         {tab !== 1 && !item && (
-          <View style={[s.between,{justifyContent:"flex-end",paddingBottom:tab===0?10:0}]}>
+          <View
+            style={[
+              s.between,
+              { justifyContent: "flex-end", paddingBottom: tab === 0 ? 10 : 0 },
+            ]}
+          >
             <View style={s.row}>
               {db && id && collection("bell")}
               {!db && (
@@ -937,13 +943,35 @@ export function Portfolio({
                   </Text>
                 </Pressable>
               </View>
-              <View style={{ ...lift, borderRadius: 22, overflow: "hidden" }}>
-                {covers[item.id] ? (
-                  <PostImage uri={covers[item.id]} label={item.title} />
-                ) : videos[item.id]?.length ? null : (
-                  cover(item, 270)
-                )}
-              </View>
+              {db ? (
+                <Attachments
+                  key={item.id}
+                  db={db}
+                  students={[current]}
+                  moment={item}
+                  fallback={
+                    covers[item.id] ? (
+                      <PostImage uri={covers[item.id]} label={item.title} />
+                    ) : videos[item.id]?.length ? null : (
+                      cover(item, 270)
+                    )
+                  }
+                />
+              ) : localFiles[item.id]?.length ? (
+                <AttachmentGallery key={item.id}>
+                  {localFiles[item.id].map((f) => (
+                    <Preview key={f.uri} {...f} />
+                  ))}
+                </AttachmentGallery>
+              ) : (
+                <View style={{ ...lift, borderRadius: 22, overflow: "hidden" }}>
+                  {covers[item.id] ? (
+                    <PostImage uri={covers[item.id]} label={item.title} />
+                  ) : (
+                    cover(item, 270)
+                  )}
+                </View>
+              )}
               <Text style={s.title}>{item.title}</Text>
               <View style={s.wrap}>
                 <Text
@@ -966,10 +994,6 @@ export function Portfolio({
                 {displayDate(item.event_date, tr)} · {chapter(item)}
               </Text>
               <Text style={s.body}>{item.description}</Text>
-              {!db &&
-                localFiles[item.id]
-                  ?.filter((f) => f.uri !== covers[item.id])
-                  .map((f) => <Preview key={f.uri} {...f} />)}
               {!db && <DemoEvidence key={item.id} id={item.id} tr={tr} />}
               {!!item.tags.length && (
                 <View style={s.wrap}>
@@ -1012,15 +1036,6 @@ export function Portfolio({
                   <ArrowUpRight color={c.ink} />
                   <Text style={[s.meta, { flex: 1 }]}>{item.link}</Text>
                 </Pressable>
-              )}
-              {db && (
-                <Attachments
-                  key={item.id}
-                  db={db}
-                  students={[current]}
-                  hasCover={!!covers[item.id]}
-                  moment={item}
-                />
               )}
               <EntryActions>
                 <MemoryHeart
