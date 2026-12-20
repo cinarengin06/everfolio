@@ -806,13 +806,7 @@ export function Portfolio({
                   </View>
                   {!!(x.grade || x.school) && (
                     <Text style={s.body}>
-                      {[
-                        x.grade &&
-                          (/^\d+$/.test(x.grade)
-                            ? displayGrade(x.grade, tr)
-                            : x.grade),
-                        x.school,
-                      ]
+                      {[x.grade && displayGrade(x.grade, tr), x.school]
                         .filter(Boolean)
                         .join(" · ")}
                     </Text>
@@ -1555,7 +1549,7 @@ export function Portfolio({
                       </View>
                       {categoryTabs}
                       <Text style={s.label}>
-                        {l("Yıl ve sınıf", "Year and grade")}
+                        {l("Yıl, yaş ve sınıf", "Year, age and grade")}
                       </Text>
                       <View style={s.wrap}>
                         {["", ...years].map((value) => (

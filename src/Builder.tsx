@@ -1,3 +1,4 @@
+import { GradePicker } from "./GradePicker";
 import Check from "lucide-react-native/icons/check";
 import Eye from "lucide-react-native/icons/eye";
 import Film from "lucide-react-native/icons/film";
@@ -86,14 +87,6 @@ export function Builder({
       .sort()
       .reverse()
       .map((year) => ({ key: "year:" + year, label: year })),
-    ...Array.from(
-      new Set(rows.map((row) => normalizeGrade(row.grade)).filter(Boolean)),
-    )
-      .sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))
-      .map((grade) => ({
-        key: "grade:" + grade,
-        label: displayGrade(grade, tr),
-      })),
   ];
   const visibleRows = rows.filter(
     (row) =>
@@ -583,6 +576,16 @@ export function Builder({
                 </Pressable>
               ))}
             </View>
+          )}
+          {rows.some((row) => normalizeGrade(row.grade)) && (
+            <GradePicker
+              tr={tr}
+              filterOptions={rows.map((row) => row.grade)}
+              value={
+                entryFilter.startsWith("grade:") ? entryFilter.slice(6) : ""
+              }
+              change={(grade) => setEntryFilter(grade ? "grade:" + grade : "")}
+            />
           )}
           {visibleRows.map((x) => (
             <Pressable

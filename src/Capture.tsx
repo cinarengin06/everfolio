@@ -1,3 +1,4 @@
+import { GradePicker } from "./GradePicker";
 import Check from "lucide-react-native/icons/check";
 import X from "lucide-react-native/icons/x";
 import { EntryAction, EntryActions } from "./EntryActions";
@@ -1210,7 +1211,12 @@ export function Capture({
                 tr={tr}
                 change={(date) => set((old) => ({ ...old, date }))}
               />
-              {field("grade", l("Sınıf", "Grade"))}
+              <GradePicker
+                tr={tr}
+                disabled={!!busy}
+                value={v("grade")}
+                change={(grade) => set((old) => ({ ...old, grade }))}
+              />
               {!first && (
                 <>
                   {chips(

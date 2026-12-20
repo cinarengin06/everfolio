@@ -1,3 +1,4 @@
+import { displayGrade } from "./grade";
 import { Account } from "./Account";
 import { useDesign, Button, Loading } from "./design";
 import { withProfile, type ProfileFields } from "./profiles";
@@ -321,7 +322,7 @@ export function Family({
                   {[
                     s.display_name,
                     s.school,
-                    s.grade,
+                    s.grade && displayGrade(s.grade, i18n.language === "tr"),
                     s.archived_at && l("Arşivde", "Archived"),
                   ]
                     .filter(Boolean)

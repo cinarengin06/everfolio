@@ -1,3 +1,4 @@
+import { GradePicker } from "./GradePicker";
 import { useRef, useState } from "react";
 import { View, Text, Image, Platform } from "react-native";
 import * as Picker from "expo-image-picker";
@@ -148,15 +149,9 @@ export function StudentForm({
         onChangeText={rename}
         editable={!busy}
       />
+      <GradePicker value={grade} change={setGrade} tr={tr} disabled={busy} />
       {more ? (
         <>
-          <Field
-            label={l("Sınıfı (varsa)", "Grade (optional)")}
-            maxLength={32}
-            value={grade}
-            onChangeText={setGrade}
-            editable={!busy}
-          />
           <Field
             label={l("Okulu (varsa)", "School (optional)")}
             maxLength={120}
@@ -167,7 +162,7 @@ export function StudentForm({
         </>
       ) : (
         <Button
-          text={l("Sınıf ve okul ekle", "Add grade and school")}
+          text={l("Okul ekle", "Add school")}
           press={() => expand(true)}
         />
       )}
