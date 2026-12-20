@@ -1,3 +1,4 @@
+import { BookMenu } from "./Distribution";
 import { useState } from "react";
 import { Platform, Share } from "react-native";
 import { Asset } from "expo-asset";
@@ -16,6 +17,7 @@ export function ShareMemory({
   db,
   item,
   tr,
+  videos,
   local,
   cover,
   reportError,
@@ -23,6 +25,7 @@ export function ShareMemory({
   db: SupabaseClient<Database> | null;
   item: Moment;
   tr: boolean;
+  videos: Record<string, string[]>;
   local?: Attachment[];
   cover?: string | number;
   reportError: (failed: boolean) => void;
@@ -145,6 +148,17 @@ export function ShareMemory({
       setBusy(false);
     }
   }
+  if (db && item.status === "published")
+    return (
+      <BookMenu
+        db={db}
+        memory={item}
+        videos={videos}
+        tr={tr}
+        sharing={busy}
+        shareFiles={share}
+      />
+    );
   return (
     <EntryAction
       icon={ShareIcon}

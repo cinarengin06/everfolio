@@ -238,6 +238,7 @@ export function PortfolioLibrary({
                 .from("portfolios")
                 .select("*")
                 .eq("student_id", studentId)
+                .is("settings->>memoryShare", null)
                 .order("created_at", { ascending: false })
                 .throwOnError()
             ).data;

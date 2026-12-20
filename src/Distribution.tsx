@@ -95,23 +95,32 @@ export function PublicActions({
     </>
   );
 }
-export function BookMenu({
-  videos,
-  db,
-  book,
-  moments,
-  tr,
-  copy,
-  remove,
-}: {
-  db: DB | null;
+type MenuProps = {
   videos: Record<string, string[]>;
-  book: SavedPortfolio;
-  moments: Moment[];
   tr: boolean;
-  copy: () => Promise<void>;
-  remove: () => Promise<void>;
-}) {
+} & (
+  | {
+      db: DB | null;
+      book: SavedPortfolio;
+      moments: Moment[];
+      copy: () => Promise<void>;
+      remove: () => Promise<void>;
+      memory?: never;
+    }
+  | {
+      db: DB;
+      memory: Moment;
+      shareFiles: () => Promise<void>;
+      sharing: boolean;
+    }
+);
+
+export function BookMenu(props: MenuProps) {
+  const { db, videos, tr } = props;
+  const memory = props.memory;
+  const book = props.memory ? undefined : props.book;
+  const moments = props.memory ? [props.memory] : props.moments;
+  const title = props.memory ? props.memory.title : props.book.title;
   const l = (a: string, b: string) => (tr ? a : b);
   const { s, c } = useDesign();
   const [open, show] = useState(false),
@@ -128,34 +137,73 @@ export function BookMenu({
     fail(false);
     try {
       await fn();
-    } catch {
-      fail(true);
+    } catch (error) {
+      if (!(error instanceof Error && error.name === "AbortError")) fail(true);
     } finally {
       wait(false);
     }
   }
+  // Reuse the private viewer and its deletion cascade, without publishing a card.
+  async function containers(createIfMissing: boolean) {
+    if (!props.memory) return [props.book.id];
+    if (!db) return [];
+    const { data } = await db
+      .from("portfolios")
+      .select("id")
+      .eq("student_id", memory.student_id)
+      .eq("settings->>memoryShare", memory.id)
+      .contains("settings", { ids: [memory.id] })
+      .throwOnError();
+    if (data.length || !createIfMissing) return data.map((row) => row.id);
+    const settings = {
+      memoryShare: memory.id,
+      ids: [memory.id],
+      theme: 0,
+      layout: "story" as const,
+      photos: true,
+      edits: {},
+    };
+    const result = await db
+      .from("portfolios")
+      .insert({
+        student_id: memory.student_id,
+        title: "Everfolio",
+        settings,
+      })
+      .select("id")
+      .single()
+      .throwOnError();
+    return [result.data.id];
+  }
   async function reload() {
     if (!db) return;
+    const owners = await containers(false);
+    if (!owners.length) {
+      set([]);
+      return;
+    }
     await db
       .from("portfolio_links")
       .delete()
-      .eq("portfolio_id", book.id)
+      .in("portfolio_id", owners)
       .lte("expires_at", new Date().toISOString())
       .throwOnError();
     const { data } = await db
       .from("portfolio_links")
       .select("id,expires_at")
-      .eq("portfolio_id", book.id)
+      .in("portfolio_id", owners)
       .gt("expires_at", new Date().toISOString())
       .order("expires_at", { ascending: false })
       .throwOnError();
     set(data);
   }
-  const entries = book.settings.ids.flatMap((id) =>
-    moments
-      .filter((m) => m.id === id && m.status === "published")
-      .map((m) => ({ ...m, ...book.settings.edits[id] })),
-  );
+  const entries = book
+    ? book.settings.ids.flatMap((id) =>
+        moments
+          .filter((m) => m.id === id && m.status === "published")
+          .map((m) => ({ ...m, ...book.settings.edits[id] })),
+      )
+    : moments;
   async function create() {
     if (!db || !entries.length) return;
     const ids = entries.map((r) => r.id);
@@ -172,10 +220,10 @@ export function BookMenu({
       ? await videoCopies(db, ids, videos, 8_000_000)
       : undefined;
     const snapshot = {
-      title: book.title,
-      theme: book.settings.theme,
+      title,
+      theme: book?.settings.theme ?? 0,
       sections: entries.map((r) => ({
-        title: r.title,
+        title: memory ? "" : r.title,
         date: r.event_date,
         text: [r.description, r.tags.map((t) => "#" + t).join(" ")]
           .filter(Boolean)
@@ -184,16 +232,40 @@ export function BookMenu({
         videos: copies?.get(r.id) ?? [],
       })),
     };
+    const [portfolio_id] = await containers(true);
+    if (memory) {
+      await db
+        .from("moments")
+        .select("id")
+        .eq("id", memory.id)
+        .eq("student_id", memory.student_id)
+        .eq("status", "published")
+        .single()
+        .throwOnError();
+    }
     const { data } = await db
       .from("portfolio_links")
       .insert({
-        portfolio_id: book.id,
+        portfolio_id,
         expires_at: new Date(Date.now() + days * 86400000).toISOString(),
         snapshot,
       })
       .select("id,expires_at")
       .single()
       .throwOnError();
+    if (memory) {
+      // A concurrent deletion may have cleared the parent during upload.
+      const parent = await db
+        .from("portfolios")
+        .select("id")
+        .eq("id", portfolio_id)
+        .contains("settings", { ids: [memory.id] })
+        .maybeSingle();
+      if (!parent.data) {
+        await db.from("portfolio_links").delete().eq("id", data.id);
+        throw Error("Memory unavailable");
+      }
+    }
     set((old) => [data, ...old]);
     await send(base + "s/" + data.id);
   }
@@ -208,28 +280,51 @@ export function BookMenu({
   return (
     <>
       <EntryAction
-        icon={More}
-        label={l("Diğer", "More")}
-        hint={l("Yönet ve paylaş", "Manage and share")}
+        icon={memory ? ShareIcon : More}
+        disabled={busy || (!!props.memory && props.sharing)}
+        label={memory ? l("Paylaş", "Share") : l("Diğer", "More")}
+        hint={
+          memory
+            ? l("Anıyı paylaş", "Share memory")
+            : l("Yönet ve paylaş", "Manage and share")
+        }
         run={() => {
           show(true);
           void run(reload);
         }}
       />
       <Sheet open={open} close={close}>
-        <Text style={s.heading}>{book.title}</Text>
+        <Text style={s.heading}>{title}</Text>
+        {props.memory && (
+          <Button
+            icon={ShareIcon}
+            disabled={busy || props.sharing}
+            text={l("Orijinal dosyalarla paylaş", "Share with original files")}
+            press={() => {
+              close();
+              setTimeout(() => void props.shareFiles(), 350);
+            }}
+          />
+        )}
         {db && (
           <>
             <Text style={s.label}>{l("Özel bağlantı", "Private link")}</Text>
             <Text style={s.body}>
-              {l(
-                "Bağlantıyı alan herkes seçilen anıların yayınlanmış metinlerini görebilir. Kopya keşfette görünmez. Sonraki düzenlemeler bu kopyayı değiştirmez.",
-                "Anyone with the link can see the selected published entries. This snapshot is unlisted and will not reflect later edits.",
-              )}
+              {memory
+                ? l(
+                    "Bağlantıyı alan herkes uygulama yüklemeden anının başlığını, tarihini, açıklamasını, etiketlerini ve seçtiğin medyayı görebilir. Sonraki düzenlemeler bu kopyayı değiştirmez.",
+                    "Anyone with the link can view the title, date, description, tags and selected media without the app. Later edits will not change this copy.",
+                  )
+                : l(
+                    "Bağlantıyı alan herkes seçilen anıların yayınlanmış metinlerini görebilir. Kopya keşfette görünmez. Sonraki düzenlemeler bu kopyayı değiştirmez.",
+                    "Anyone with the link can see the selected published entries. This snapshot is unlisted and will not reflect later edits.",
+                  )}
             </Text>
-            <Text style={s.meta}>
-              {entries.map((x) => x.title).join(" · ")}
-            </Text>
+            {!memory && (
+              <Text style={s.meta}>
+                {entries.map((x) => x.title).join(" · ")}
+              </Text>
+            )}
             <View style={s.wrap}>
               {[1, 7, 30].map((n) => (
                 <Button
@@ -254,15 +349,17 @@ export function BookMenu({
                 press={() => includeClips(!clips)}
               />
             )}
-            {book.settings.photos && (
+            {(memory || book?.settings.photos) && (
               <Button
                 disabled={busy}
                 text={
                   (photos ? "☑ " : "☐ ") +
-                  l(
-                    "Seçili anıların tüm fotoğraflarını da ekle",
-                    "Include all photos of selected entries",
-                  )
+                  (memory
+                    ? l("Fotoğrafları ekle", "Include photos")
+                    : l(
+                        "Seçili anıların tüm fotoğraflarını da ekle",
+                        "Include all photos of selected entries",
+                      ))
                 }
                 press={() => include(!photos)}
               />
@@ -312,32 +409,34 @@ export function BookMenu({
             ))}
           </>
         )}
-        <EntryActions>
-          <EntryAction
-            icon={Copy}
+        {!props.memory && (
+          <EntryActions>
+            <EntryAction
+              icon={Copy}
 
-            disabled={busy}
-            label={l("Kopyala", "Duplicate")}
-            run={() =>
-              void run(async () => {
-                await copy();
-                show(false);
-              })
-            }
-          />
-          <EntryAction
-            icon={Trash}
-            danger
+              disabled={busy}
+              label={l("Kopyala", "Duplicate")}
+              run={() =>
+                void run(async () => {
+                  await props.copy();
+                  show(false);
+                })
+              }
+            />
+            <EntryAction
+              icon={Trash}
+              danger
 
-            disabled={busy}
-            label={
-              deleting
-                ? l("Kalıcı olarak sil", "Permanently delete")
-                : l("Portfolyoyu sil", "Delete portfolio")
-            }
-            run={() => (deleting ? void run(remove) : ask(true))}
-          />
-        </EntryActions>
+              disabled={busy}
+              label={
+                deleting
+                  ? l("Kalıcı olarak sil", "Permanently delete")
+                  : l("Portfolyoyu sil", "Delete portfolio")
+              }
+              run={() => (deleting ? void run(props.remove) : ask(true))}
+            />
+          </EntryActions>
+        )}
         {deleting && (
           <Text style={{ color: c.danger }}>
             {l(

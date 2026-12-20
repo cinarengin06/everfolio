@@ -1086,6 +1086,7 @@ export function Portfolio({
                   reportError={setPrintProblem}
                 />
                 <ShareMemory
+                  videos={videos}
                   key={"share-" + item.id}
                   db={db}
                   item={item}
