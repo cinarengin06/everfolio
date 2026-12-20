@@ -1,3 +1,7 @@
+import { ProfileRow } from "./ProfileMenu";
+import Download from "lucide-react-native/icons/download";
+import Chart from "lucide-react-native/icons/chart-no-axes-column";
+import Messages from "lucide-react-native/icons/messages-square";
 import Heart from "lucide-react-native/icons/heart";
 import Undo2 from "lucide-react-native/icons/undo-2";
 import { favoriteKey, isFavorite, setFavorite } from "./favoriteStore";
@@ -31,11 +35,14 @@ export function ArchiveButton({
   const busy = n >= 0;
   return (
     <>
-      <Button
-        text={tr ? "Arşivi indir · ZIP" : "Download archive · ZIP"}
-        disabled={!rows.length}
-        press={() => show(true)}
-      />
+      {!!rows.length && (
+        <ProfileRow
+          icon={Download}
+          label={tr ? "Arşivi indir" : "Download archive"}
+          value="ZIP"
+          press={() => show(true)}
+        />
+      )}
       <Sheet
         open={open}
         close={() => {
@@ -338,10 +345,20 @@ export function Collections({
           )}
         </Pressable>
       ) : (
-        <View style={s.wrap}>
-          <Button text={titles.summary} press={() => open("summary")} />
-          {db && <Button text={titles.family} press={() => open("family")} />}
-        </View>
+        <>
+          <ProfileRow
+            icon={Chart}
+            label={titles.summary}
+            press={() => open("summary")}
+          />
+          {db && (
+            <ProfileRow
+              icon={Messages}
+              label={titles.family}
+              press={() => open("family")}
+            />
+          )}
+        </>
       )}
       <Sheet open={!!panel} close={() => open("")}>
         <Text style={s.heading}>{titles[panel]}</Text>

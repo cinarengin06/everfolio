@@ -1,3 +1,5 @@
+import { ProfileGroup, ProfileSection } from "./ProfileMenu";
+import Users from "lucide-react-native/icons/users";
 import { displayGrade } from "./grade";
 import { Account } from "./Account";
 import { useDesign, Button, Loading } from "./design";
@@ -272,6 +274,14 @@ export function Family({
       writable={!!canWrite}
       owner={owner}
       exit={exit}
+      account={
+        <Account
+          db={db}
+          uid={uid}
+          families={groups.map((g) => g.id)}
+          exit={exit}
+        />
+      }
       authError={authError}
     >
       {!group && !busy && !error && !mode && (
@@ -283,182 +293,195 @@ export function Family({
           }}
         />
       )}
-      {groups.length > 1 && (
-        <View style={styles.row}>
-          {groups.map((g) =>
-            button(
-              g.name,
-              () => {
-                reset();
-                select(g.id);
-              },
-              id === g.id,
-              g.id,
-            ),
-          )}
-        </View>
-      )}
-      {group && (
-        <View style={styles.card}>
-          <Text style={styles.heading}>
-            {group.name} · {role(group.role)}
-          </Text>
-          {!group.students.some((s) => !s.archived_at) && (
-            <Text style={styles.text}>{t("empty")}</Text>
-          )}
-          {canWrite &&
-            group.students.length > 0 &&
-            button(
-              manage
-                ? l("Kapat", "Close")
-                : l("Arşivle veya geri al", "Archive or restore"),
-              () => toggleManage(!manage),
-            )}
-          {canWrite &&
-            manage &&
-            group.students.map((s) => (
-              <View key={s.id} style={styles.row}>
-                <Text style={[styles.text, { flexGrow: 1, flexShrink: 1 }]}>
-                  {[
-                    s.display_name,
-                    s.school,
-                    s.grade && displayGrade(s.grade, i18n.language === "tr"),
-                    s.archived_at && l("Arşivde", "Archived"),
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </Text>
-                {canWrite &&
-                  button(
-                    s.archived_at
-                      ? l("Geri al", "Restore")
-                      : l("Arşivle", "Archive"),
-                    () =>
-                      run(async () => {
-                        await db
-                          .from("students")
-                          .update({
-                            archived_at: s.archived_at
-                              ? null
-                              : new Date().toISOString(),
-                          })
-                          .eq("id", s.id)
-                          .select("id")
-                          .single()
-                          .throwOnError();
-                      }),
-                  )}
-              </View>
-            ))}
-        </View>
-      )}
-      {owner && (
-        <View style={styles.card}>
-          <Text style={styles.heading}>
-            {l("Aile erişimi", "Family access")}
-          </Text>
-          {group.invites.map((i) => (
-            <View key={i.id}>
-              <Text style={styles.text}>
-                {i.label} · {role(i.role)} ·{" "}
-                {i.used_at
-                  ? l("Aktif", "Active")
-                  : Date.parse(i.expires_at) <= asOf
-                    ? l("Süresi doldu", "Expired")
-                    : l("Bekliyor", "Pending")}
-              </Text>
-              {confirm === i.id ? (
-                <View style={styles.row}>
-                  {button(
-                    l("Onayla", "Confirm"),
-                    () =>
-                      run(async () => {
-                        await db
-                          .rpc("cancel_access", { invite_id: i.id })
-                          .throwOnError();
-                      }),
-                    true,
-                  )}
-                  {button(l("Vazgeç", "Cancel"), () => ask(""))}
-                </View>
-              ) : (
+      <ProfileGroup>
+        <ProfileSection
+          icon={Users}
+          label={l("Aile yönetimi", "Manage family")}
+          value={group?.name}
+        >
+          {groups.length > 1 && (
+            <View style={styles.row}>
+              {groups.map((g) =>
                 button(
-                  i.used_at
-                    ? l("Erişimi kaldır", "Revoke access")
-                    : l("Daveti iptal et", "Cancel invitation"),
-                  () => ask(i.id),
-                )
+                  g.name,
+                  () => {
+                    reset();
+                    select(g.id);
+                  },
+                  id === g.id,
+                  g.id,
+                ),
               )}
             </View>
-          ))}
-          {button(l("+ Yetişkin davet et", "+ Invite an adult"), () =>
-            reset("invite"),
           )}
-        </View>
-      )}
-      {token && (
-        <View style={styles.card}>
-          <Text style={styles.text}>
-            {l(
-              "Bu tek kullanımlık kodu kopyalayıp davet ettiğiniz kişiye özel olarak gönderin. 48 saat geçerlidir.",
-              "Copy and share this single-use code privately with the invited adult. Valid for 48 hours.",
-            )}
-          </Text>
-          <Text selectable style={styles.heading}>
-            {token}
-          </Text>
-          {button(l("Kapat", "Close"), () => give(""))}
-        </View>
-      )}
-      {!mode && !busy && (
-        <View style={styles.row}>
-          {group &&
-            button(
-              l("Aile oluştur", "Create family"),
-              () => reset("create"),
-              !group,
-            )}
-          {button(l("Davet koduyla katıl", "Join with code"), () =>
-            reset("join"),
+          {group && (
+            <View style={styles.card}>
+              <Text style={styles.heading}>
+                {group.name} · {role(group.role)}
+              </Text>
+              {!group.students.some((s) => !s.archived_at) && (
+                <Text style={styles.text}>{t("empty")}</Text>
+              )}
+              {canWrite &&
+                group.students.length > 0 &&
+                button(
+                  manage
+                    ? l("Kapat", "Close")
+                    : l("Arşivle veya geri al", "Archive or restore"),
+                  () => toggleManage(!manage),
+                )}
+              {canWrite &&
+                manage &&
+                group.students.map((s) => (
+                  <View key={s.id} style={styles.row}>
+                    <Text style={[styles.text, { flexGrow: 1, flexShrink: 1 }]}>
+                      {[
+                        s.display_name,
+                        s.school,
+                        s.grade &&
+                          displayGrade(s.grade, i18n.language === "tr"),
+                        s.archived_at && l("Arşivde", "Archived"),
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </Text>
+                    {canWrite &&
+                      button(
+                        s.archived_at
+                          ? l("Geri al", "Restore")
+                          : l("Arşivle", "Archive"),
+                        () =>
+                          run(async () => {
+                            await db
+                              .from("students")
+                              .update({
+                                archived_at: s.archived_at
+                                  ? null
+                                  : new Date().toISOString(),
+                              })
+                              .eq("id", s.id)
+                              .select("id")
+                              .single()
+                              .throwOnError();
+                          }),
+                      )}
+                  </View>
+                ))}
+            </View>
           )}
-        </View>
-      )}
-      {mode !== "" && (
-        <View style={styles.card}>
-          {mode === "create" && input("name", l("Aile adı", "Family name"))}
-          {mode === "join" && input("code", l("Davet kodu", "Invitation code"))}
-          {mode === "invite" && (
-            <>
-              {input("name", l("Davetlinin adı", "Invitee name"))}
-              {input("email", l("Davetlinin e-postası", "Invitee email"), 254)}
-              <View style={styles.row}>
-                {button(role("viewer"), () => edit(false), !editor)}
-                {button(role("editor"), () => edit(true), editor)}
-              </View>
-            </>
+          {owner && (
+            <View style={styles.card}>
+              <Text style={styles.heading}>
+                {l("Aile erişimi", "Family access")}
+              </Text>
+              {group.invites.map((i) => (
+                <View key={i.id}>
+                  <Text style={styles.text}>
+                    {i.label} · {role(i.role)} ·{" "}
+                    {i.used_at
+                      ? l("Aktif", "Active")
+                      : Date.parse(i.expires_at) <= asOf
+                        ? l("Süresi doldu", "Expired")
+                        : l("Bekliyor", "Pending")}
+                  </Text>
+                  {confirm === i.id ? (
+                    <View style={styles.row}>
+                      {button(
+                        l("Onayla", "Confirm"),
+                        () =>
+                          run(async () => {
+                            await db
+                              .rpc("cancel_access", { invite_id: i.id })
+                              .throwOnError();
+                          }),
+                        true,
+                      )}
+                      {button(l("Vazgeç", "Cancel"), () => ask(""))}
+                    </View>
+                  ) : (
+                    button(
+                      i.used_at
+                        ? l("Erişimi kaldır", "Revoke access")
+                        : l("Daveti iptal et", "Cancel invitation"),
+                      () => ask(i.id),
+                    )
+                  )}
+                </View>
+              ))}
+              {button(l("+ Yetişkin davet et", "+ Invite an adult"), () =>
+                reset("invite"),
+              )}
+            </View>
           )}
-          {button(
-            mode === "invite"
-              ? l("Kod oluştur", "Generate code")
-              : mode === "join"
-                ? l("Katıl", "Join")
-                : l("Kaydet", "Save"),
-            save,
-            true,
+          {token && (
+            <View style={styles.card}>
+              <Text style={styles.text}>
+                {l(
+                  "Bu tek kullanımlık kodu kopyalayıp davet ettiğiniz kişiye özel olarak gönderin. 48 saat geçerlidir.",
+                  "Copy and share this single-use code privately with the invited adult. Valid for 48 hours.",
+                )}
+              </Text>
+              <Text selectable style={styles.heading}>
+                {token}
+              </Text>
+              {button(l("Kapat", "Close"), () => give(""))}
+            </View>
           )}
-          {button(l("Vazgeç", "Cancel"), () => reset())}
-        </View>
-      )}
+          {!mode && !busy && (
+            <View style={styles.row}>
+              {group &&
+                button(
+                  l("Aile oluştur", "Create family"),
+                  () => reset("create"),
+                  !group,
+                )}
+              {button(l("Davet koduyla katıl", "Join with code"), () =>
+                reset("join"),
+              )}
+            </View>
+          )}
+          {mode !== "" && (
+            <View style={styles.card}>
+              {mode === "create" && input("name", l("Aile adı", "Family name"))}
+              {mode === "join" &&
+                input("code", l("Davet kodu", "Invitation code"))}
+              {mode === "invite" && (
+                <>
+                  {input("name", l("Davetlinin adı", "Invitee name"))}
+                  {input(
+                    "email",
+                    l("Davetlinin e-postası", "Invitee email"),
+                    254,
+                  )}
+                  <View style={styles.row}>
+                    {button(role("viewer"), () => edit(false), !editor)}
+                    {button(role("editor"), () => edit(true), editor)}
+                  </View>
+                </>
+              )}
+              {button(
+                mode === "invite"
+                  ? l("Kod oluştur", "Generate code")
+                  : mode === "join"
+                    ? l("Katıl", "Join")
+                    : l("Kaydet", "Save"),
+                save,
+                true,
+              )}
+              {button(l("Vazgeç", "Cancel"), () => reset())}
+            </View>
+          )}
+          {group || error
+            ? button(l("Yenile", "Refresh"), () => run(async () => {}))
+            : null}
+        </ProfileSection>
+      </ProfileGroup>
       {busy && <Loading label={l("Yükleniyor…", "Loading…")} />}
       {error && (
         <Text accessibilityRole="alert" style={{ color: c.danger }}>
           {t("error")}
         </Text>
       )}
-      {group || error
-        ? button(l("Yenile", "Refresh"), () => run(async () => {}))
-        : null}
-      <Account db={db} uid={uid} families={groups.map(g => g.id)} exit={exit} />
     </Portfolio>
   );
 }

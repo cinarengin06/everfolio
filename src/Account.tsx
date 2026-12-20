@@ -1,3 +1,6 @@
+import { ProfileSection, ProfileRow } from "./ProfileMenu";
+import Shield from "lucide-react-native/icons/shield-check";
+import Trash from "lucide-react-native/icons/trash-2";
 import { useState } from "react";
 import { Linking, Platform, Text, TextInput, View } from "react-native";
 import * as secure from "expo-secure-store";
@@ -108,10 +111,15 @@ export function Account({
     }
   }
   return (
-    <View style={s.card}>
+    <ProfileSection
+      icon={Shield}
+      label={l("Hesap ve gizlilik", "Account and privacy")}
+    >
       <LegalLinks />
-      <Button
-        text={l("Hesabımı sil", "Delete my account")}
+      <ProfileRow
+        danger
+        icon={Trash}
+        label={l("Hesabımı sil", "Delete my account")}
         press={() => show(true)}
       />
       <Sheet open={open} close={close}>
@@ -180,6 +188,6 @@ export function Account({
           </>
         )}
       </Sheet>
-    </View>
+    </ProfileSection>
   );
 }

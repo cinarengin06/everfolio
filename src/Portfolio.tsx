@@ -1,3 +1,11 @@
+import { ProfileGroup, ProfileRow } from "./ProfileMenu";
+import LogOut from "lucide-react-native/icons/log-out";
+import Languages from "lucide-react-native/icons/languages";
+import Play from "lucide-react-native/icons/circle-play";
+import Sun from "lucide-react-native/icons/sun";
+import Moon from "lucide-react-native/icons/moon";
+import Monitor from "lucide-react-native/icons/monitor";
+import UserPlus from "lucide-react-native/icons/user-plus";
 import { useVideoPosters } from "./useVideoPosters";
 import { AttachmentGallery } from "./AttachmentGallery";
 import { PrintMemory } from "./PrintMemory";
@@ -156,6 +164,7 @@ type Props = {
   writable: boolean;
   uid: string;
   exit: () => void;
+  account?: ReactNode;
   children?: ReactNode;
   authError?: string;
   owner?: boolean;
@@ -168,6 +177,7 @@ export function Portfolio({
   uid,
   exit,
   children,
+  account,
   authError,
   owner,
 }: Props) {
@@ -219,8 +229,8 @@ export function Portfolio({
   const [printProblem, setPrintProblem] = useState(false);
   const [captureActive, retain] = useState(false);
   const labels = tr
-    ? ["Ana Sayfa", "Hikâyem", "Ekle", "Portfolyo", "Profil"]
-    : ["Home", "Timeline", "Add", "Portfolio", "Profile"];
+    ? ["Ana Sayfa", "Hikâyem", "Ekle", "Portfolyom", "Profil"]
+    : ["Home", "Timeline", "Add", "My Portfolio", "Profile"];
   const { width: screenWidth } = useWindowDimensions();
   const icons = [House, BookOpen, CirclePlus, Layers, CircleUserRound];
   const all = db
@@ -540,7 +550,7 @@ export function Portfolio({
           [Trophy, l("Başarılar", "Certificates"), "certificate"],
           [FlaskConical, l("Projeler", "Projects"), "project"],
           [Volleyball, l("Etkinlikler", "Activities"), "activity"],
-          [Layers, l("Portfolyo", "Portfolio"), "portfolio"],
+          [Layers, l("Portfolyom", "My Portfolio"), "portfolio"],
         ] as const
       ).map(([Icon, label, key], i) => (
         <Tile
@@ -586,7 +596,7 @@ export function Portfolio({
           alignSelf: "center",
         }}
       >
-        {tab !== 1 && tab !== 2 && tab !== 3 && !item && (
+        {tab === 0 && !item && (
           <View style={[s.between, { justifyContent: "flex-end", gap: 8 }]}>
             {tab === 0 && !!firstName && (
               <Pressable
@@ -736,7 +746,12 @@ export function Portfolio({
             />
           ) : tab === 4 ? (
             <>
-              {id && <Text style={s.title}>{labels[4]}</Text>}
+              {id && (
+                <View style={s.between}>
+                  <Text style={s.title}>{labels[4]}</Text>
+                  {db && collection("bell")}
+                </View>
+              )}
               {!db && (
                 <Text style={s.body}>
                   {l(
@@ -745,112 +760,153 @@ export function Portfolio({
                   )}
                 </Text>
               )}
-              {students.map((x) => (
-                <View
-                  key={x.id}
-                  style={[
-                    s.card,
-                    id === x.id && {
-                      borderColor: tokens.coral,
-                      borderWidth: 1.5,
-                    },
-                  ]}
-                >
-                  <Text style={[s.meta, { color: c.accent }]}>
-                    {id === x.id
-                      ? l("Aktif öğrenci", "Active student")
-                      : l("Öğrenci", "Student")}
-                  </Text>
-                  <View style={s.row}>
-                    {!x.photo_jpeg && (
-                      <View
-                        style={{
-                          width: 64,
-                          height: 64,
-                          backgroundColor: c.soft,
-                          borderRadius: 32,
-                          alignItems: "center",
-                          justifyContent: "center",
-                        }}
-                      >
-                        <Text style={s.title}>
-                          {x.display_name.slice(0, 1)}
-                        </Text>
-                      </View>
-                    )}
-                    {x.photo_jpeg && (
-                      <Image
-                        accessibilityLabel={l(
-                          "Profil fotoğrafı",
-                          "Profile photo",
-                        )}
-                        source={{
-                          uri: "data:image/jpeg;base64," + x.photo_jpeg,
-                        }}
-                        style={{ width: 72, height: 72, borderRadius: 36 }}
-                      />
-                    )}
-                    <Text style={[s.heading, { flex: 1 }]}>
-                      {x.display_name}
-                    </Text>
-                  </View>
-                  {!!(x.grade || x.school) && (
-                    <Text style={s.body}>
-                      {[x.grade && displayGrade(x.grade, tr), x.school]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </Text>
-                  )}
-                  <View style={s.wrap}>
-                    <Button
-                      text={l("Hikâyeyi aç", "Open story")}
-                      primary={id === x.id}
+              {(!!students.length || writable) && (
+                <ProfileGroup>
+                  {[...students]
+                    .sort((a, b) => Number(b.id === id) - Number(a.id === id))
+                    .map((x) => {
+                      const active = x.id === id;
+                      return (
+                        <View
+                          key={x.id}
+                          style={[
+                            s.row,
+                            {
+                              padding: 10,
+                              borderRadius: 16,
+                              marginHorizontal: 3,
+                              backgroundColor: active ? c.soft : "transparent",
+                            },
+                          ]}
+                        >
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityState={{ selected: active }}
+                            accessibilityLabel={
+                              x.display_name +
+                              ", " +
+                              l("Hikâyeyi aç", "Open story")
+                            }
+                            style={[s.row, { flex: 1 }]}
+                            onPress={() => {
+                              selectStudent(x);
+                              go(0);
+                            }}
+                          >
+                            {x.photo_jpeg ? (
+                              <Image
+                                source={{
+                                  uri: "data:image/jpeg;base64," + x.photo_jpeg,
+                                }}
+                                style={{
+                                  width: 54,
+                                  height: 54,
+                                  borderRadius: 27,
+                                }}
+                              />
+                            ) : (
+                              <View
+                                style={{
+                                  width: 54,
+                                  height: 54,
+                                  borderRadius: 27,
+                                  backgroundColor: active ? c.card : c.soft,
+                                  alignItems: "center",
+                                  justifyContent: "center",
+                                }}
+                              >
+                                <Text style={[s.heading, { color: c.accent }]}>
+                                  {x.display_name.slice(0, 1)}
+                                </Text>
+                              </View>
+                            )}
+                            <View style={{ flex: 1, gap: 2 }}>
+                              <Text
+                                style={
+                                  active
+                                    ? [s.heading, { fontSize: 19 }]
+                                    : s.label
+                                }
+                              >
+                                {x.display_name}
+                              </Text>
+                              {!!(x.grade || x.school) && (
+                                <Text style={s.meta}>
+                                  {[
+                                    x.grade && displayGrade(x.grade, tr),
+                                    x.school,
+                                  ]
+                                    .filter(Boolean)
+                                    .join(" · ")}
+                                </Text>
+                              )}
+                              <View style={[s.row, { gap: 4 }]}>
+                                <BookOpen size={14} color={c.accent} />
+                                <Text
+                                  style={[
+                                    s.meta,
+                                    { color: c.accent, flexShrink: 1 },
+                                  ]}
+                                >
+                                  {l("Hikâyeyi aç", "Open story")}
+                                </Text>
+                              </View>
+                            </View>
+                          </Pressable>
+                          {writable && (
+                            <Pressable
+                              accessibilityRole="button"
+                              accessibilityLabel={
+                                x.display_name +
+                                ", " +
+                                l("Profili düzenle", "Edit profile")
+                              }
+                              onPress={() => {
+                                setProfile(x);
+                                top();
+                              }}
+                              style={{
+                                width: 44,
+                                height: 44,
+                                justifyContent: "center",
+                                alignItems: "center",
+                                borderRadius: 22,
+                                backgroundColor: active ? c.card : c.soft,
+                              }}
+                            >
+                              <Pencil size={18} color={c.accent} />
+                            </Pressable>
+                          )}
+                        </View>
+                      );
+                    })}
+                  {writable && (
+                    <ProfileRow
+                      icon={UserPlus}
+                      label={l("Öğrenci ekle", "Add student")}
                       press={() => {
-                        selectStudent(x);
-                        go(0);
+                        setProfile("new");
+                        top();
                       }}
                     />
-                    {writable && (
-                      <Button
-                        text={l(
-                          "Profil ve fotoğrafı düzenle",
-                          "Edit profile and photo",
-                        )}
-                        press={() => {
-                          setProfile(x);
-                          top();
-                        }}
-                      />
-                    )}
-                  </View>
-                </View>
-              ))}
-              {writable && (
-                <Button
-                  text={l("Öğrenci ekle", "Add student")}
-                  primary={!students.length}
-                  press={() => {
-                    setProfile("new");
-                    top();
-                  }}
-                />
+                  )}
+                </ProfileGroup>
               )}
-              {db && current && !!complete.length && !state && (
-                <ArchiveButton
-                  key={current.id}
-                  db={db}
-                  rows={complete}
-                  tr={tr}
-                  name={current.display_name}
-                />
+              {current && (
+                <ProfileGroup>
+                  {collection("profile")}
+                  {db && current && !!complete.length && !state && (
+                    <ArchiveButton
+                      key={current.id}
+                      db={db}
+                      rows={complete}
+                      tr={tr}
+                      name={current.display_name}
+                    />
+                  )}
+                </ProfileGroup>
               )}
               {children}
-              {current && (
-                <Button
-                  text={l("Tanıtımı tekrar izle", "Replay introduction")}
-                  press={() => showTour(true)}
-                />
-              )}
               {tour && (
                 <Modal
                   visible
@@ -860,74 +916,92 @@ export function Portfolio({
                   <Welcome finish={() => showTour(false)} />
                 </Modal>
               )}
-              {current && collection("profile")}
+
               {current && (
                 <>
-                  <View style={s.card}>
-                    <Text style={s.heading}>{l("Ayarlar", "Settings")}</Text>
-                    <Text style={s.label}>{l("Görünüm", "Appearance")}</Text>
-                    <View accessibilityRole="radiogroup" style={s.wrap}>
-                      {modes.map((mode, i) => {
-                        const active = theme.mode === mode;
-                        const label = (
-                          tr
-                            ? ["Açık", "Koyu", "Sistem"]
-                            : ["Light", "Dark", "System"]
-                        )[i];
-                        return (
-                          <Pressable
-                            key={mode}
-                            accessibilityRole="radio"
-                            accessibilityLabel={label}
-                            accessibilityState={{ checked: active }}
-                            disabled={theme.saving || !theme.ready}
-                            onPress={() => theme.choose(mode)}
-                            style={{
-                              flexGrow: 1,
-                              minHeight: 46,
-                              justifyContent: "center",
-                              alignItems: "center",
-                              paddingHorizontal: 10,
-                              borderRadius: 16,
-                              backgroundColor: active ? c.ink : c.soft,
-                            }}
-                          >
-                            <Text
-                              style={[
-                                s.label,
-                                { color: active ? c.bg : c.ink },
-                              ]}
+                  <ProfileGroup>
+                    <View
+                      style={{ paddingHorizontal: 12, paddingTop: 10, gap: 10 }}
+                    >
+                      <Text style={s.label}>{l("Görünüm", "Appearance")}</Text>
+                      <View accessibilityRole="radiogroup" style={s.wrap}>
+                        {modes.map((mode, i) => {
+                          const active = theme.mode === mode;
+                          const Icon = [Sun, Moon, Monitor][i];
+                          const label = (
+                            tr
+                              ? ["Açık", "Koyu", "Sistem"]
+                              : ["Light", "Dark", "System"]
+                          )[i];
+                          return (
+                            <Pressable
+                              key={mode}
+                              accessibilityRole="radio"
+                              accessibilityLabel={label}
+                              accessibilityState={{ checked: active }}
+                              disabled={theme.saving || !theme.ready}
+                              onPress={() => theme.choose(mode)}
+                              style={{
+                                flexGrow: 1,
+                                minHeight: 46,
+                                justifyContent: "center",
+                                alignItems: "center",
+                                paddingHorizontal: 10,
+                                borderRadius: 16,
+                                backgroundColor: active ? c.accent : c.soft,
+                                flexDirection: "row",
+                                gap: 5,
+                              }}
                             >
-                              {active ? "✓ " : ""}
-                              {label}
-                            </Text>
-                          </Pressable>
-                        );
-                      })}
+                              <Icon size={16} color={active ? c.bg : c.ink} />
+                              <Text
+                                style={[
+                                  s.label,
+                                  { color: active ? c.bg : c.ink },
+                                ]}
+                              >
+                                {label}
+                              </Text>
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+                      {theme.failed && (
+                        <Text
+                          accessibilityRole="alert"
+                          style={{ color: c.danger }}
+                        >
+                          {l(
+                            "Tema tercihine erişilemedi. Tekrar seçin.",
+                            "Unable to access your theme preference. Select it again.",
+                          )}
+                        </Text>
+                      )}
                     </View>
-                    {theme.failed && (
-                      <Text
-                        accessibilityRole="alert"
-                        style={{ color: c.danger }}
-                      >
-                        {l(
-                          "Tema tercihine erişilemedi. Tekrar seçin.",
-                          "Unable to access your theme preference. Select it again.",
-                        )}
-                      </Text>
-                    )}
-                  </View>
-                  <Button
-                    text={tr ? "English" : "Türkçe"}
-                    press={() => void i18n.changeLanguage(tr ? "en" : "tr")}
-                  />
+                    <ProfileRow
+                      icon={Languages}
+                      label={l("Dil", "Language")}
+                      value={tr ? "Türkçe" : "English"}
+                      press={() => void i18n.changeLanguage(tr ? "en" : "tr")}
+                    />
+                    <ProfileRow
+                      icon={Play}
+                      label={l("Tanıtımı tekrar izle", "Replay introduction")}
+                      press={() => showTour(true)}
+                    />
+                  </ProfileGroup>
                 </>
               )}
               {!!authError && <Text style={s.body}>{t(authError)}</Text>}
-              <Button
-                text={db ? t("exit") : l("Girişe dön", "Sign in")}
-                press={exit}
-              />
+              <ProfileGroup>
+                {account}
+                <ProfileRow
+                  danger
+                  icon={LogOut}
+                  label={db ? t("exit") : l("Girişe dön", "Sign in")}
+                  press={exit}
+                />
+              </ProfileGroup>
             </>
           ) : tab === 2 ? null : state === "error" ? (
             <>
@@ -953,7 +1027,7 @@ export function Portfolio({
                   <ArrowLeft size={19} color={c.ink} />
                   <Text style={s.label}>
                     {tab === 3 && portfolioSection === "favorites"
-                      ? l("Favoriler", "Favorites")
+                      ? l("Favorilerim", "My Favorites")
                       : labels[tab]}
                   </Text>
                 </Pressable>
@@ -1430,7 +1504,7 @@ export function Portfolio({
             <>
               {tab === 3 && (
                 <View style={s.between}>
-                  <Text style={s.title}>{l("Portfolyolar", "Portfolios")}</Text>
+                  <Text style={s.title}>{l("Portfolyom", "My Portfolio")}</Text>
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={l(
@@ -1811,6 +1885,9 @@ export function Portfolio({
               </View>
               {
                 <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.75}
                   style={{
                     color: i === tab ? c.accent : c.ink,
                     textAlign: "center",

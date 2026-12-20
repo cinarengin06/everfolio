@@ -518,7 +518,7 @@ export function PortfolioLibrary({
                 }
               }}
               style={({ pressed }) => ({
-                flex: 1,
+                flex: next === "mine" ? 0.75 : next === "shared" ? 1.2 : 1.05,
                 minHeight: 44,
                 alignItems: "center",
                 justifyContent: "center",
@@ -528,6 +528,9 @@ export function PortfolioLibrary({
               })}
             >
               <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.8}
                 style={[
                   s.label,
                   {
@@ -538,10 +541,10 @@ export function PortfolioLibrary({
                 ]}
               >
                 {next === "shared"
-                  ? l("Paylaşılanlar", "Shared")
+                  ? l("Herkese Açık", "Public")
                   : next === "favorites"
-                    ? l("Favoriler", "Favorites")
-                    : l("Benimkiler", "Mine")}
+                    ? l("Favorilerim", "My Favorites")
+                    : l("Özel", "Private")}
               </Text>
             </Pressable>
           );
@@ -589,7 +592,10 @@ export function PortfolioLibrary({
       {feed ? (
         <View style={s.stack}>
           <Field
-            label={l("Paylaşılanlarda keşfet", "Discover portfolios")}
+            label={l(
+              "Herkese açık portfolyoları keşfet",
+              "Discover portfolios",
+            )}
             value={discovery}
             onChangeText={search}
             placeholder={l("Başlığa göre ara", "Search by title")}
@@ -1096,7 +1102,7 @@ export function PortfolioLibrary({
             >
               <Button
                 icon={ArrowLeft}
-                text={l("Paylaşılanlar", "Shared")}
+                text={l("Herkese Açık", "Public")}
                 press={close}
               />
             </View>
