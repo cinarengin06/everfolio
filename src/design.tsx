@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useTheme } from "./theme";
 import {
   Image,
@@ -200,6 +201,7 @@ export function Sheet({
   children: ReactNode;
 }) {
   const { s } = useDesign();
+  const tr = useTranslation().i18n.language === "tr";
   return (
     <Modal
       transparent
@@ -214,6 +216,12 @@ export function Sheet({
           backgroundColor: "#10172488",
         }}
       >
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={tr ? "Menüyü kapat" : "Close menu"}
+          onPress={close}
+          style={StyleSheet.absoluteFill}
+        />
         <ScrollView
           keyboardShouldPersistTaps="handled"
           automaticallyAdjustKeyboardInsets

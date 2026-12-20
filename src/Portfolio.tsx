@@ -204,7 +204,6 @@ export function Portfolio({
   const [portfolioPreview, setPortfolioPreview] = useState(false);
   const builderRef = useRef(builder);
   builderRef.current = builder;
-  const [initialId, setInitialId] = useState<string>();
   const [savedPortfolio, setSavedPortfolio] = useState<SavedPortfolio>();
   const [sessionYear, scope] = useState("");
   const [deleting, block] = useState(false);
@@ -631,19 +630,18 @@ export function Portfolio({
         )}
         {tab === 1 && !item && current && (
           <View style={s.row}>
-            {db && collection("bell")}
             <Pressable
               accessibilityRole="button"
               style={[
                 s.row,
                 {
-                  flex: 1,
+                  maxWidth: "100%",
                   borderRadius: 28,
                   borderWidth: 1,
                   borderColor: c.line,
                   minHeight: 48,
-                  paddingHorizontal: 7,
-                  gap: 4,
+                  paddingHorizontal: 12,
+                  gap: 8,
                 },
               ]}
               onPress={() => present("student")}
@@ -668,35 +666,8 @@ export function Portfolio({
                   {current.display_name.slice(0, 1)}
                 </Text>
               )}
-              <Text numberOfLines={2} style={[s.label, { flex: 1 }]}>
-                {current.display_name}
-              </Text>
-              <ChevronDown color={c.sub} size={17} />
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              style={[
-                s.row,
-                {
-                  flex: 1.1,
-                  minHeight: 48,
-                  borderRadius: 28,
-                  paddingHorizontal: 12,
-                  borderWidth: 1,
-                  borderColor: c.line,
-                },
-              ]}
-              onPress={() => present("year")}
-            >
-              <Text style={[s.meta, { flex: 1 }]}>
-                {[
-                  sessionYear || l("Tüm yıllar", "All years"),
-                  current.grade &&
-                    !sessionYear &&
-                    l(current.grade + ". sınıf", "Grade " + current.grade),
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
+              <Text numberOfLines={1} style={[s.label, { flexShrink: 1 }]}>
+                {current.display_name.trim().split(/\s+/)[0]}
               </Text>
               <ChevronDown color={c.sub} size={17} />
             </Pressable>
@@ -1081,15 +1052,6 @@ export function Portfolio({
                 local={localFiles[item.id]}
                 cover={covers[item.id]}
               />
-              <Button
-                text={l("Portfolyoya hazırla", "Prepare portfolio")}
-                press={() => {
-                  go(3);
-                  setInitialId(item.id);
-                  setSavedPortfolio(undefined);
-                  build(true);
-                }}
-              />
               {writable && (owner || uid === item.created_by) && (
                 <Button
                   text={l("Kaydı sil", "Delete entry")}
@@ -1325,7 +1287,6 @@ export function Portfolio({
               />
               <Builder
                 onPreviewChange={setPortfolioPreview}
-                initialId={initialId}
                 key={current.id}
                 rows={filterRows(complete, "", "", "", "")}
                 name={current.display_name}
@@ -1370,7 +1331,6 @@ export function Portfolio({
                       opacity: pressed ? 0.7 : 1,
                     })}
                     onPress={() => {
-                      setInitialId(undefined);
                       setSavedPortfolio(undefined);
                       build(true);
                       top();
@@ -1409,52 +1369,6 @@ export function Portfolio({
               {tab !== 3 && (
                 <>
                   <View
-                    accessibilityRole="tablist"
-                    style={{
-                      flexDirection: "row",
-                      backgroundColor: c.soft,
-                      padding: 4,
-                      borderRadius: 16,
-                    }}
-                  >
-                    {(["year", "month", "all", "list"] as const).map(
-                      (key, index) => (
-                        <Pressable
-                          key={key}
-                          accessibilityRole="tab"
-                          accessibilityState={{ selected: layout === key }}
-                          onPress={() => changeLayout(key)}
-                          style={{
-                            flex: 1,
-                            alignItems: "center",
-                            justifyContent: "center",
-                            minHeight: 42,
-                            borderRadius: 13,
-                            backgroundColor:
-                              key === layout ? c.card : "transparent",
-                          }}
-                        >
-                          <Text
-                            style={[
-                              s.label,
-                              {
-                                fontSize: 13,
-                                color: key === layout ? c.accent : c.sub,
-                              },
-                            ]}
-                          >
-                            {
-                              (tr
-                                ? ["Yıllar", "Aylar", "Tümü", "Liste"]
-                                : ["Years", "Months", "All", "List"])[index]
-                            }
-                          </Text>
-                        </Pressable>
-                      ),
-                    )}
-                  </View>
-                  {categoryTabs}
-                  <View
                     style={[
                       s.row,
                       {
@@ -1484,7 +1398,11 @@ export function Portfolio({
                     />
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityLabel={l("Filtreler", "Filters")}
+                      accessibilityLabel={l(
+                        "Filtreler ve görünüm",
+                        "Filters and view",
+                      )}
+                      accessibilityState={{ expanded }}
                       style={{ padding: 14 }}
                       onPress={() => toggle(!expanded)}
                     >
@@ -1492,31 +1410,95 @@ export function Portfolio({
                     </Pressable>
                   </View>
                   {expanded && (
-                    <View style={s.wrap}>
-                      {[
-                        ...new Set(list.map((x) => x.grade).filter(Boolean)),
-                      ].map((g) => (
-                        <Button
-                          key={g}
-                          text={l(g + ". sınıf", "Grade " + g)}
-                          primary={grade === g}
-                          press={() => byGrade(grade === g ? "" : g)}
-                        />
-                      ))}
-                      {[
-                        ...new Set(
-                          list
-                            .map((x) => x.event_date?.slice(0, 4))
-                            .filter(Boolean),
-                        ),
-                      ].map((y) => (
-                        <Button
-                          key={y}
-                          text={y!}
-                          primary={year === y}
-                          press={() => byYear(y === year ? "" : y!)}
-                        />
-                      ))}
+                    <View style={{ gap: 8 }}>
+                      <Text style={s.label}>{l("Görünüm", "View")}</Text>
+                      <View
+                        accessibilityRole="tablist"
+                        style={{
+                          flexDirection: "row",
+                          backgroundColor: c.soft,
+                          padding: 4,
+                          borderRadius: 16,
+                        }}
+                      >
+                        {(["year", "month", "all", "list"] as const).map(
+                          (key, index) => (
+                            <Pressable
+                              key={key}
+                              accessibilityRole="tab"
+                              accessibilityState={{ selected: layout === key }}
+                              onPress={() => changeLayout(key)}
+                              style={{
+                                flex: 1,
+                                alignItems: "center",
+                                justifyContent: "center",
+                                minHeight: 42,
+                                borderRadius: 13,
+                                backgroundColor:
+                                  key === layout ? c.card : "transparent",
+                              }}
+                            >
+                              <Text
+                                style={[
+                                  s.label,
+                                  {
+                                    fontSize: 13,
+                                    color: key === layout ? c.accent : c.sub,
+                                  },
+                                ]}
+                              >
+                                {
+                                  (tr
+                                    ? ["Yıllar", "Aylar", "Tümü", "Liste"]
+                                    : ["Years", "Months", "All", "List"])[index]
+                                }
+                              </Text>
+                            </Pressable>
+                          ),
+                        )}
+                      </View>
+                      {categoryTabs}
+                      <Text style={s.label}>
+                        {l("Yıl ve sınıf", "Year and grade")}
+                      </Text>
+                      <View style={s.wrap}>
+                        {["", ...years].map((value) => (
+                          <Button
+                            key={value}
+                            text={
+                              value || l("Tüm okul yılları", "All school years")
+                            }
+                            primary={sessionYear === value}
+                            press={() => scope(value)}
+                          />
+                        ))}
+                      </View>
+                      <View style={s.wrap}>
+                        {[
+                          ...new Set(list.map((x) => x.grade).filter(Boolean)),
+                        ].map((g) => (
+                          <Button
+                            key={g}
+                            text={l(g + ". sınıf", "Grade " + g)}
+                            primary={grade === g}
+                            press={() => byGrade(grade === g ? "" : g)}
+                          />
+                        ))}
+                        {[
+                          ...new Set(
+                            list
+                              .map((x) => x.event_date?.slice(0, 4))
+                              .filter(Boolean),
+                          ),
+                        ].map((y) => (
+                          <Button
+                            key={y}
+                            text={y!}
+                            primary={year === y}
+                            press={() => byYear(y === year ? "" : y!)}
+                          />
+                        ))}
+                      </View>
                     </View>
                   )}
                   {!!(query || category || grade || year || sessionYear) && (
