@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Planimo hesabını sil</title>
+<link rel="stylesheet" href="planimo-legal.css">
+</head>
+<body>
+<nav><a href="index.html#Planimo"><img src="Planimo.png" alt="">Planimo ana sayfası</a></nav>
+<main><h1>Planimo hesabını sil</h1>
+<p>Silme geri alınamaz. Hesabın, kişisel gözlemlerin, davetlerin ve bildirim kaydın silinir.</p>
+<h2>Ortak aile kayıtları</h2>
+<p>Başka aktif ebeveyn varsa ortak takvim ve öğrenci kayıtları ailede kalır. Tek yöneticiysen yönetim kalan ebeveyne geçer. Son ebeveynsen ortak takvim, öğrenci kayıtları ve yarışma takipleri de silinir. Bu sayfa cihazlardaki belge arşivini veya yerel okul programını uzaktan temizleyemez.</p>
+<form id="send">
+  <label for="email">Planimo hesabının e-posta adresi</label>
+  <input id="email" type="email" required autocomplete="email">
+  <button>Doğrulama kodu gönder</button>
+</form>
+<form id="confirm" hidden>
+  <label for="token">E-posta doğrulama kodu</label>
+  <input id="token" required inputmode="numeric" pattern="[0-9]{6,10}" maxlength="10" autocomplete="one-time-code">
+  <label><input type="checkbox" required> Hesabımın kalıcı olarak silinmesini istiyorum.</label>
+  <button id="delete">Hesabımı kalıcı olarak sil</button>
+</form>
+<p id="status" role="status" aria-live="polite"></p>
+<p>Kod gelmiyorsa kayıtlı adresinden <a href="mailto:lunaacademy2026@gmail.com?subject=Planimo%20Hesap%20Silme">Planimo hesap silme desteğine</a> yaz. Giriş kodunu veya çocuğuna ait bilgileri gönderme.</p>
+<script src="planimo-config.js" defer></script>
+<script src="planimo-delete.js" defer></script></main>
+<footer><a href="planimo-gizlilik.html">Gizlilik</a>
+<a href="planimo-kosullar.html">Kullanım koşulları</a>
+<a href="planimo-hesap-sil.html">Hesabı sil</a></footer>
+</body>
+</html>
