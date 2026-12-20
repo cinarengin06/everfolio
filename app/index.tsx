@@ -29,7 +29,6 @@ import { authenticate, logout, signInError } from "../src/auth";
 
 const web = Platform.OS === "web";
 const teal = tokens.navy;
-const EMAIL_LOGIN_ENABLED = false;
 export default function Home() {
   const { s: ds, c } = useDesign();
   const s = {
@@ -184,40 +183,6 @@ export default function Home() {
     );
   if (!intro.seen && !expired)
     return <Welcome demo={() => openDemo(true)} finish={intro.finish} />;
-  if (!EMAIL_LOGIN_ENABLED && signed === false) {
-    return (
-      <SafeAreaView style={s.page}>
-        <ScrollView contentContainerStyle={s.content}>
-          <View style={s.row}>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => i18n.changeLanguage(tr ? "en" : "tr")}
-            >
-              <Text style={s.link}>{tr ? "English" : "Türkçe"}</Text>
-            </Pressable>
-          </View>
-          <Text accessibilityRole="header" style={s.title}>
-            {tr ? "Giriş geçici olarak kapalı" : "Sign-in is temporarily unavailable"}
-          </Text>
-          <Text style={s.body}>
-            {tr
-              ? "E-posta ile giriş Everfolio’da şimdilik kullanılamıyor."
-              : "Email sign-in is temporarily unavailable in Everfolio."}
-          </Text>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => openDemo(true)}
-            style={{ minHeight: 48, justifyContent: "center" }}
-          >
-            <Text style={[s.link, { textAlign: "center", color: c.accent }]}>
-              {tr ? "Demo Sürüm" : "Demo"}
-            </Text>
-          </Pressable>
-          <LegalLinks />
-        </ScrollView>
-      </SafeAreaView>
-    );
-  }
   const waiting = code !== undefined && !signed;
   const label = code === undefined ? t("email") : t("code");
   return (
