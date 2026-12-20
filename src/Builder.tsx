@@ -27,6 +27,7 @@ export function Builder({
   studentId,
   saved,
   onSaved,
+  onPreviewChange,
 }: {
   rows: Moment[];
   initialId?: string;
@@ -37,6 +38,7 @@ export function Builder({
   studentId: string;
   saved?: SavedPortfolio;
   onSaved: (portfolio: SavedPortfolio) => void;
+  onPreviewChange: (visible: boolean) => void;
 }) {
   const { i18n } = useTranslation(),
     tr = i18n.language === "tr",
@@ -98,6 +100,11 @@ export function Builder({
     };
   }, [db, imageIds, preview, photos]);
   const [busy, setBusy] = useState(false);
+  const canSwipeBack = !!saved && preview && !busy && !confirm;
+  useEffect(() => {
+    onPreviewChange(canSwipeBack);
+    return () => onPreviewChange(false);
+  }, [canSwipeBack, onPreviewChange]);
   const [layout, setLayout] = useState<PdfLayout>(
     saved?.settings.layout ?? "story",
   );

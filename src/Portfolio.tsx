@@ -1,3 +1,4 @@
+import { useEdgeBack } from "./edgeBack";
 import { Welcome } from "./Welcome";
 import { Mosaic } from "./Mosaic";
 import { PostImage } from "./Media";
@@ -200,6 +201,7 @@ export function Portfolio({
   >({});
   const [localBooks, setLocalBooks] = useState<SavedPortfolio[]>([]);
   const [builder, build] = useState(false);
+  const [portfolioPreview, setPortfolioPreview] = useState(false);
   const builderRef = useRef(builder);
   builderRef.current = builder;
   const [initialId, setInitialId] = useState<string>();
@@ -524,8 +526,13 @@ export function Portfolio({
     present("");
     top();
   };
+  const memoryDetail = !!item && tab !== 2 && tab !== 4;
+  const edgeBack = useEdgeBack(
+    !sheet && (memoryDetail || (tab === 3 && builder && portfolioPreview)),
+    () => (memoryDetail ? open("") : build(false)),
+  );
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
+    <SafeAreaView {...edgeBack} style={{ flex: 1, backgroundColor: c.bg }}>
       {c.ink === tokens.navy && (
         <View pointerEvents="none" style={{ position: "absolute", inset: 0 }}>
           <Svg width="100%" height="100%">
@@ -1317,6 +1324,7 @@ export function Portfolio({
                 press={() => build(false)}
               />
               <Builder
+                onPreviewChange={setPortfolioPreview}
                 initialId={initialId}
                 key={current.id}
                 rows={filterRows(complete, "", "", "", "")}

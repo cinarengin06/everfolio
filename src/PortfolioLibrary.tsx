@@ -1,3 +1,4 @@
+import { useEdgeBack } from "./edgeBack";
 import { BookMenu, PublicActions } from "./Distribution";
 import { curate } from "./smart";
 import { randomUUID } from "expo-crypto";
@@ -106,6 +107,7 @@ export function PortfolioLibrary({
   const { s, c } = useDesign();
   const [reading, read] = useState<PublishedPortfolio>();
   const close = () => read(undefined);
+  const edgeBack = useEdgeBack(!!reading, close);
   const l = (a: string, b: string) => (tr ? a : b);
   const [feed, setFeed] = useState(publicOnly);
   const [mine, setMine] = useState<SavedPortfolio[]>([]);
@@ -990,7 +992,10 @@ export function PortfolioLibrary({
         ))}
       {reading && (
         <Modal visible animationType="slide" onRequestClose={close}>
-          <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
+          <SafeAreaView
+            {...edgeBack}
+            style={{ flex: 1, backgroundColor: c.bg }}
+          >
             <View
               style={{
                 paddingHorizontal: 16,
