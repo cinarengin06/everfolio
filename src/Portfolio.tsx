@@ -1,3 +1,4 @@
+import { displayGrade, normalizeGrade } from "./grade";
 import { useEdgeBack } from "./edgeBack";
 import { Welcome } from "./Welcome";
 import { Mosaic } from "./Mosaic";
@@ -456,7 +457,7 @@ export function Portfolio({
   const chapter = (x: Entry) =>
     [
       x.school_year || x.event_date?.slice(0, 4) || l("Tarihsiz", "Undated"),
-      x.grade && l(x.grade + ". sınıf", "Grade " + x.grade),
+      x.grade && displayGrade(x.grade, tr),
     ]
       .filter(Boolean)
       .join(" · ");
@@ -796,7 +797,7 @@ export function Portfolio({
                       {[
                         x.grade &&
                           (/^\d+$/.test(x.grade)
-                            ? l(x.grade + ". sınıf", "Grade " + x.grade)
+                            ? displayGrade(x.grade, tr)
                             : x.grade),
                         x.school,
                       ]
@@ -1484,9 +1485,7 @@ export function Portfolio({
                         {["", ...years].map((value) => (
                           <Button
                             key={value}
-                            text={
-                              value || l("Tüm okul yılları", "All school years")
-                            }
+                            text={value || l("Tümü", "All")}
                             primary={sessionYear === value}
                             press={() => scope(value)}
                           />
@@ -1494,11 +1493,15 @@ export function Portfolio({
                       </View>
                       <View style={s.wrap}>
                         {[
-                          ...new Set(list.map((x) => x.grade).filter(Boolean)),
+                          ...new Set(
+                            list
+                              .map((x) => normalizeGrade(x.grade))
+                              .filter(Boolean),
+                          ),
                         ].map((g) => (
                           <Button
                             key={g}
-                            text={l(g + ". sınıf", "Grade " + g)}
+                            text={displayGrade(g, tr)}
                             primary={grade === g}
                             press={() => byGrade(grade === g ? "" : g)}
                           />

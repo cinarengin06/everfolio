@@ -1,3 +1,4 @@
+import { displayGrade, normalizeGrade } from "./grade";
 import { videoCopies } from "./videoExport";
 import { media } from "./smart";
 import MonitorUp from "lucide-react-native/icons/monitor-up";
@@ -73,6 +74,30 @@ export function Builder({
     ),
     [confirm, ask] = useState<false | "digital" | "pdf">(false),
     [error, fail] = useState("");
+  const [entryFilter, setEntryFilter] = useState("");
+  const entryYear = (row: Moment) =>
+    (row.event_date ?? row.school_year).match(/^\d{4}/)?.[0] ?? "";
+  const entryFilters = [
+    { key: "", label: tr ? "Tümü" : "All" },
+    ...Array.from(new Set(rows.map(entryYear).filter(Boolean)))
+      .sort()
+      .reverse()
+      .map((year) => ({ key: "year:" + year, label: year })),
+    ...Array.from(
+      new Set(rows.map((row) => normalizeGrade(row.grade)).filter(Boolean)),
+    )
+      .sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))
+      .map((grade) => ({
+        key: "grade:" + grade,
+        label: displayGrade(grade, tr),
+      })),
+  ];
+  const visibleRows = rows.filter(
+    (row) =>
+      !entryFilter ||
+      entryFilter === "year:" + entryYear(row) ||
+      entryFilter === "grade:" + normalizeGrade(row.grade),
+  );
   const selected = ids.flatMap((id) =>
     rows.filter((r) => r.id === id).map((r) => ({ ...r, ...patch[id] })),
   );
@@ -570,7 +595,39 @@ export function Builder({
               ? "İlk kayıt kapak olur. Metin değişiklikleri yalnızca bu çıktıyı etkiler."
               : "First entry is the cover. Edits apply to this export only."}
           </Text>
-          {rows.map((x) => (
+          {entryFilters.length > 1 && (
+            <View
+              style={s.wrap}
+              accessibilityRole="radiogroup"
+              accessibilityLabel={tr ? "Kayıt filtresi" : "Entry filter"}
+            >
+              {entryFilters.map(({ key, label }) => (
+                <Pressable
+                  key={key}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: entryFilter === key }}
+                  onPress={() => setEntryFilter(key)}
+                  style={{
+                    minHeight: 44,
+                    borderRadius: 20,
+                    paddingHorizontal: 14,
+                    justifyContent: "center",
+                    backgroundColor: entryFilter === key ? c.accent : c.soft,
+                  }}
+                >
+                  <Text
+                    style={[
+                      s.label,
+                      { color: entryFilter === key ? c.bg : c.ink },
+                    ]}
+                  >
+                    {label}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          )}
+          {visibleRows.map((x) => (
             <Pressable
               key={x.id}
               accessibilityRole="checkbox"
@@ -599,15 +656,28 @@ export function Builder({
               <Text style={{ color: c.accent, fontSize: 20 }}>
                 {ids.includes(x.id) ? ids.indexOf(x.id) + 1 : "○"}
               </Text>
-              <Text style={[s.label, { flex: 1 }]}>
-                {x.title}
-                {videos[x.id]?.length ? "  ▶ " + videos[x.id].length : ""}
-              </Text>
+              <View style={{ flex: 1, gap: 3 }}>
+                <Text style={s.label}>
+                  {x.title}
+                  {videos[x.id]?.length ? "  ▶ " + videos[x.id].length : ""}
+                </Text>
+                <Text style={s.meta}>
+                  {[displayDate(x.event_date, tr), displayGrade(x.grade, tr)]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </Text>
+              </View>
             </Pressable>
           ))}
-          {!rows.length && (
+          {!visibleRows.length && (
             <Text style={s.body}>
-              {tr ? "Önce bir kayıt ekleyin." : "Add an entry first."}
+              {rows.length
+                ? tr
+                  ? "Bu filtreye uyan kayıt yok."
+                  : "No entries match this filter."
+                : tr
+                  ? "Önce bir kayıt ekleyin."
+                  : "Add an entry first."}
             </Text>
           )}
         </>

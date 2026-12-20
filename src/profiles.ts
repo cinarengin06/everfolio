@@ -1,3 +1,4 @@
+import { normalizeGrade } from "./grade";
 import type { Student } from "./auth";
 
 export type ProfileFields = Pick<
@@ -14,7 +15,7 @@ export function profileFields(
   if (!display_name) return null;
   return {
     display_name,
-    grade: grade.trim() || null,
+    grade: normalizeGrade(grade) || null,
     school: school.trim() || null,
   };
 }

@@ -1,3 +1,4 @@
+import { normalizeGrade } from "./grade";
 import { CropPhoto } from "./CropPhoto";
 import { localDate, MemoryDate } from "./MemoryDate";
 import { media, suggest, visualDraft } from "./smart";
@@ -302,7 +303,22 @@ export function Capture({
     };
   }, [db, sid]);
   useEffect(() => () => controller.current?.abort(), []);
-  const v = (k: string) => values[k]?.trim() ?? "";
+  const profileGrade = normalizeGrade(
+    students.find((student) => student.id === sid)?.grade,
+  );
+  const v = (k: string) =>
+    k === "grade" ? (values.grade ?? profileGrade) : (values[k]?.trim() ?? "");
+
+  function selectStudent(id: string) {
+    if (id !== sid && !initial) {
+      set((old) => {
+        const next = { ...old };
+        delete next.grade;
+        return next;
+      });
+    }
+    choose(id);
+  }
   const hashes = files.map((x) => x.hash!);
   const loaded = memory?.id === sid ? memory.rows : undefined;
   const existing = studentRecords(loaded ?? records, sid);
@@ -322,7 +338,7 @@ export function Capture({
       <View key={k} style={{ gap: 4 }}>
         <Field
           label={label}
-          value={values[k] ?? ""}
+          value={k === "grade" ? v(k) : (values[k] ?? "")}
           editable={!busy}
           maxLength={k === "title" ? 160 : k === "transcript" ? 10000 : 4000}
           multiline={["description", "summary", "transcript"].includes(k)}
@@ -568,7 +584,7 @@ export function Capture({
         ...old,
         ...Object.fromEntries(
           Object.entries(fields).filter(
-            ([k, value]) => value && !old[k]?.trim(),
+            ([k, value]) => k !== "grade" && value && !old[k]?.trim(),
           ),
         ),
       }));
@@ -659,7 +675,7 @@ export function Capture({
       const f = result.fields,
         matches = matchingStudents(students, f.student?.value ?? "");
       const student = matches.length === 1 ? matches[0] : undefined;
-      if (student) choose(student.id);
+      if (student) selectStudent(student.id);
       confirm(
         (students.length > 1 || !!f.student) &&
           (!student ||
@@ -677,7 +693,9 @@ export function Capture({
         ...old,
         ...Object.fromEntries(
           Object.entries(f)
-            .filter(([key]) => key !== "student" && key !== "date")
+            .filter(
+              ([key]) => key !== "student" && key !== "date" && key !== "grade",
+            )
             .map(([key, field]) => [key, field.value]),
         ),
       }));
@@ -737,7 +755,7 @@ export function Capture({
           link: link.data ?? null,
           category,
           status: "published",
-          grade: v("grade"),
+          grade: normalizeGrade(v("grade")),
           school_year: v("year"),
           tags: chunks("tags"),
           intelligence: {
@@ -1149,7 +1167,7 @@ export function Capture({
                         primary={!confirmStudent && sid === x.id}
                         text={x.display_name}
                         press={() => {
-                          choose(x.id);
+                          selectStudent(x.id);
                           confirm(false);
                           match("");
                         }}
@@ -1189,6 +1207,7 @@ export function Capture({
                 tr={tr}
                 change={(date) => set((old) => ({ ...old, date }))}
               />
+              {field("grade", l("Sınıf", "Grade"))}
               {!first && (
                 <>
                   {chips(
@@ -1207,7 +1226,6 @@ export function Capture({
                   {more && (
                     <>
                       {field("year", l("Eğitim yılı", "School year"))}
-                      {field("grade", l("Sınıf", "Grade"))}
                       {field(
                         "link",
                         l("Bağlantı (https://)", "Link (https://)"),
