@@ -1,3 +1,6 @@
+import Check from "lucide-react-native/icons/check";
+import X from "lucide-react-native/icons/x";
+import { EntryAction, EntryActions } from "./EntryActions";
 import { normalizeGrade } from "./grade";
 import { CropPhoto } from "./CropPhoto";
 import { localDate, MemoryDate } from "./MemoryDate";
@@ -1264,18 +1267,6 @@ export function Capture({
                   {error}
                 </Text>
               )}
-              <Button
-                primary
-                disabled={!!duplicateRow && !target && merge !== "new"}
-                text={
-                  initial
-                    ? l("Kaydet", "Save")
-                    : target
-                      ? l("Ekleri kaydet", "Save attachments")
-                      : l("Anıyı kaydet", "Save memory")
-                }
-                press={() => save()}
-              />
               {!first && db && !!files.length && (
                 <Button
                   text={l("Yeniden analiz et", "Reanalyze")}
@@ -1286,22 +1277,37 @@ export function Capture({
           )}
         </>
       )}
-      {saved && !busy && (
-        <Button
-          primary
-          text={l("Ekleri yeniden dene", "Retry attachments")}
-          press={() => save()}
-        />
-      )}
-      {(!first || !!saved) && (!busy || (!!analyzing && !saved)) && (
-        <Button
-          text={l("İptal et", "Cancel")}
-          press={() => {
-            controller.current?.abort();
-            finish();
-            cancel();
-          }}
-        />
+      {((!busy && (review || saved)) || (!first && (!busy || analyzing))) && (
+        <EntryActions>
+          {!busy && (review || saved) && (
+            <EntryAction
+              icon={Check}
+              label={saved ? l("Yeniden dene", "Retry") : l("Kaydet", "Save")}
+              hint={
+                saved
+                  ? l("Ekleri yeniden dene", "Retry attachments")
+                  : initial
+                    ? l("Değişiklikleri kaydet", "Save changes")
+                    : target
+                      ? l("Ekleri kaydet", "Save attachments")
+                      : l("Anıyı kaydet", "Save memory")
+              }
+              disabled={!saved && !!duplicateRow && !target && merge !== "new"}
+              run={() => void save()}
+            />
+          )}
+          {(!first || !!saved) && (!busy || (!!analyzing && !saved)) && (
+            <EntryAction
+              icon={X}
+              label={l("İptal", "Cancel")}
+              run={() => {
+                controller.current?.abort();
+                finish();
+                cancel();
+              }}
+            />
+          )}
+        </EntryActions>
       )}
       <Sheet open={consent} close={() => ask(false)}>
         <Text style={s.heading}>

@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { Platform, Share, Text } from "react-native";
+import { Platform, Share } from "react-native";
 import { Asset } from "expo-asset";
 import { Directory, File as LocalFile, Paths } from "expo-file-system";
 import { randomUUID } from "expo-crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Moment } from "./auth";
-import { Button, useDesign } from "./design";
+import ShareIcon from "lucide-react-native/icons/share";
+import { EntryAction } from "./EntryActions";
 import { displayDate } from "./timeline";
 import { fileExtensions } from "./Attachments";
 
@@ -17,20 +18,20 @@ export function ShareMemory({
   tr,
   local,
   cover,
+  reportError,
 }: {
   db: SupabaseClient<Database> | null;
   item: Moment;
   tr: boolean;
   local?: Attachment[];
   cover?: string | number;
+  reportError: (failed: boolean) => void;
 }) {
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
-  const { c } = useDesign();
   async function share() {
     if (busy) return;
     setBusy(true);
-    setError(false);
+    reportError(false);
     let folder: Directory | undefined;
     try {
       const message = [
@@ -127,7 +128,7 @@ export function ShareMemory({
         });
       }
     } catch (e) {
-      if (!(e instanceof Error && e.name === "AbortError")) setError(true);
+      if (!(e instanceof Error && e.name === "AbortError")) reportError(true);
     } finally {
       const temp = folder;
       if (temp) {
@@ -145,27 +146,12 @@ export function ShareMemory({
     }
   }
   return (
-    <>
-      <Button
-        disabled={busy}
-        text={
-          busy
-            ? tr
-              ? "Hazırlanıyor…"
-              : "Preparing…"
-            : tr
-              ? "Anıyı paylaş"
-              : "Share memory"
-        }
-        press={() => void share()}
-      />
-      {error && (
-        <Text accessibilityRole="alert" style={{ color: c.danger }}>
-          {tr
-            ? "Anı paylaşılamadı. Eklerin hazır olduğunu ve cihazın dosya paylaşımını desteklediğini kontrol et."
-            : "Could not share. Check attachment availability and device sharing support."}
-        </Text>
-      )}
-    </>
+    <EntryAction
+      icon={ShareIcon}
+      disabled={busy}
+      label={busy ? (tr ? "Bekle" : "Wait") : tr ? "Paylaş" : "Share"}
+      hint={tr ? "Anıyı paylaş" : "Share memory"}
+      run={() => void share()}
+    />
   );
 }

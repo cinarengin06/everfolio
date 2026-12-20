@@ -1100,6 +1100,12 @@ export function PortfolioLibrary({
                     </View>
                   );
                 })}
+              {db && (
+                <>
+                  <View style={footer}>{reactions(reading)}</View>
+                  <PublicActions db={db} uid={uid} id={reading.id} tr={tr} />
+                </>
+              )}
             </ScrollView>
           </SafeAreaView>
         </Modal>

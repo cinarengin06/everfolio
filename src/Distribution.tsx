@@ -1,3 +1,6 @@
+import ShareIcon from "lucide-react-native/icons/share";
+import Flag from "lucide-react-native/icons/flag";
+import { EntryAction, EntryActions } from "./EntryActions";
 import { videoCopies } from "./videoExport";
 import { useState } from "react";
 import { View, Text, Share, Platform } from "react-native";
@@ -31,17 +34,23 @@ export function PublicActions({
   const l = (a: string, b: string) => (tr ? a : b);
   return (
     <>
-      <View style={s.wrap}>
-        <Button
-          text={l("Bağlantıyı paylaş", "Share link")}
-          press={() =>
+      <EntryActions>
+        <EntryAction
+          icon={ShareIcon}
+          label={l("Paylaş", "Share")}
+          hint={l("Bağlantıyı paylaş", "Share link")}
+          run={() =>
             void send(base + "p/" + id).catch(() => tell(base + "p/" + id))
           }
         />
         {!!uid && (
-          <Button text={l("Bildir", "Report")} press={() => show(true)} />
+          <EntryAction
+            icon={Flag}
+            label={l("Bildir", "Report")}
+            run={() => show(true)}
+          />
         )}
-      </View>
+      </EntryActions>
       {message && (
         <Text selectable style={s.meta}>
           {message}

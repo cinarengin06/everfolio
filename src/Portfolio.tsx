@@ -1,3 +1,7 @@
+import { PrintMemory } from "./PrintMemory";
+import Pencil from "lucide-react-native/icons/pencil";
+import Trash2 from "lucide-react-native/icons/trash-2";
+import { EntryAction, EntryActions } from "./EntryActions";
 import { displayGrade, normalizeGrade } from "./grade";
 import { useEdgeBack } from "./edgeBack";
 import { Welcome } from "./Welcome";
@@ -68,7 +72,7 @@ import { useTranslation } from "react-i18next";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Student, Database, Moment, SavedPortfolio } from "./auth";
 import { Capture } from "./Capture";
-import { displayDate, filterRows, type Entry } from "./timeline";
+import { displayDate, entryYear, filterRows, type Entry } from "./timeline";
 import { Attachments } from "./Attachments";
 const kinds = {
   project: ["Proje", "Project", Orbit, "#D9EAE6", "#16695C"],
@@ -110,9 +114,12 @@ function MemoryHeart({ storageKey, tr }: { storageKey: string; tr: boolean }) {
     }
   }
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={
+    <EntryAction
+      icon={Heart}
+      label={
+        failed ? (tr ? "Tekrar dene" : "Retry") : tr ? "Favori" : "Favorite"
+      }
+      hint={
         liked
           ? tr
             ? "Favoriden çıkar"
@@ -121,19 +128,10 @@ function MemoryHeart({ storageKey, tr }: { storageKey: string; tr: boolean }) {
             ? "Favoriye ekle"
             : "Add to favorites"
       }
-      accessibilityState={{ selected: liked }}
+      selected={liked}
       disabled={busy}
-      onPress={() => void toggle()}
-      style={{
-        minWidth: 44,
-        minHeight: 44,
-        alignItems: "center",
-        justifyContent: "center",
-      }}
-    >
-      <Heart size={26} color="#F45860" fill={liked ? "#F45860" : "none"} />
-      {failed && <Text style={{ color: "#D33" }}>!</Text>}
-    </Pressable>
+      run={() => void toggle()}
+    />
   );
 }
 function possessive(name: string) {
@@ -215,6 +213,8 @@ export function Portfolio({
   const [sessionYear, scope] = useState("");
   const [deleting, block] = useState(false);
   const [problem, issue] = useState(false);
+  const [shareProblem, setShareProblem] = useState(false);
+  const [printProblem, setPrintProblem] = useState(false);
   const [captureActive, retain] = useState(false);
   const labels = tr
     ? ["Ana Sayfa", "Hikâyem", "Ekle", "Portfolyo", "Profil"]
@@ -307,6 +307,8 @@ export function Portfolio({
     editing(undefined);
     build(false);
     issue(false);
+    setShareProblem(false);
+    setPrintProblem(false);
     setPage(n);
     clear();
     top();
@@ -395,6 +397,8 @@ export function Portfolio({
     }
   }
   function view(x: Entry) {
+    setShareProblem(false);
+    setPrintProblem(false);
     open(x.id);
     top();
   }
@@ -465,6 +469,14 @@ export function Portfolio({
   for (const x of rows) {
     const key = chapter(x);
     groups.set(key, [...(groups.get(key) ?? []), x]);
+  }
+  const homeYears = new Map<string, Entry[]>();
+  if (tab === 0) {
+    for (const entry of list) {
+      if (entry.status !== "published") continue;
+      const year = entryYear(entry);
+      if (year) homeYears.set(year, [...(homeYears.get(year) ?? []), entry]);
+    }
   }
   const categoryTabs = (
     <ScrollView
@@ -961,21 +973,6 @@ export function Portfolio({
                       : labels[tab]}
                   </Text>
                 </Pressable>
-                <MemoryHeart
-                  key={item.id}
-                  storageKey={favoriteKey(uid, item.id)}
-                  tr={tr}
-                />
-                {writable && (
-                  <Button
-                    text={l("Düzenle", "Edit")}
-                    press={() => {
-                      editing(item);
-                      setPage(2);
-                      top();
-                    }}
-                  />
-                )}
               </View>
               <View style={{ ...lift, borderRadius: 22, overflow: "hidden" }}>
                 {covers[item.id] ? (
@@ -1062,19 +1059,69 @@ export function Portfolio({
                   moment={item}
                 />
               )}
-              <ShareMemory
-                key={"share-" + item.id}
-                db={db}
-                item={item}
-                tr={tr}
-                local={localFiles[item.id]}
-                cover={covers[item.id]}
-              />
-              {writable && (owner || uid === item.created_by) && (
-                <Button
-                  text={l("Kaydı sil", "Delete entry")}
-                  press={() => present("remove")}
+              <EntryActions>
+                <MemoryHeart
+                  key={item.id}
+                  storageKey={favoriteKey(uid, item.id)}
+                  tr={tr}
                 />
+                {writable && (
+                  <EntryAction
+                    icon={Pencil}
+                    label={l("Düzenle", "Edit")}
+                    run={() => {
+                      editing(item);
+                      setPage(2);
+                      top();
+                    }}
+                  />
+                )}
+                <PrintMemory
+                  key={"print-" + item.id}
+                  item={item}
+                  name={current.display_name}
+                  db={db}
+                  cover={covers[item.id]}
+                  tr={tr}
+                  localPhotos={localFiles[item.id]
+                    ?.filter((file) => file.mime.startsWith("image/"))
+                    .map((file) => file.uri)}
+                  reportError={setPrintProblem}
+                />
+                <ShareMemory
+                  key={"share-" + item.id}
+                  db={db}
+                  item={item}
+                  tr={tr}
+                  local={localFiles[item.id]}
+                  cover={covers[item.id]}
+                  reportError={setShareProblem}
+                />
+                {writable && (owner || uid === item.created_by) && (
+                  <EntryAction
+                    icon={Trash2}
+                    danger
+                    label={l("Sil", "Delete")}
+                    hint={l("Anıyı sil", "Delete memory")}
+                    run={() => present("remove")}
+                  />
+                )}
+              </EntryActions>
+              {printProblem && (
+                <Text accessibilityRole="alert" style={{ color: c.danger }}>
+                  {l(
+                    "Anı yazdırılamadı. Fotoğraflar hazır olduğunda tekrar dene.",
+                    "Could not print. Try again when the photos are ready.",
+                  )}
+                </Text>
+              )}
+              {shareProblem && (
+                <Text accessibilityRole="alert" style={{ color: c.danger }}>
+                  {l(
+                    "Anı paylaşılamadı. Ekleri kontrol edip tekrar dene.",
+                    "Could not share. Check the attachments and try again.",
+                  )}
+                </Text>
               )}
               {problem && <Text style={{ color: c.danger }}>{t("error")}</Text>}
             </>
@@ -1222,33 +1269,66 @@ export function Portfolio({
                     <ChevronDown size={15} color={c.sub} />
                   </Pressable>
                   {shortcuts}
-                  {heading(l("Yıllara göre", "By year"), 1)}
-                  {Array.from(groups, ([key, entries]) => (
-                    <Pressable
-                      key={key}
-                      accessibilityRole="button"
-                      style={[
-                        s.between,
-                        {
-                          minHeight: 52,
-                          borderLeftColor: tokens.gold,
-                          borderLeftWidth: 3,
-                          paddingLeft: 12,
-                        },
-                      ]}
-                      onPress={() => {
-                        go(1);
-                        scope(entries[0].school_year || "");
-                        byGrade(entries[0].grade || "");
-                      }}
+                  {!!homeYears.size && heading(l("Yıllara göre", "By year"), 1)}
+                  {!!homeYears.size && (
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      contentContainerStyle={{ gap: 12, paddingBottom: 6 }}
                     >
-                      <Text style={[s.label, { flex: 1 }]}>{key}</Text>
-                      <Text style={s.meta}>
-                        {entries.length} {l("kayıt", "entries")}
-                      </Text>
-                      <ChevronRight size={18} color={c.ink} />
-                    </Pressable>
-                  )).slice(0, 3)}
+                      {Array.from(homeYears.keys())
+                        .sort()
+                        .reverse()
+                        .map((year) => {
+                          const entries = homeYears.get(year)!;
+                          const feature =
+                            entries.find((entry) => covers[entry.id]) ??
+                            entries[0];
+                          return (
+                            <Pressable
+                              key={year}
+                              accessibilityRole="button"
+                              accessibilityLabel={
+                                year +
+                                " · " +
+                                entries.length +
+                                " " +
+                                l("anı", "memories")
+                              }
+                              onPress={() => {
+                                go(1);
+                                scope("");
+                                byYear(year);
+                              }}
+                              style={({ pressed }) => [
+                                s.card,
+                                {
+                                  width: 204,
+                                  padding: 0,
+                                  overflow: "hidden",
+                                  gap: 0,
+                                  opacity: pressed ? 0.72 : 1,
+                                },
+                              ]}
+                            >
+                              {cover(feature, 114)}
+                              <View style={{ padding: 12, gap: 4 }}>
+                                <View style={s.between}>
+                                  <Text style={s.heading}>{year}</Text>
+                                  <Text style={s.meta}>
+                                    {entries.length} {l("anı", "memories")}
+                                  </Text>
+                                  <ChevronRight size={17} color={c.ink} />
+                                </View>
+                                <Text numberOfLines={1} style={s.meta}>
+                                  {feature.title}
+                                </Text>
+                              </View>
+                            </Pressable>
+                          );
+                        })}
+                    </ScrollView>
+                  )}
                 </>
               ) : !complete.length && writable ? (
                 <View style={s.card}>
@@ -1273,17 +1353,13 @@ export function Portfolio({
                   )}
                 </Text>
               )}
-              {writable && (
+              {writable && !complete.length && (
                 <Button
                   primary
-                  text={
-                    !complete.length
-                      ? l(
-                          "İlk anıyı veya başarıyı ekle",
-                          "Add a first memory or achievement",
-                        )
-                      : l("＋  Yeni içerik ekle", "＋  Add an entry")
-                  }
+                  text={l(
+                    "İlk anıyı veya başarıyı ekle",
+                    "Add a first memory or achievement",
+                  )}
                   press={() => go(2)}
                 />
               )}
@@ -1506,20 +1582,16 @@ export function Portfolio({
                             press={() => byGrade(grade === g ? "" : g)}
                           />
                         ))}
-                        {[
-                          ...new Set(
-                            list
-                              .map((x) => x.event_date?.slice(0, 4))
-                              .filter(Boolean),
+                        {[...new Set(list.map(entryYear).filter(Boolean))].map(
+                          (y) => (
+                            <Button
+                              key={y}
+                              text={y!}
+                              primary={year === y}
+                              press={() => byYear(y === year ? "" : y!)}
+                            />
                           ),
-                        ].map((y) => (
-                          <Button
-                            key={y}
-                            text={y!}
-                            primary={year === y}
-                            press={() => byYear(y === year ? "" : y!)}
-                          />
-                        ))}
+                        )}
                       </View>
                     </View>
                   )}

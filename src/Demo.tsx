@@ -1,3 +1,4 @@
+import Printer from "lucide-react-native/icons/printer";
 import * as Print from "expo-print";
 import { Platform, View, Text } from "react-native";
 import { useState } from "react";
@@ -251,7 +252,9 @@ export function DemoEvidence({ id, tr }: { id: string; tr: boolean }) {
           )}
         </Text>
         <Button
-          text={l("Belgeyi yazdır / PDF", "Print certificate / PDF")}
+          icon={Printer}
+          iconAbove
+          text={l("Belgeyi yazdır", "Print certificate")}
           press={async () => {
             // Only immutable local examples supply this document.
             const html = `<!doctype html><meta charset="utf-8"><style>body{text-align:center;color:#26344d;border:6px double #b49258;padding:70px 16px;margin:5%;font:20px Georgia,serif}h1{font-weight:normal;margin:56px auto}h2{font-size:42px}footer{margin-top:70px;font:14px sans-serif}</style><body>EVERFOLIO ✦ ${row.school_year}<h1>${l("Katılım Belgesi", "Certificate of Participation")}</h1><h2>${row.student_id === "0" ? "Deniz" : "Ege"}</h2><p>${row.title}</p>${displayDate(row.event_date, tr)}<footer>${l("ÖRNEK · Resmî geçerliliği yoktur", "SAMPLE · Not an official document")}</footer></body>`;

@@ -1,6 +1,10 @@
 import { normalizeGrade } from "./grade";
 import type { Moment } from "./auth";
 export type Entry = Moment & { created_by?: string; created_at?: string };
+export function entryYear(row: Pick<Moment, "event_date" | "school_year">) {
+  return (row.event_date || row.school_year).match(/^\d{4}/)?.[0] ?? "";
+}
+
 export function filterRows(
   rows: Entry[],
   q: string,
@@ -22,7 +26,7 @@ export function filterRows(
       );
       return (
         (!category || r.category === category) &&
-        (!year || r.event_date?.slice(0, 4) === year) &&
+        (!year || entryYear(r) === year) &&
         (!grade || normalizeGrade(r.grade) === normalizeGrade(grade)) &&
         terms.every((t) => text.includes(t))
       );

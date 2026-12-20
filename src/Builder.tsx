@@ -1,3 +1,8 @@
+import Check from "lucide-react-native/icons/check";
+import Eye from "lucide-react-native/icons/eye";
+import Film from "lucide-react-native/icons/film";
+import Images from "lucide-react-native/icons/images";
+import { EntryAction, EntryActions } from "./EntryActions";
 import { displayGrade, normalizeGrade } from "./grade";
 import { videoCopies } from "./videoExport";
 import { media } from "./smart";
@@ -15,7 +20,7 @@ import { Button, Field, Sheet, useDesign, headingFont, lift } from "./design";
 import type { Moment, SavedPortfolio } from "./auth";
 import { File, Paths } from "expo-file-system";
 import { randomUUID } from "expo-crypto";
-import { displayDate } from "./timeline";
+import { displayDate, entryYear } from "./timeline";
 import { Cover, Clip, PostImage } from "./Media";
 import { exportHtml, portfolioPalettes, type PdfLayout } from "./exportHtml";
 export function Builder({
@@ -75,8 +80,6 @@ export function Builder({
     [confirm, ask] = useState<false | "digital" | "pdf">(false),
     [error, fail] = useState("");
   const [entryFilter, setEntryFilter] = useState("");
-  const entryYear = (row: Moment) =>
-    (row.event_date ?? row.school_year).match(/^\d{4}/)?.[0] ?? "";
   const entryFilters = [
     { key: "", label: tr ? "Tümü" : "All" },
     ...Array.from(new Set(rows.map(entryYear).filter(Boolean)))
@@ -362,62 +365,16 @@ export function Builder({
       setBusy(false);
     }
   }
-  const actions = (
-    <View style={s.stack}>
-      <Button
-        primary
-        disabled={busy || !title.trim() || !selected.length}
-        text={
-          saved
-            ? tr
-              ? "Değişiklikleri kaydet"
-              : "Save changes"
-            : tr
-              ? "Portfolyolarıma kaydet"
-              : "Save to my portfolios"
-        }
-        press={() => void savePortfolio()}
-      />
-      {!selected.length && (
-        <Text style={s.meta}>
-          {tr
-            ? "Kaydetmek için en az bir anı seçin."
-            : "Select at least one entry to save."}
-        </Text>
-      )}
-      {!db && (
-        <Text style={s.meta}>
-          {tr
-            ? "Demo · Bu oturum için kaydedilir."
-            : "Demo · Saved for this session."}
-        </Text>
-      )}
-      {media && (
-        <Button
-          disabled={busy || !selected.length}
-          text={
-            tr ? "Dikey video oluştur · MP4" : "Create vertical video · MP4"
-          }
-          press={() => void outputReel(true)}
-        />
-      )}
-      <Button
-        disabled={busy || !selected.length}
-        text={tr ? "PortVideo oluştur · GIF" : "Create PortVideo · GIF"}
-        press={() => void outputReel()}
-      />
-      <Text style={s.meta}>
-        {tr
-          ? "Dikey GIF · Başlık, tarih, açıklama, etiketler ve en fazla 10 fotoğraf. Uzun metinler kısaltılır."
-          : "Portrait GIF · Title, date, description, tags and up to 10 photos. Long text is shortened."}
-      </Text>
-      {!!error && (
-        <Text accessibilityRole="alert" style={{ color: c.danger }}>
-          {error}
-        </Text>
-      )}
-    </View>
-  );
+  const canSave = !busy && !!title.trim() && !!selected.length;
+  const saveLabel = tr ? "Kaydet" : "Save";
+  const hasChanges =
+    !saved ||
+    saved.title !== title.trim() ||
+    saved.settings.theme !== theme ||
+    saved.settings.layout !== layout ||
+    saved.settings.photos !== photos ||
+    saved.settings.ids.join(",") !== imageIds ||
+    JSON.stringify(saved.settings.edits) !== JSON.stringify(patch);
   return (
     <View style={s.stack}>
       <View
@@ -754,120 +711,118 @@ export function Builder({
         </View>
       ))}
       {preview && (
-        <>
-          <Text style={s.meta}>
-            {photos
-              ? tr
-                ? "A4 · Renkli, fotoğraflı PDF"
-                : "A4 · Color PDF with photos"
-              : tr
-                ? "A4 · Fotoğrafsız PDF"
-                : "A4 · PDF without photos"}
-          </Text>
-          <View
-            style={[
-              s.card,
-              { flexDirection: "row", paddingHorizontal: 4, gap: 0 },
-            ]}
-          >
-            {[
-              {
-                Icon: MonitorUp,
-                label: tr ? "Sunum" : "Slides",
-                hint:
-                  Platform.OS === "web"
-                    ? tr
-                      ? "Dijital sunumu indir"
-                      : "Download presentation"
-                    : tr
-                      ? "Dijital sunumu paylaş"
-                      : "Share presentation",
-                run: () => (shareVideos(false), ask("digital")),
-              },
-              {
-                Icon: FileUp,
-                label:
-                  Platform.OS === "web"
-                    ? tr
-                      ? "PDF kaydet"
-                      : "Save PDF"
-                    : tr
-                      ? "PDF paylaş"
-                      : "Share PDF",
-                run: () => ask("pdf"),
-              },
-              {
-                Icon: Printer,
-                label: tr ? "Yazdır" : "Print",
-                run: () => void output(false),
-              },
-              {
-                Icon: Pencil,
-                label: tr ? "Düzenle" : "Edit",
-                run: () => show(false),
-              },
-            ].map(({ Icon, label, hint, run }) => {
-              const disabled = busy || (!selected.length && Icon !== Pencil);
-              return (
-                <Pressable
-                  key={label}
-                  accessibilityRole="button"
-                  accessibilityLabel={hint ?? label}
-                  disabled={disabled}
-                  accessibilityState={{ disabled }}
-                  onPress={run}
-                  style={({ pressed }) => ({
-                    flex: 1,
-                    alignItems: "center",
-                    gap: 7,
-                    minHeight: 54,
-                    opacity: disabled ? 0.4 : pressed ? 0.65 : 1,
-                  })}
-                >
-                  <View
-                    style={{
-                      backgroundColor: c.soft,
-                      borderRadius: 18,
-                      padding: 10,
-                    }}
-                  >
-                    <Icon size={21} color={c.accent} />
-                  </View>
-                  <Text
-                    style={[
-                      s.meta,
-                      { textAlign: "center", fontSize: 12, color: c.ink },
-                    ]}
-                  >
-                    {label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-          {media && (
-            <Button
-              disabled={busy || !selected.length}
-              text={tr ? "Video paylaş · MP4" : "Share video · MP4"}
-              press={() => void outputReel(true)}
-            />
-          )}
-          {!!error && (
-            <Text accessibilityRole="alert" style={{ color: c.danger }}>
-              {error}
-            </Text>
-          )}
-        </>
+        <Text style={s.meta}>
+          {photos
+            ? tr
+              ? "A4 · Renkli, fotoğraflı PDF"
+              : "A4 · Color PDF with photos"
+            : tr
+              ? "A4 · Fotoğrafsız PDF"
+              : "A4 · PDF without photos"}
+        </Text>
       )}
-      {!preview && (
-        <>
-          <Button
-            disabled={busy || !selected.length || !title.trim()}
-            text={tr ? "Önizleme" : "Preview"}
-            press={() => show(true)}
+      <EntryActions>
+        {preview ? (
+          <>
+            <EntryAction
+              icon={MonitorUp}
+              label={tr ? "Sunum" : "Slides"}
+              hint={
+                Platform.OS === "web"
+                  ? tr
+                    ? "Dijital sunumu indir"
+                    : "Download presentation"
+                  : tr
+                    ? "Dijital sunumu paylaş"
+                    : "Share presentation"
+              }
+              disabled={busy || !selected.length}
+              run={() => {
+                shareVideos(false);
+                ask("digital");
+              }}
+            />
+            <EntryAction
+              icon={FileUp}
+              label="PDF"
+              hint={
+                Platform.OS === "web"
+                  ? tr
+                    ? "PDF kaydet"
+                    : "Save PDF"
+                  : tr
+                    ? "PDF paylaş"
+                    : "Share PDF"
+              }
+              disabled={busy || !selected.length}
+              run={() => ask("pdf")}
+            />
+            <EntryAction
+              icon={Printer}
+              label={tr ? "Yazdır" : "Print"}
+              disabled={busy || !selected.length}
+              run={() => void output(false)}
+            />
+            <EntryAction
+              icon={Pencil}
+              label={tr ? "Düzenle" : "Edit"}
+              disabled={busy}
+              run={() => show(false)}
+            />
+          </>
+        ) : (
+          <EntryAction
+            icon={Eye}
+            label={tr ? "Önizle" : "Preview"}
+            disabled={!canSave}
+            run={() => show(true)}
           />
-          {actions}
-        </>
+        )}
+        {(!preview || hasChanges) && (
+          <EntryAction
+            icon={Check}
+            label={saveLabel}
+            disabled={!canSave}
+            run={() => void savePortfolio()}
+          />
+        )}
+        {media && (
+          <EntryAction
+            icon={Film}
+            label="MP4"
+            hint={tr ? "Video paylaş" : "Share video"}
+            disabled={busy || !selected.length}
+            run={() => void outputReel(true)}
+          />
+        )}
+        {!preview && (
+          <EntryAction
+            icon={Images}
+            label="GIF"
+            hint={tr ? "GIF oluştur" : "Create GIF"}
+            disabled={busy || !selected.length}
+            run={() => void outputReel()}
+          />
+        )}
+      </EntryActions>
+      {!preview && !selected.length && (
+        <Text style={s.meta}>
+          {tr
+            ? "Kaydetmek için en az bir anı seçin."
+            : "Select at least one entry to save."}
+        </Text>
+      )}
+      {!preview && !db && (
+        <Text style={s.meta}>
+          {tr
+            ? "Demo · Bu oturum için kaydedilir."
+            : "Demo · Saved for this session."}
+        </Text>
+      )}
+      {!!error && (
+        <Text accessibilityRole="alert" style={{ color: c.danger }}>
+          {error}
+        </Text>
       )}
       <Sheet open={!!confirm} close={() => ask(false)}>
         <Text style={s.body}>
