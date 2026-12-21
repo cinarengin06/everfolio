@@ -1,11 +1,15 @@
 import { AttachmentGallery } from "./AttachmentGallery";
-import { Preview } from "./Media";
+import Download from "lucide-react-native/icons/download";
+import { PostImage, Preview } from "./Media";
 import { useDesign, Button } from "./design";
 import { useEffect, useState } from "react";
-import { Text, View, Linking, Platform } from "react-native";
-import { Directory, File, Paths } from "expo-file-system";
-import { randomUUID } from "expo-crypto";
-import * as Sharing from "expo-sharing";
+import {
+  Text,
+  View,
+  Linking,
+  Pressable,
+  ActivityIndicator,
+} from "react-native";
 import { useTranslation } from "react-i18next";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Student } from "./auth";
@@ -53,7 +57,7 @@ export function Attachments({
   const [urls, update] = useState<Record<string, string>>({});
   const [rows, set] = useState<Entry[]>();
   const [error, fail] = useState(false);
-  const [sharing, setSharing] = useState(false);
+  const [downloading, setDownloading] = useState<string>();
   async function load() {
     fail(false);
     try {
@@ -114,6 +118,9 @@ export function Attachments({
     if (moment) void load();
   }, [moment?.id, db]);
   async function download(item: Entry) {
+    if (downloading) return;
+    setDownloading(item.id);
+    fail(false);
     try {
       const { data, error } = await db.storage
         .from("everfolio")
@@ -122,36 +129,8 @@ export function Attachments({
       await Linking.openURL(data.signedUrl);
     } catch {
       fail(true);
-    }
-  }
-  async function share(item: Entry) {
-    if (sharing) return;
-    setSharing(true);
-    fail(false);
-    const folder = new Directory(
-      Paths.cache,
-      "everfolio-share-" + randomUUID(),
-    );
-    try {
-      const { data } = await db.storage
-        .from("everfolio")
-        .createSignedUrl(item.storage_key, 60);
-      if (!data) throw Error("unavailable");
-      const extension = fileExtensions[item.mime] ?? "bin";
-      folder.create();
-      const file = await File.downloadFileAsync(
-        data.signedUrl,
-        new File(folder, "Everfolio." + extension),
-      );
-      await Sharing.shareAsync(file.uri, { mimeType: item.mime });
-    } catch {
-      fail(true);
     } finally {
-      try {
-        if (folder.exists) folder.delete();
-      } finally {
-        setSharing(false);
-      }
+      setDownloading(undefined);
     }
   }
   if (!rows?.length && !error) return <>{fallback}</>;
@@ -159,40 +138,69 @@ export function Attachments({
     <View style={s.stack}>
       {!rows?.length && fallback}
       <AttachmentGallery>
-        {rows?.map((item) => (
-          <View key={item.id} style={s.card}>
-            {urls[item.id] && (
-              <Preview uri={urls[item.id]} name={item.title} mime={item.mime} />
-            )}
-            <Text style={s.body}>
-              {item.title} · {(item.bytes / 1e6).toFixed(2)} MB
-            </Text>
-            {item.status === "ready" ? (
-              <>
-                <View style={s.wrap}>
-                  <Button
-                    text={l("Orijinali indir", "Download original")}
-                    press={() => void download(item)}
-                  />
-                  {Platform.OS !== "web" && (
-                    <Button
-                      primary
-                      disabled={sharing}
-                      text={l("Dosyayı paylaş", "Share file")}
-                      press={() => void share(item)}
-                    />
-                  )}
+        {rows?.map((item) => {
+          const uri = urls[item.id];
+          const photo = !!uri && item.mime.startsWith("image/");
+          const ready = item.status === "ready";
+          const control = ready && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={l("Orijinali indir", "Download original")}
+              disabled={!!downloading}
+              onPress={() => void download(item)}
+              style={({ pressed }) => [
+                {
+                  width: 44,
+                  height: 44,
+                  borderRadius: 22,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  opacity: pressed ? 0.65 : 1,
+                },
+                photo
+                  ? {
+                      position: "absolute",
+                      right: 10,
+                      top: 10,
+                      backgroundColor: "#091829B8",
+                    }
+                  : { backgroundColor: c.soft },
+              ]}
+            >
+              {downloading === item.id ? (
+                <ActivityIndicator color={photo ? "white" : c.ink} />
+              ) : (
+                <Download size={22} color={photo ? "white" : c.ink} />
+              )}
+            </Pressable>
+          );
+          return (
+            <View key={item.id} style={photo ? { gap: 6 } : s.card}>
+              {photo ? (
+                <View>
+                  <PostImage uri={uri} label={item.title} />
+                  {control}
                 </View>
-              </>
-            ) : (
-              <Text style={s.body}>
-                {item.status === "rejected"
-                  ? l("Reddedildi", "Rejected")
-                  : l("Ek hazır değil", "File unavailable")}
-              </Text>
-            )}
-          </View>
-        ))}
+              ) : uri ? (
+                <Preview uri={uri} name={item.title} mime={item.mime} />
+              ) : null}
+              <View style={s.row}>
+                <Text style={[s.meta, { flex: 1 }]}>
+                  {!photo && item.title + " · "}
+                  {(item.bytes / 1e6).toFixed(2)} MB
+                </Text>
+                {!photo && control}
+              </View>
+              {!ready && (
+                <Text style={s.body}>
+                  {item.status === "rejected"
+                    ? l("Reddedildi", "Rejected")
+                    : l("Ek hazır değil", "File unavailable")}
+                </Text>
+              )}
+            </View>
+          );
+        })}
       </AttachmentGallery>
       {error && (
         <Text accessibilityRole="alert" style={[s.body, { color: c.danger }]}>
