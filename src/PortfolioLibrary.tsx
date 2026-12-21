@@ -1303,8 +1303,9 @@ export function PortfolioLibrary({
               ].join(" · ")}
               onOpen={() => void viewPublication(p)}
             />
-            <View style={footer}>{reactions(p)}</View>
-            <PublicActions db={db} uid={uid} id={p.id} tr={tr} />
+            <PublicActions db={db} uid={uid} id={p.id} tr={tr}>
+              {reactions(p)}
+            </PublicActions>
           </View>
         ))}
       {reading && (
@@ -1409,8 +1410,9 @@ export function PortfolioLibrary({
                 })}
               {db && (
                 <>
-                  <View style={footer}>{reactions(reading)}</View>
-                  <PublicActions db={db} uid={uid} id={reading.id} tr={tr} />
+                  <PublicActions db={db} uid={uid} id={reading.id} tr={tr}>
+                    {reactions(reading)}
+                  </PublicActions>
                 </>
               )}
             </ScrollView>

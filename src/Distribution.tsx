@@ -9,10 +9,10 @@ import Flag from "lucide-react-native/icons/flag";
 import { EntryAction, EntryActions } from "./EntryActions";
 import { videoCopies } from "./videoExport";
 import { useState } from "react";
-import { View, Text, Share, Platform } from "react-native";
+import { Pressable, View, Text, Share, Platform } from "react-native";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Moment, SavedPortfolio } from "./auth";
-import { Button, Field, Sheet, useDesign } from "./design";
+import { Button, Field, Sheet, useDesign, tones } from "./design";
 import { loadPdfPhotoSources, pdfPhotos } from "./pdfPhotos";
 type DB = SupabaseClient<Database>;
 const base = "https://cinarengin06.github.io/everfolio/#";
@@ -23,11 +23,13 @@ async function send(url: string) {
   } else await Share.share(Platform.OS === "ios" ? { url } : { message: url });
 }
 export function PublicActions({
+  children,
   db,
   id,
   tr,
   uid,
 }: {
+  children: React.ReactNode;
   db: DB;
   id: string;
   tr: boolean;
@@ -36,29 +38,60 @@ export function PublicActions({
   const [open, show] = useState(false),
     [reason, change] = useState(""),
     [message, tell] = useState("");
-  const { s } = useDesign();
+  const { s, c } = useDesign();
   const l = (a: string, b: string) => (tr ? a : b);
   return (
     <>
-      <EntryActions>
-        <EntryAction
-          icon={ShareIcon}
-          tone={5}
-          label={l("Paylaş", "Share")}
-          hint={l("Bağlantıyı paylaş", "Share link")}
-          run={() =>
-            void send(base + "p/" + id).catch(() => tell(base + "p/" + id))
+      <View
+        style={[
+          s.row,
+          { borderTopWidth: 1, borderTopColor: c.line, paddingTop: 6, gap: 4 },
+        ]}
+      >
+        {children}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={l("Bağlantıyı paylaş", "Share link")}
+          accessibilityHint={
+            uid
+              ? l(
+                  "İçeriği bildirmek için basılı tut",
+                  "Hold to report this portfolio",
+                )
+              : undefined
           }
-        />
-        {!!uid && (
-          <EntryAction
-            icon={Flag}
-            tone={1}
-            label={l("Bildir", "Report")}
-            run={() => show(true)}
-          />
-        )}
-      </EntryActions>
+          accessibilityActions={
+            uid
+              ? [
+                  {
+                    name: "report",
+                    label: l("İçeriği bildir", "Report portfolio"),
+                  },
+                ]
+              : undefined
+          }
+          onAccessibilityAction={({ nativeEvent }) => {
+            if (uid && nativeEvent.actionName === "report") show(true);
+          }}
+          onLongPress={uid ? () => show(true) : undefined}
+          onPress={() => {
+            tell("");
+            void send(base + "p/" + id).catch(() => tell(base + "p/" + id));
+          }}
+          style={({ pressed }) => [
+            s.row,
+            {
+              marginLeft: "auto",
+              paddingHorizontal: 8,
+              minHeight: 46,
+              opacity: pressed ? 0.6 : 1,
+            },
+          ]}
+        >
+          <ShareIcon size={21} color={tones[5][2]} strokeWidth={2.1} />
+          <Text style={s.label}>{l("Paylaş", "Share")}</Text>
+        </Pressable>
+      </View>
       {message && (
         <Text selectable style={s.meta}>
           {message}
