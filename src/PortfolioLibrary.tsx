@@ -1,3 +1,4 @@
+import { PhotoViewer } from "./PhotoViewer";
 import Share from "lucide-react-native/icons/share";
 import { EntryAction, EntryActions } from "./EntryActions";
 import Eye from "lucide-react-native/icons/eye";
@@ -26,7 +27,7 @@ import Album from "lucide-react-native/icons/book-open";
 import { tones, tokens } from "./design";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AlbumArt } from "./AlbumArt";
-import { Cover } from "./Media";
+import { Cover, StoryPhoto } from "./Media";
 import { portfolioPalettes } from "./exportHtml";
 import { useEffect, useState } from "react";
 import { Text, View, Pressable, Modal, ScrollView } from "react-native";
@@ -55,6 +56,7 @@ export function PortfolioCard({
   theme = 0,
   image,
   onOpen,
+  onPhoto,
 }: {
   title: string;
   description: string;
@@ -62,6 +64,7 @@ export function PortfolioCard({
   theme?: number;
   image?: string | number;
   onOpen: () => void;
+  onPhoto?: () => void;
 }) {
   const { s, c } = useDesign();
   const { byline, text } = publicText(description);
@@ -131,18 +134,25 @@ export function PortfolioCard({
             <Motif size={27} color="#FFDC97" strokeWidth={1.3} />
           </View>
           {image != null && (
-            <Image
+            <Pressable
+              accessibilityRole="imagebutton"
               accessibilityLabel={title}
-              source={typeof image === "number" ? image : { uri: image }}
-              resizeMode="cover"
-              style={{
-                width: "41%",
-                aspectRatio: 1.09,
-                borderWidth: 1,
-                borderColor: "#F6D9A4AA",
-                borderRadius: 3,
-              }}
-            />
+              onPress={onPhoto ?? onOpen}
+              style={{ width: "41%", aspectRatio: 1.09 }}
+            >
+              <Image
+                accessibilityLabel={title}
+                source={typeof image === "number" ? image : { uri: image }}
+                resizeMode="cover"
+                style={{
+                  width: "100%",
+                  aspectRatio: 1.09,
+                  borderWidth: 1,
+                  borderColor: "#F6D9A4AA",
+                  borderRadius: 3,
+                }}
+              />
+            </Pressable>
           )}
         </View>
       </View>
@@ -170,6 +180,7 @@ export function PortfolioCard({
 }
 
 export function PortfolioLibrary({
+  openPhotos,
   studentName = "",
   studentGrade = "",
   videos,
@@ -187,6 +198,7 @@ export function PortfolioLibrary({
   open,
   moments,
 }: {
+  openPhotos?: (ids: string[], label: string) => void;
   studentName?: string;
   studentGrade?: string;
   db: SupabaseClient<Database> | null;
@@ -205,8 +217,13 @@ export function PortfolioLibrary({
   moments: Moment[];
 }) {
   const { s, c } = useDesign();
+  const [publicPhotos, setPublicPhotos] = useState<{
+    photos: string[];
+    title: string;
+  }>();
   const [reading, read] = useState<PublishedPortfolio>();
   const close = () => read(undefined);
+  const slides = reading?.gallery?.map(jpeg) ?? [];
   const edgeBack = useEdgeBack(!!reading, close);
   const l = (a: string, b: string) => (tr ? a : b);
   const section = publicOnly ? "shared" : selectedSection;
@@ -422,7 +439,11 @@ export function PortfolioLibrary({
     offset,
   ]);
 
-  async function viewPublication(page: PublishedPortfolio, editing = false) {
+  async function viewPublication(
+    page: PublishedPortfolio,
+    editing = false,
+    photoOnly = false,
+  ) {
     if (!db || saving) return;
     setSaving(true);
     fail(false);
@@ -433,7 +454,9 @@ export function PortfolioLibrary({
         .eq("id", page.id)
         .single()
         .throwOnError();
-      if (editing) {
+      if (photoOnly && data.gallery?.length) {
+        setPublicPhotos({ photos: data.gallery.map(jpeg), title: data.title });
+      } else if (editing) {
         const parsed = publicText(data.description);
         writeByline(parsed.byline);
         setDraft({ ...data, description: parsed.text });
@@ -449,6 +472,7 @@ export function PortfolioLibrary({
   const [choices, choose] = useState<{ id: string; photos: string[] }>();
   const [publishError, setPublishError] = useState("");
   const [publishedId, setPublishedId] = useState("");
+  const draftSlides = draft?.gallery?.map(jpeg) ?? [];
   const exceedsLimit =
     (draft?.gallery ?? []).reduce((sum, photo) => sum + photo.length, 0) >
     12000000;
@@ -850,6 +874,11 @@ export function PortfolioLibrary({
                     : []),
                   page ? l("Herkese açık", "Public") : l("Özel", "Private"),
                 ].join(" · ")}
+                onPhoto={
+                  openPhotos
+                    ? () => openPhotos(p.settings.ids, p.title)
+                    : undefined
+                }
                 onOpen={() => open(p)}
               />
               <EntryActions>
@@ -1123,11 +1152,17 @@ export function PortfolioLibrary({
                       >
                         {draft.gallery.map((photo, i) => (
                           <View key={i} style={{ width: 128, gap: 4 }}>
-                            <Image
-                              source={{ uri: jpeg(photo) }}
-                              style={{ height: 128, borderRadius: 14 }}
-                              resizeMode="contain"
-                            />
+                            <StoryPhoto
+                              uri={jpeg(photo)}
+                              label={draft.title}
+                              photos={draftSlides}
+                            >
+                              <Image
+                                source={{ uri: jpeg(photo) }}
+                                style={{ height: 128, borderRadius: 14 }}
+                                resizeMode="contain"
+                              />
+                            </StoryPhoto>
                             <Button
                               disabled={saving}
                               icon={X}
@@ -1301,6 +1336,7 @@ export function PortfolioLibrary({
                   tr ? "tr-TR" : "en-US",
                 ),
               ].join(" · ")}
+              onPhoto={() => void viewPublication(p, false, true)}
               onOpen={() => void viewPublication(p)}
             />
             <PublicActions db={db} uid={uid} id={p.id} tr={tr}>
@@ -1308,6 +1344,14 @@ export function PortfolioLibrary({
             </PublicActions>
           </View>
         ))}
+      {publicPhotos && (
+        <PhotoViewer
+          uri={publicPhotos.photos[0]}
+          photos={publicPhotos.photos}
+          label={publicPhotos.title}
+          close={() => setPublicPhotos(undefined)}
+        />
+      )}
       {reading && (
         <Modal visible animationType="slide" onRequestClose={close}>
           <SafeAreaView
@@ -1344,11 +1388,13 @@ export function PortfolioLibrary({
                 ]}
               >
                 {!!reading.gallery?.length && (
-                  <Cover
-                    category="memory"
-                    height={186}
-                    uri={jpeg(reading.gallery[0])}
-                  />
+                  <StoryPhoto
+                    label={reading.title}
+                    uri={slides[0]}
+                    photos={slides}
+                  >
+                    <Cover category="memory" height={186} uri={slides[0]} />
+                  </StoryPhoto>
                 )}
                 <Text style={[s.meta, { color: palette.accent }]}>
                   EVERFOLIO ·{" "}
@@ -1373,18 +1419,24 @@ export function PortfolioLibrary({
                   decelerationRate="fast"
                   contentContainerStyle={{ gap: 12 }}
                 >
-                  {reading.gallery.map((photo, index) => (
+                  {slides.map((photo, index) => (
                     <View key={index} style={{ width: 280, gap: 6 }}>
-                      <Image
-                        source={{ uri: jpeg(photo) }}
-                        resizeMode="contain"
-                        style={{
-                          width: 280,
-                          height: 300,
-                          borderRadius: 18,
-                          backgroundColor: c.card,
-                        }}
-                      />
+                      <StoryPhoto
+                        uri={photo}
+                        label={reading.title}
+                        photos={slides}
+                      >
+                        <Image
+                          source={{ uri: photo }}
+                          resizeMode="contain"
+                          style={{
+                            width: 280,
+                            height: 300,
+                            borderRadius: 18,
+                            backgroundColor: c.card,
+                          }}
+                        />
+                      </StoryPhoto>
                       <Text style={s.meta}>
                         {index + 1} / {reading.gallery?.length}
                       </Text>

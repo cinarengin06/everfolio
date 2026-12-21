@@ -950,6 +950,22 @@ export function Capture({
       </View>
     );
   }
+  const previews = [
+    ...photos.flatMap((photo) =>
+      photo.url && !files.some((file) => file.replaces === photo.id)
+        ? [photo.url]
+        : [],
+    ),
+    ...localPhotos.flatMap((photo) =>
+      photo.mime.startsWith("image/") &&
+      !files.some((file) => file.replaces === photo.uri)
+        ? [photo.uri]
+        : [],
+    ),
+    ...files.flatMap((file) =>
+      file.preview && file.kind.startsWith("image/") ? [file.preview] : [],
+    ),
+  ];
   if (db && !slot) return <Text style={s.body}>{error || "…"}</Text>;
   if (!initial && pending)
     return (
@@ -1157,6 +1173,7 @@ export function Capture({
               <View key={photo.id} style={s.card}>
                 {!!photo.url && (
                   <Preview
+                    photos={previews}
                     name={l("Fotoğraf", "Photo")}
                     uri={photo.url}
                     mime="image/jpeg"
@@ -1182,7 +1199,7 @@ export function Capture({
             )
             .map((photo) => (
               <View style={s.card} key={photo.uri}>
-                <Preview {...photo} />
+                <Preview photos={previews} {...photo} />
                 <Button
                   text={l("Kırp", "Crop")}
                   press={() => setCrop({ uri: photo.uri, original: photo.uri })}
@@ -1196,7 +1213,12 @@ export function Capture({
               paddingTop: x.kind.startsWith("image/") || saved || busy ? 0 : 60,
             }}
           >
-            <Preview name={x.file.name} uri={x.preview!} mime={x.kind} />
+            <Preview
+              photos={previews}
+              name={x.file.name}
+              uri={x.preview!}
+              mime={x.kind}
+            />
             {!saved && !busy && (
               <View style={[s.row, { position: "absolute", right: 8, top: 8 }]}>
                 {x.kind.startsWith("image/") && (

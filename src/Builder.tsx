@@ -24,7 +24,7 @@ import type { Moment, SavedPortfolio } from "./auth";
 import { File, Paths } from "expo-file-system";
 import { randomUUID } from "expo-crypto";
 import { displayDate, entryYear } from "./timeline";
-import { Cover, Clip, PostImage } from "./Media";
+import { Cover, Clip, StoryPhoto } from "./Media";
 import { exportHtml, portfolioPalettes, type PdfLayout } from "./exportHtml";
 export function Builder({
   rows,
@@ -36,6 +36,8 @@ export function Builder({
   studentId,
   saved,
   onSaved,
+  openPhotos,
+  localImages,
   initialAction,
   onPreviewChange,
 }: {
@@ -46,6 +48,8 @@ export function Builder({
   videos: Record<string, string[]>;
   db: Parameters<typeof loadPdfPhotoSources>[0] | null;
   studentId: string;
+  openPhotos: (ids: string[], label: string) => void;
+  localImages?: Record<string, string[]>;
   initialAction?: "edit" | "export";
   saved?: SavedPortfolio;
   onSaved: (portfolio: SavedPortfolio) => void;
@@ -366,6 +370,9 @@ export function Builder({
   }
   const canSave = !busy && !!title.trim() && !!selected.length;
   const saveLabel = tr ? "Kaydet" : "Save";
+  const imagesFor = (id: string): (string | number)[] =>
+    gallery.get(id) ?? localImages?.[id] ?? (covers[id] ? [covers[id]] : []);
+  const slides = selected.flatMap((r) => imagesFor(r.id));
   const hasChanges =
     !saved ||
     saved.title !== title.trim() ||
@@ -386,11 +393,17 @@ export function Builder({
         }}
       >
         {cover && (!preview || photos) && covers[cover.id] && (
-          <Cover
-            uri={covers[cover.id]}
-            category={cover.category}
-            height={186}
-          />
+          <StoryPhoto
+            uri={slides[0] ?? covers[cover.id]}
+            photos={slides}
+            label={title}
+          >
+            <Cover
+              uri={slides[0] ?? covers[cover.id]}
+              category={cover.category}
+              height={186}
+            />
+          </StoryPhoto>
         )}
         <Text style={{ color: palette.accent, fontFamily: "InterSemi" }}>
           {name} / {selected.length}
@@ -616,9 +629,14 @@ export function Builder({
               ]}
             >
               {covers[x.id] && (
-                <View style={{ width: 56 }}>
+                <Pressable
+                  accessibilityRole="imagebutton"
+                  accessibilityLabel={x.title}
+                  onPress={() => openPhotos([x.id], x.title)}
+                  style={{ width: 56 }}
+                >
                   <Cover uri={covers[x.id]} category={x.category} height={56} />
-                </View>
+                </Pressable>
               )}
               <Text style={{ color: c.accent, fontSize: 20 }}>
                 {ids.includes(x.id) ? ids.indexOf(x.id) + 1 : "○"}
@@ -658,11 +676,14 @@ export function Builder({
               </Text>
               <Text style={s.heading}>{r.title}</Text>
               {photos &&
-                (gallery.get(r.id) ?? (covers[r.id] ? [covers[r.id]] : [])).map(
-                  (uri, index) => (
-                    <PostImage key={index} uri={uri} label={r.title} />
-                  ),
-                )}
+                imagesFor(r.id).map((uri, index) => (
+                  <StoryPhoto
+                    photos={slides}
+                    key={index}
+                    uri={uri}
+                    label={r.title}
+                  />
+                ))}
               {videos[r.id]?.map((source) => (
                 <Clip key={source} db={db} source={source} />
               ))}

@@ -94,6 +94,7 @@ export function ArchiveButton({
 }
 
 export function Collections({
+  onPhoto,
   placement,
   covers,
   rows,
@@ -108,6 +109,7 @@ export function Collections({
   tr: boolean;
   db: DB | null;
   uid: string;
+  onPhoto?: (r: Moment) => void;
   view: (r: Moment) => void;
 }) {
   const { s, c } = useDesign();
@@ -261,6 +263,7 @@ export function Collections({
                 description={row.description}
                 image={covers?.[row.id]}
                 meta={displayDate(row.event_date, tr)}
+                onPhoto={onPhoto ? () => onPhoto(row) : undefined}
                 onOpen={() => view(row)}
               />
               <View style={{ alignItems: "flex-end" }}>

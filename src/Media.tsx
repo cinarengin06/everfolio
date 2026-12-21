@@ -15,10 +15,12 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "./auth";
 import { useTranslation } from "react-i18next";
 export function StoryPhoto({
+  children,
   uri,
   photos,
   label,
 }: {
+  children?: React.ReactNode;
   photos?: (string | number)[];
   uri: string | number;
   label: string;
@@ -34,7 +36,7 @@ export function StoryPhoto({
         }
         onPress={() => show(true)}
       >
-        <PostImage uri={uri} label={label} />
+        {children ?? <PostImage uri={uri} label={label} />}
       </Pressable>
       {open && (
         <PhotoViewer
@@ -247,11 +249,13 @@ function Player({
   );
 }
 export function Preview({
+  photos,
   uri,
   mime,
   name,
 }: {
   uri: string;
+  photos?: string[];
   mime: string;
   name: string;
 }) {
@@ -259,7 +263,7 @@ export function Preview({
   return (
     <View style={{ gap: 6 }}>
       {mime.startsWith("image/") ? (
-        <PostImage uri={uri} label={name} />
+        <StoryPhoto uri={uri} photos={photos} label={name} />
       ) : mime.startsWith("video/") || mime.startsWith("audio/") ? (
         <Player key={uri} uri={uri} showPoster={mime.startsWith("video/")} />
       ) : mime === "application/pdf" && Platform.OS === "web" ? (

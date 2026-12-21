@@ -10,7 +10,137 @@ function image(parent, photo) {
   const img = add(parent, "img");
   img.alt = "Portfolyo fotoğrafı";
   img.loading = "lazy";
+  img.tabIndex = 0;
+  img.setAttribute("role", "button");
+  img.style.cursor = "zoom-in";
+  img.onclick = () => openPhotos(img);
+  img.onkeydown = (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      openPhotos(img);
+    }
+  };
   img.src = "data:image/jpeg;base64," + photo;
+}
+function openPhotos(start) {
+  const photos = Array.from(root.querySelectorAll("article img"));
+  let index = photos.indexOf(start);
+  if (index < 0) return;
+  const dialog = add(document.body, "dialog");
+  dialog.setAttribute("aria-label", "Fotoğraflar");
+  dialog.style.cssText =
+    "position:fixed;inset:0;max-width:none;max-height:none;width:100%;height:100%;margin:0;padding:0;border:0;overflow:hidden;background:black;color:white;touch-action:none;overscroll-behavior:contain";
+  const photo = add(dialog, "img");
+  photo.draggable = false;
+  photo.style.cssText =
+    "width:100%;height:100%;max-height:none;object-fit:contain;margin:0;border-radius:0;user-select:none;touch-action:none";
+  const controls = add(dialog, "div");
+  controls.style.cssText =
+    "position:absolute;bottom:max(18px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:14px;background:#101823ba;padding:4px;border-radius:30px;white-space:nowrap";
+  function button(parent, text, label, click) {
+    const el = add(parent, "button", text);
+    el.setAttribute("aria-label", label);
+    el.style.cssText =
+      "width:44px;height:44px;border:0;border-radius:50%;background:#19232fcc;color:white;font-size:26px;cursor:pointer";
+    el.onclick = click;
+    return el;
+  }
+  const back = button(controls, "‹", "Önceki fotoğraf", () => go(index - 1));
+  const count = add(controls, "span");
+  const next = button(controls, "›", "Sonraki fotoğraf", () => go(index + 1));
+  const close = button(dialog, "×", "Kapat", () => dialog.close());
+  Object.assign(close.style, {
+    position: "absolute",
+    right: "15px",
+    top: "max(15px,env(safe-area-inset-top))",
+  });
+  let scale = 1,
+    x = 0,
+    y = 0,
+    swipe = null;
+  const points = new Map();
+  function draw() {
+    const fit = Math.min(
+      dialog.clientWidth / photo.naturalWidth,
+      dialog.clientHeight / photo.naturalHeight,
+    );
+    const limit = (v, size) =>
+      Math.sign(v) * Math.min(Math.abs(v), Math.max(0, size / 2));
+    x = limit(x, photo.naturalWidth * fit * scale - dialog.clientWidth);
+    y = limit(y, photo.naturalHeight * fit * scale - dialog.clientHeight);
+    photo.style.transform =
+      "translate(" + x + "px," + y + "px) scale(" + scale + ")";
+  }
+  function go(n) {
+    if (!photos[n]) return;
+    points.clear();
+    swipe = null;
+    scale = 1;
+    x = y = 0;
+    index = n;
+    photo.style.transform = "none";
+    photo.src = photos[n].src;
+    photo.alt = photos[n].alt;
+    count.textContent = n + 1 + " / " + photos.length;
+    back.disabled = n === 0;
+    next.disabled = n === photos.length - 1;
+    controls.hidden = photos.length === 1;
+    if (controls.hidden) controls.style.display = "none";
+  }
+  function center() {
+    const [a, b = a] = points.values();
+    return {
+      x: (a.clientX + b.clientX - dialog.clientWidth) / 2,
+      y: (a.clientY + b.clientY - dialog.clientHeight) / 2,
+      d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY),
+    };
+  }
+  photo.onpointerdown = (e) => {
+    photo.setPointerCapture(e.pointerId);
+    points.set(e.pointerId, e);
+    swipe = points.size === 1 && scale === 1 ? e : null;
+  };
+  photo.onpointermove = (e) => {
+    if (!points.has(e.pointerId) || !photo.naturalWidth) return;
+    const prev = center();
+    points.set(e.pointerId, e);
+    const now = center(),
+      zoom = prev.d
+        ? Math.min(6, Math.max(1, (scale * now.d) / prev.d))
+        : scale;
+    x = now.x + ((x - prev.x) * zoom) / scale;
+    y = now.y + ((y - prev.y) * zoom) / scale;
+    scale = zoom;
+    draw();
+  };
+  photo.onpointerup = (e) => {
+    points.delete(e.pointerId);
+    if (swipe) {
+      const dx = e.clientX - swipe.clientX;
+      if (
+        Math.abs(dx) > 45 &&
+        Math.abs(dx) > Math.abs(e.clientY - swipe.clientY)
+      )
+        go(index + (dx < 0 ? 1 : -1));
+    }
+    swipe = null;
+  };
+  photo.onpointercancel = (e) => {
+    points.delete(e.pointerId);
+    swipe = null;
+  };
+  photo.ondblclick = () => {
+    scale = scale === 1 ? 2 : 1;
+    x = y = 0;
+    draw();
+  };
+  dialog.onkeydown = (e) => {
+    if (e.key === "ArrowRight") go(index + 1);
+    if (e.key === "ArrowLeft") go(index - 1);
+  };
+  dialog.onclose = () => dialog.remove();
+  go(index);
+  dialog.showModal();
 }
 async function show() {
   const [mode, id] = location.hash.slice(1).split("/");

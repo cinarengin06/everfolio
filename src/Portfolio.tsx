@@ -1,3 +1,4 @@
+import { PhotoViewer } from "./PhotoViewer";
 import { ProfileGroup, ProfileRow } from "./ProfileMenu";
 import LogOut from "lucide-react-native/icons/log-out";
 import Languages from "lucide-react-native/icons/languages";
@@ -298,6 +299,41 @@ export function Portfolio({
           .slice(1)
           .map((f) => f.uri)
       : [];
+  const localImages = Object.fromEntries(
+    Object.entries(localFiles).map(([key, files]) => [
+      key,
+      files
+        .filter((file) => file.mime.startsWith("image/"))
+        .map((file) => file.uri),
+    ]),
+  );
+  const [lightbox, setLightbox] = useState<{
+    student: string;
+    label: string;
+    images: (string | number)[];
+    keys: string[];
+  }>();
+  const additions = useExtraPhotos(db, lightbox?.keys);
+  function openPhotos(ids: string[], label: string) {
+    const images = ids.flatMap((key) =>
+      !db && localImages[key]?.length
+        ? localImages[key]
+        : photos[key] != null
+          ? [photos[key]]
+          : [],
+    );
+    if (!id || !images.length) return;
+    setLightbox({
+      student: id,
+      label,
+      images,
+      keys: db ? ids.flatMap((key) => extraKeys[key] ?? []) : [],
+    });
+  }
+  function showStoryPhoto(x: Entry) {
+    if (photos[x.id] != null) openPhotos([x.id], x.title);
+    else view(x);
+  }
   const recent = list.filter((x) => x !== featured).slice(0, 2);
   const item = list.find((x) => x.id === focus);
   const rows = filterRows(list, query, category, year, grade);
@@ -308,6 +344,7 @@ export function Portfolio({
     return (
       <Collections
         placement={placement}
+        onPhoto={showStoryPhoto}
         covers={placement === "favorites" ? covers : undefined}
         key={id + placement}
         rows={complete}
@@ -435,14 +472,25 @@ export function Portfolio({
     open(x.id);
     top();
   }
-  function cover(x: Entry, height: number) {
-    return (
+  function cover(x: Entry, height: number, zoom = false) {
+    const content = (
       <Cover
         video={!!videos[x.id]?.length}
         uri={covers[x.id]}
         height={height}
         category={x.category}
       />
+    );
+    return zoom && photos[x.id] != null ? (
+      <Pressable
+        accessibilityRole="imagebutton"
+        accessibilityLabel={x.title}
+        onPress={() => showStoryPhoto(x)}
+      >
+        {content}
+      </Pressable>
+    ) : (
+      content
     );
   }
   function line(x: Entry) {
@@ -457,7 +505,7 @@ export function Portfolio({
           { padding: 8, gap: 12, opacity: pressed ? 0.75 : 1 },
         ]}
       >
-        <View style={{ width: "42%" }}>{cover(x, 96)}</View>
+        <View style={{ width: "42%" }}>{cover(x, 96, true)}</View>
         <View style={{ flex: 1, gap: 4, paddingVertical: 4 }}>
           <Text
             style={[
@@ -1252,36 +1300,30 @@ export function Portfolio({
                     }}
                   >
                     <AttachmentGallery compact key={featured.id}>
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel={featured.title}
-                        onPress={() => view(featured)}
-                      >
-                        {covers[featured.id] ? (
-                          <PostImage
-                            video={!!videos[featured.id]?.length}
-                            uri={covers[featured.id]}
+                      {photos[featured.id] != null ? (
+                        [photos[featured.id], ...morePhotos].map((uri, i) => (
+                          <StoryPhoto
+                            key={i}
+                            uri={uri}
                             label={featured.title}
-                            radius={16}
-                          />
-                        ) : (
-                          cover(featured, 210)
-                        )}
-                      </Pressable>
-                      {morePhotos.map((uri, i) => (
+                            photos={[photos[featured.id], ...morePhotos]}
+                          >
+                            <PostImage
+                              uri={uri}
+                              label={featured.title}
+                              video={i === 0 && !!videos[featured.id]?.length}
+                            />
+                          </StoryPhoto>
+                        ))
+                      ) : (
                         <Pressable
-                          key={i}
                           accessibilityRole="button"
                           accessibilityLabel={featured.title}
                           onPress={() => view(featured)}
                         >
-                          <PostImage
-                            uri={uri}
-                            label={featured.title}
-                            radius={16}
-                          />
+                          {cover(featured, 210)}
                         </Pressable>
-                      ))}
+                      )}
                     </AttachmentGallery>
                     <View style={[s.row, { paddingTop: 9 }]}>
                       <Pressable
@@ -1439,12 +1481,18 @@ export function Portfolio({
                             }}
                           >
                             {covers[x.id] ? (
-                              <PostImage
-                                video={!!videos[x.id]?.length}
-                                uri={covers[x.id]}
-                                label={x.title}
-                                radius={c.isLight ? 12 : 0}
-                              />
+                              <Pressable
+                                accessibilityRole="imagebutton"
+                                accessibilityLabel={x.title}
+                                onPress={() => showStoryPhoto(x)}
+                              >
+                                <PostImage
+                                  video={!!videos[x.id]?.length}
+                                  uri={covers[x.id]}
+                                  label={x.title}
+                                  radius={c.isLight ? 12 : 0}
+                                />
+                              </Pressable>
                             ) : (
                               cover(x, 110)
                             )}
@@ -1530,6 +1578,8 @@ export function Portfolio({
                 press={() => build(false)}
               />
               <Builder
+                openPhotos={openPhotos}
+                localImages={db ? undefined : localImages}
                 initialAction={bookAction}
                 onPreviewChange={setPortfolioPreview}
                 key={current.id}
@@ -1588,6 +1638,7 @@ export function Portfolio({
               )}
               {tab === 3 && (
                 <PortfolioLibrary
+                  openPhotos={openPhotos}
                   studentName={current.display_name}
                   studentGrade={
                     current.grade ? displayGrade(current.grade, tr) : ""
@@ -1768,6 +1819,7 @@ export function Portfolio({
                   )}
                   {layout !== "list" ? (
                     <Mosaic
+                      onPhoto={showStoryPhoto}
                       key={id}
                       rows={rows}
                       mode={layout}
@@ -1786,7 +1838,9 @@ export function Portfolio({
                           onPress={() => view(x)}
                         >
                           {covers[x.id] ? (
-                            <View style={{ width: 64 }}>{cover(x, 62)}</View>
+                            <View style={{ width: 64 }}>
+                              {cover(x, 62, true)}
+                            </View>
                           ) : (
                             <Trophy size={34} color="#F39A14" />
                           )}
@@ -1825,7 +1879,7 @@ export function Portfolio({
                             opacity: pressed ? 0.8 : 1,
                           })}
                         >
-                          {cover(x, 152)}
+                          {cover(x, 152, true)}
                           <Text style={s.label} numberOfLines={2}>
                             {x.title}
                           </Text>
@@ -1971,6 +2025,14 @@ export function Portfolio({
             </Pressable>
           ))}
         </View>
+      )}
+      {lightbox && lightbox.student === id && (
+        <PhotoViewer
+          label={lightbox.label}
+          uri={lightbox.images[0]}
+          photos={[...lightbox.images, ...additions]}
+          close={() => setLightbox(undefined)}
+        />
       )}
       <Sheet open={!!sheet} close={() => present("")}>
         {sheet === "student" &&

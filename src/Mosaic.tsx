@@ -5,6 +5,7 @@ import type { Entry } from "./timeline";
 import { Cover } from "./Media";
 import Play from "lucide-react-native/icons/play";
 export function Mosaic({
+  onPhoto,
   mode,
   rows,
   covers,
@@ -17,6 +18,7 @@ export function Mosaic({
   covers: Record<string, string | number>;
   videos: Record<string, string[]>;
   tr: boolean;
+  onPhoto: (x: Entry) => void;
   view: (x: Entry) => void;
 }) {
   const { s } = useDesign();
@@ -83,7 +85,7 @@ export function Mosaic({
                       key={x.id}
                       accessibilityRole="button"
                       accessibilityLabel={x.title}
-                      onPress={() => (preview ? set(mode + key) : view(x))}
+                      onPress={() => (preview ? set(mode + key) : onPhoto(x))}
                       style={{
                         width: preview
                           ? "100%"
@@ -145,6 +147,38 @@ export function Mosaic({
                           </Text>
                         )}
                       </View>
+                      {!preview && uri && (
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={
+                            (tr ? "Anıyı aç: " : "Open memory: ") + x.title
+                          }
+                          onPress={() => view(x)}
+                          style={{
+                            position: "absolute",
+                            left: 2,
+                            bottom: 2,
+                            right: 2,
+                            height: 44,
+                            alignItems: "flex-end",
+                            justifyContent: "flex-end",
+                          }}
+                        >
+                          {cols === 3 && (
+                            <Text
+                              style={{
+                                color: "white",
+                                backgroundColor: "#0F2033B0",
+                                paddingHorizontal: 9,
+                                paddingVertical: 4,
+                                borderRadius: 7,
+                              }}
+                            >
+                              •••
+                            </Text>
+                          )}
+                        </Pressable>
+                      )}
                     </Pressable>
                   );
                 })}
