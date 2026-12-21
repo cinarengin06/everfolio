@@ -342,7 +342,7 @@ export default function Home() {
   );
 }
 const shared = StyleSheet.create({
-  page: { flex: 1, backgroundColor: "#FFFCFA" },
+  page: { flex: 1, backgroundColor: "#FAFAF9" },
   content: {
     width: "100%",
     maxWidth: 520,

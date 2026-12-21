@@ -36,7 +36,7 @@ export function ProfileRow({
         style={{
           width: 32,
           height: 32,
-          borderRadius: 12,
+          borderRadius: c.isLight ? 16 : 12,
           alignItems: "center",
           justifyContent: "center",
           backgroundColor: danger ? c.danger + "14" : c.soft,
@@ -44,7 +44,7 @@ export function ProfileRow({
       >
         <Icon
           size={18}
-          color={danger ? c.danger : c.accent}
+          color={danger ? c.danger : c.isLight ? c.ink : c.accent}
           strokeWidth={1.8}
         />
       </View>

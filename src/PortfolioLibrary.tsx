@@ -74,7 +74,12 @@ export function PortfolioCard({
       style={({ pressed }) => ({ gap: 9, opacity: pressed ? 0.76 : 1 })}
     >
       <View
-        style={{ borderRadius: 8, boxShadow: "0 5px 9px rgba(15,28,48,0.21)" }}
+        style={{
+          borderRadius: 8,
+          boxShadow: c.isLight
+            ? "0 3px 7px rgba(15,28,48,0.15)"
+            : "0 5px 9px rgba(15,28,48,0.21)",
+        }}
       >
         <View
           style={{

@@ -565,7 +565,13 @@ export function Portfolio({
           key={key}
           index={i}
           label={label}
-          icon={<Icon size={32} strokeWidth={2.1} color={tones[i][2]} />}
+          icon={
+            <Icon
+              size={32}
+              strokeWidth={2.1}
+              color={c.isLight ? c.ink : tones[i][2]}
+            />
+          }
           press={() => {
             go(key === "portfolio" ? 3 : 1);
             if (key !== "portfolio") filter(key);
@@ -1090,8 +1096,8 @@ export function Portfolio({
                           paddingHorizontal: 12,
                           borderRadius: 14,
                           overflow: "hidden",
-                          backgroundColor: tones[i % 6][0],
-                          color: tones[i % 6][1],
+                          backgroundColor: c.isLight ? c.soft : tones[i % 6][0],
+                          color: c.isLight ? c.body : tones[i % 6][1],
                         },
                       ]}
                     >
@@ -1359,12 +1365,31 @@ export function Portfolio({
                                   bottom: 0,
                                   left: 0,
                                   right: 0,
-                                  backgroundColor: "#0F203370",
+                                  backgroundColor: c.isLight
+                                    ? "transparent"
+                                    : "#0F203370",
                                   paddingHorizontal: 12,
                                   paddingVertical: 6,
                                 }}
                               >
-                                <Text style={[s.title, { color: "white" }]}>
+                                <Text
+                                  style={[
+                                    s.title,
+                                    {
+                                      color: "white",
+                                      ...(c.isLight
+                                        ? {
+                                            textShadowColor: "#00142ECC",
+                                            textShadowOffset: {
+                                              width: 0,
+                                              height: 1,
+                                            },
+                                            textShadowRadius: 5,
+                                          }
+                                        : {}),
+                                    },
+                                  ]}
+                                >
                                   {year}
                                 </Text>
                               </View>
@@ -1395,8 +1420,8 @@ export function Portfolio({
                             onPress={() => view(x)}
                             style={{
                               flex: 1,
-                              ...lift,
-                              backgroundColor: c.card,
+                              ...(c.isLight ? {} : lift),
+                              backgroundColor: c.isLight ? c.bg : c.card,
                               borderRadius: 16,
                               overflow: "hidden",
                             }}
@@ -1406,7 +1431,7 @@ export function Portfolio({
                                 video={!!videos[x.id]?.length}
                                 uri={covers[x.id]}
                                 label={x.title}
-                                radius={0}
+                                radius={c.isLight ? 12 : 0}
                               />
                             ) : (
                               cover(x, 110)
@@ -1415,7 +1440,8 @@ export function Portfolio({
                               style={[
                                 s.label,
                                 {
-                                  padding: 10,
+                                  paddingVertical: 10,
+                                  paddingHorizontal: c.isLight ? 1 : 10,
                                   fontFamily: headingFont,
                                   fontWeight: "bold",
                                   fontSize: 16,
@@ -1583,7 +1609,7 @@ export function Portfolio({
                     style={[
                       s.row,
                       {
-                        backgroundColor: c.card,
+                        backgroundColor: c.isLight ? c.soft : c.card,
                         borderRadius: 15,
                         paddingHorizontal: 12,
                       },
@@ -1855,8 +1881,8 @@ export function Portfolio({
       {!!id && (
         <View
           style={{
-            ...lift,
-            backgroundColor: c.bg,
+            ...(c.isLight ? {} : lift),
+            backgroundColor: c.isLight ? c.card : c.bg,
             paddingHorizontal: 6,
             flexDirection: "row",
             maxWidth: 600,

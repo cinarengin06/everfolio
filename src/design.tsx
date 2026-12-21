@@ -52,7 +52,7 @@ export const tokens = {
   gold: "#FFB37C",
   peach: "#FFB37C",
   secondary: "#526174",
-  ivory: "#FFFCFA",
+  ivory: "#FAFAF9",
   slate: "#FCE9E5",
   coral: "#FF6F61",
   text: "#0F2B4C",
@@ -61,20 +61,22 @@ export const tokens = {
   radius: 18,
 };
 const light = {
-  bg: "#FFFCFA",
+  bg: tokens.ivory,
+  isLight: true,
   action: tokens.coral,
   onAction: tokens.navy,
   ink: tokens.navy,
   body: "#293E55",
   card: "#FFFFFF",
-  sub: "#526174",
-  line: "#E2DEDA",
-  soft: "#FCE9E5",
-  accent: "#A83621",
+  sub: "#596675",
+  line: "#DEE3E8",
+  soft: "#EFF2F5",
+  accent: "#AF3825",
   danger: "#B12F27",
 };
 const night = {
   bg: "#101C2B",
+  isLight: false,
   action: tokens.coral,
   onAction: tokens.navy,
   ink: "#FFF9F5",
@@ -119,10 +121,10 @@ export function useDesign() {
       color: c.sub,
     },
     card: {
-      ...lift,
+      ...(c.isLight ? {} : lift),
       borderRadius: 14,
       borderColor: c.line,
-      borderWidth: 1,
+      borderWidth: c.isLight ? StyleSheet.hairlineWidth : 1,
       padding: 16,
       backgroundColor: c.card,
       gap: 12,
@@ -279,8 +281,8 @@ export function Button({
         paddingVertical: 10,
         borderRadius: 13,
         borderWidth: 1,
-        borderColor: primary ? tokens.coral : c.line,
-        backgroundColor: primary ? tokens.coral : c.card,
+        borderColor: primary ? tokens.coral : c.isLight ? c.soft : c.line,
+        backgroundColor: primary ? tokens.coral : c.isLight ? c.soft : c.card,
         opacity: disabled ? 0.45 : pressed ? 0.72 : 1,
       })}
     >
@@ -470,19 +472,27 @@ export function Tile({
   press: () => void;
   wide?: boolean;
 }) {
+  const { c } = useDesign();
   return (
     <Pressable
       accessibilityRole="button"
       onPress={press}
       style={({ pressed }) => ({
-        ...lift,
-        backgroundColor: wide
-          ? ["#FFF0DD", "#FDF0E4", "#FFF1DF", "#FCEEF0", "#FFF4E8", "#F0F1E7"][
-              index
-            ]
-          : tones[index][0],
+        ...(c.isLight ? {} : lift),
+        backgroundColor: c.isLight
+          ? c.card
+          : wide
+            ? [
+                "#FFF0DD",
+                "#FDF0E4",
+                "#FFF1DF",
+                "#FCEEF0",
+                "#FFF4E8",
+                "#F0F1E7",
+              ][index]
+            : tones[index][0],
         borderWidth: 1,
-        borderColor: "#FFFFFFAA",
+        borderColor: c.isLight ? c.line : "#FFFFFFAA",
         borderRadius: 18,
         flexGrow: 1,
         flexBasis: wide ? "45%" : "29%",
