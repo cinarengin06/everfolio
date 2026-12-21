@@ -198,6 +198,10 @@ export function Portfolio({
   const [page, setPage] = useState(0),
     [selected, choose] = useState(""),
     [data, setData] = useState<Entry[]>([]);
+  const [storyTab, setStoryTab] = useState<"view" | "type" | "grade" | "date">(
+    "view",
+  );
+  const optionBar = useRef<ScrollView>(null);
   const [layout, changeLayout] = useState("list");
   const [query, search] = useState(""),
     [category, filter] = useState(""),
@@ -364,6 +368,7 @@ export function Portfolio({
     ref.current?.scrollTo({ y: 0, animated: false });
   }
   function clear() {
+    setStoryTab("view");
     search("");
     filter("");
     byYear("");
@@ -567,6 +572,7 @@ export function Portfolio({
   const typeName = (value: string) =>
     kinds[value as keyof typeof kinds]?.[tr ? 0 : 1] ?? value;
   const storyFilters = [
+    { key: "view", label: l("Görünüm", "View"), value: "" },
     {
       key: "type",
       label: l("Hikâye Türü", "Story type"),
@@ -582,29 +588,79 @@ export function Portfolio({
       label: l("Yıl", "Year"),
       value: [year, sessionYear].filter(Boolean).join(" · "),
     },
-  ];
-  const selectedFilter = storyFilters.find((f) => f.key === sheet);
-  function filterChoices(
-    values: string[],
-    selected: string | undefined,
-    choose: (value: string) => void,
-    format: (value: string) => string = (val) => val,
-  ) {
-    return (
-      <View style={s.wrap}>
-        {["", ...values].map((value) => (
-          <Button
-            key={value}
-            primary={selected === value}
-            text={value ? format(value) : l("Tümü", "All")}
-            press={() => {
-              choose(value);
-              present("");
-            }}
-          />
-        ))}
-      </View>
-    );
+  ] as const;
+  function storyOptions() {
+    const all = { key: "", label: l("Tümü", "All") };
+    switch (storyTab) {
+      case "view":
+        return [
+          { key: "year", label: l("Yıllar", "Years") },
+          { key: "month", label: l("Aylar", "Months") },
+          { key: "list", label: l("Liste", "List") },
+          { key: "all", label: all.label },
+        ];
+      case "type":
+        return [
+          all,
+          ...Object.keys(kinds).map((key) => ({ key, label: typeName(key) })),
+        ];
+      case "grade":
+        return [
+          all,
+          ...[
+            ...new Set(
+              complete.map((r) => normalizeGrade(r.grade)).filter(Boolean),
+            ),
+          ]
+            .sort((a, b) => b.localeCompare(a, "tr", { numeric: true }))
+            .map((key) => ({ key, label: displayGrade(key, tr) })),
+        ];
+      case "date":
+        return [
+          all,
+          ...[...new Set(complete.map(entryYear).filter(Boolean))]
+            .sort()
+            .reverse()
+            .map((key) => ({ key, label: key })),
+          ...[...years]
+            .sort()
+            .reverse()
+            .map((value) => ({
+              key: "school:" + value,
+              label: l("Eğitim yılı", "School year") + " · " + value,
+            })),
+        ];
+    }
+  }
+  const activeChoice =
+    storyTab === "view"
+      ? layout
+      : storyTab === "type"
+        ? category
+        : storyTab === "grade"
+          ? grade
+          : sessionYear
+            ? "school:" + sessionYear
+            : year;
+  function chooseOption(key: string) {
+    Keyboard.dismiss();
+    switch (storyTab) {
+      case "view":
+        changeLayout(key);
+        break;
+      case "type":
+        filter(key);
+        break;
+      case "grade":
+        byGrade(key);
+        break;
+      case "date": {
+        const school = key.startsWith("school:");
+        byYear(school ? "" : key);
+        scope(school ? key.slice(7) : "");
+        break;
+      }
+    }
   }
   const shortcuts = (
     <View style={[s.wrap, { alignItems: "stretch" }]}>
@@ -1728,114 +1784,134 @@ export function Portfolio({
                         <ChevronDown color={c.sub} size={17} />
                       </Pressable>
                     </View>
-                    <View style={s.row}>
-                      <Text style={[s.label, { fontSize: 13 }]}>
-                        {l("Görünüm", "View")}
-                      </Text>
-                      <View
-                        accessibilityRole="tablist"
-                        style={{
-                          flex: 1,
-                          flexDirection: "row",
-                          backgroundColor: c.soft,
-                          padding: 3,
-                          borderRadius: 13,
-                        }}
+                    <View
+                      accessibilityRole="tablist"
+                      style={[
+                        s.row,
+                        { gap: 0, borderBottomWidth: 1, borderColor: c.line },
+                      ]}
+                    >
+                      {storyFilters.map(({ key, label, value }) => {
+                        const active = storyTab === key;
+                        return (
+                          <Pressable
+                            key={key}
+                            accessibilityRole="tab"
+                            accessibilityState={{ selected: active }}
+                            accessibilityLabel={
+                              value ? label + ", " + value : label
+                            }
+                            onPress={() => {
+                              Keyboard.dismiss();
+                              setStoryTab(key);
+                            }}
+                            style={[
+                              s.row,
+                              {
+                                flex:
+                                  key === "type"
+                                    ? 1.55
+                                    : key === "view"
+                                      ? 1.22
+                                      : key === "grade"
+                                        ? 0.87
+                                        : 0.65,
+                                justifyContent: "center",
+                                gap: 4,
+                                minHeight: 40,
+                                borderBottomWidth: 3,
+                                borderBottomColor: active
+                                  ? c.action
+                                  : "transparent",
+                              },
+                            ]}
+                          >
+                            <Text
+                              numberOfLines={1}
+                              adjustsFontSizeToFit
+                              minimumFontScale={0.8}
+                              style={[
+                                s.label,
+                                {
+                                  flexShrink: 1,
+                                  fontSize: 14,
+                                  color: active ? c.accent : c.sub,
+                                },
+                              ]}
+                            >
+                              {label}
+                            </Text>
+                            {!!value && (
+                              <View
+                                style={{
+                                  width: 6,
+                                  height: 6,
+                                  borderRadius: 3,
+                                  backgroundColor: c.action,
+                                }}
+                              />
+                            )}
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                    <View style={[s.row, { gap: 4 }]}>
+                      <ScrollView
+                        horizontal
+                        key={storyTab}
+                        ref={optionBar}
+                        keyboardShouldPersistTaps="handled"
+                        showsHorizontalScrollIndicator={false}
+                        style={{ flex: 1 }}
+                        contentContainerStyle={{ flexGrow: 1, gap: 6 }}
                       >
-                        {(["year", "month", "all", "list"] as const).map(
-                          (key, index) => (
+                        {storyOptions().map(({ key, label }) => {
+                          const selected = key === activeChoice;
+                          return (
                             <Pressable
-                              accessibilityRole="tab"
                               key={key}
-                              accessibilityState={{ selected: layout === key }}
-                              onPress={() => {
-                                Keyboard.dismiss();
-                                changeLayout(key);
-                              }}
-                              style={{
-                                flex: 1,
+                              accessibilityRole="button"
+                              accessibilityState={{ selected }}
+                              onPress={() => chooseOption(key)}
+                              onLayout={
+                                selected
+                                  ? (e) =>
+                                      optionBar.current?.scrollTo({
+                                        x: Math.max(
+                                          0,
+                                          e.nativeEvent.layout.x - 50,
+                                        ),
+                                        animated: false,
+                                      })
+                                  : undefined
+                              }
+                              style={({ pressed }) => ({
+                                minHeight: 38,
+                                flexGrow: 1,
                                 alignItems: "center",
                                 justifyContent: "center",
-                                minHeight: 36,
-                                borderRadius: 10,
-                                backgroundColor:
-                                  key === layout ? c.card : "transparent",
-                              }}
+                                paddingHorizontal: 12,
+                                borderRadius: 12,
+                                backgroundColor: selected ? c.action : c.soft,
+                                opacity: pressed ? 0.7 : 1,
+                              })}
                             >
                               <Text
                                 numberOfLines={1}
-                                adjustsFontSizeToFit
                                 style={[
                                   s.label,
                                   {
                                     fontSize: 13,
-                                    color: key === layout ? c.accent : c.sub,
+                                    color: selected ? c.onAction : c.ink,
                                   },
                                 ]}
                               >
-                                {
-                                  (tr
-                                    ? ["Yıllar", "Aylar", "Tümü", "Liste"]
-                                    : ["Years", "Months", "All", "List"])[index]
-                                }
+                                {label}
                               </Text>
                             </Pressable>
-                          ),
-                        )}
-                      </View>
-                    </View>
-                    <View style={[s.row, { gap: 6 }]}>
-                      {storyFilters.map(({ key, label, value }) => (
-                        <Pressable
-                          key={key}
-                          accessibilityRole="button"
-                          accessibilityLabel={
-                            value ? label + ", " + value : label
-                          }
-                          accessibilityState={{
-                            expanded: sheet === key,
-                            selected: !!value,
-                          }}
-                          onPress={() => {
-                            Keyboard.dismiss();
-                            present(key);
-                          }}
-                          style={[
-                            s.row,
-                            {
-                              flex: key === "type" ? 1.45 : 1,
-                              minHeight: 40,
-                              gap: 3,
-                              paddingHorizontal: 5,
-                              justifyContent: "center",
-                              borderWidth: 1,
-                              borderColor: value ? c.action : c.line,
-                              borderRadius: 12,
-                              backgroundColor: value ? c.action : c.card,
-                            },
-                          ]}
-                        >
-                          <Text
-                            numberOfLines={1}
-                            adjustsFontSizeToFit
-                            minimumFontScale={0.8}
-                            style={[
-                              s.label,
-                              {
-                                fontSize: 13,
-                                flexShrink: 1,
-                                color: value ? c.onAction : c.ink,
-                              },
-                            ]}
-                          >
-                            {value || label}
-                          </Text>
-                          <ChevronDown
-                            size={14}
-                            color={value ? c.onAction : c.sub}
-                          />
-                        </Pressable>
-                      ))}
+                          );
+                        })}
+                      </ScrollView>
                       {!!(category || grade || year || sessionYear) && (
                         <Pressable
                           accessibilityRole="button"
@@ -2082,55 +2158,6 @@ export function Portfolio({
         />
       )}
       <Sheet open={!!sheet} close={() => present("")}>
-        {selectedFilter && (
-          <Text style={s.heading}>{selectedFilter.label}</Text>
-        )}
-        {sheet === "type" &&
-          filterChoices(Object.keys(kinds), category, filter, typeName)}
-        {sheet === "grade" &&
-          filterChoices(
-            [
-              ...new Set(
-                complete.map((x) => normalizeGrade(x.grade)).filter(Boolean),
-              ),
-            ].sort((a, b) => b.localeCompare(a, "tr", { numeric: true })),
-            grade,
-            byGrade,
-            (g) => displayGrade(g, tr),
-          )}
-        {sheet === "date" && (
-          <>
-            {filterChoices(
-              [...new Set(complete.map(entryYear).filter(Boolean))]
-                .sort()
-                .reverse(),
-              sessionYear ? undefined : year,
-              (y) => {
-                scope("");
-                byYear(y);
-              },
-            )}
-            {!!years.length && (
-              <>
-                <Text style={s.label}>{l("Eğitim yılı", "School year")}</Text>
-                <View style={s.wrap}>
-                  {years.map((y) => (
-                    <Button
-                      key={y}
-                      text={y}
-                      primary={sessionYear === y}
-                      press={() => {
-                        byYear("");
-                        scope(y);
-                        present("");
-                      }}
-                    />
-                  ))}
-                </View>
-              </>
-            )}
-          </>
-        )}
         {sheet === "student" &&
           students.map((x) => (
             <Button
