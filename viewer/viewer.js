@@ -59,6 +59,7 @@ function openPhotos(start) {
     y = 0,
     swipe = null,
     tap = null;
+  let tapTimer;
   const points = new Map();
   function draw() {
     const fit = Math.min(
@@ -134,6 +135,7 @@ function openPhotos(start) {
     if (!g) return;
     const dx = e.clientX - g.x,
       dy = e.clientY - g.y;
+    clearTimeout(tapTimer);
     const first = tap;
     tap = null;
     if (!g.moved && Math.hypot(dx, dy) <= 10 && e.timeStamp - g.time < 300) {
@@ -146,7 +148,16 @@ function openPhotos(start) {
         x = (dialog.clientWidth / 2 - g.x) * (scale - 1);
         y = (dialog.clientHeight / 2 - g.y) * (scale - 1);
         draw();
-      } else tap = { x: g.x, y: g.y, time: e.timeStamp };
+      } else {
+        tap = { x: g.x, y: g.y, time: e.timeStamp };
+        tapTimer = setTimeout(() => {
+          if (!tap || points.size) return;
+          tap = null;
+          close.hidden = !close.hidden;
+          controls.style.display =
+            close.hidden || photos.length === 1 ? "none" : "flex";
+        }, 330);
+      }
     } else if (!g.zoomed) {
       if (dy > Math.min(dialog.clientHeight * 0.13, 96) && dy > Math.abs(dx))
         dialog.close();
@@ -163,7 +174,10 @@ function openPhotos(start) {
     if (e.key === "ArrowRight") go(index + 1);
     if (e.key === "ArrowLeft") go(index - 1);
   };
-  dialog.onclose = () => dialog.remove();
+  dialog.onclose = () => {
+    clearTimeout(tapTimer);
+    dialog.remove();
+  };
   go(index);
   dialog.showModal();
 }

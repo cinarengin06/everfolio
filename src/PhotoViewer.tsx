@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Animated,
   Image,
@@ -21,6 +21,7 @@ export function PhotoViewer({ uri, photos, label, close }: Props) {
   const [page, setPage] = useState(() => list.indexOf(uri));
   const index = Math.min(page, list.length - 1);
   const tr = useTranslation().i18n.language === "tr";
+  const [controlsVisible, setControlsVisible] = useState(true);
   const [frame, resize] = useState({ width: 0, height: 0 });
   return (
     <Modal
@@ -41,13 +42,14 @@ export function PhotoViewer({ uri, photos, label, close }: Props) {
             uri={list[index]}
             before={list[index - 1]}
             after={list[index + 1]}
+            toggleControls={() => setControlsVisible((v) => !v)}
             close={close}
             turn={(delta) => setPage(index + delta)}
             label={label}
             {...frame}
           />
         )}
-        {list.length > 1 && (
+        {controlsVisible && list.length > 1 && (
           <SafeAreaView
             edges={["bottom"]}
             pointerEvents="none"
@@ -70,28 +72,30 @@ export function PhotoViewer({ uri, photos, label, close }: Props) {
             </Text>
           </SafeAreaView>
         )}
-        <SafeAreaView
-          edges={["top", "right"]}
-          pointerEvents="box-none"
-          style={{ position: "absolute", top: 0, right: 0 }}
-        >
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={tr ? "Kapat" : "Close"}
-            onPress={close}
-            style={{
-              margin: 12,
-              width: 46,
-              height: 46,
-              borderRadius: 23,
-              backgroundColor: "#19232FCD",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
+        {controlsVisible && (
+          <SafeAreaView
+            edges={["top", "right"]}
+            pointerEvents="box-none"
+            style={{ position: "absolute", top: 0, right: 0 }}
           >
-            <X size={24} color="white" />
-          </Pressable>
-        </SafeAreaView>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={tr ? "Kapat" : "Close"}
+              onPress={close}
+              style={{
+                margin: 12,
+                width: 46,
+                height: 46,
+                borderRadius: 23,
+                backgroundColor: "#19232FCD",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <X size={24} color="white" />
+            </Pressable>
+          </SafeAreaView>
+        )}
       </View>
     </Modal>
   );
@@ -104,12 +108,14 @@ function ZoomPhoto({
   before,
   after,
   turn,
+  toggleControls,
   close,
   height,
 }: Omit<Props, "photos"> & {
   before?: Photo;
   after?: Photo;
   turn: (delta: number) => void;
+  toggleControls: () => void;
   width: number;
   height: number;
 }) {
@@ -117,6 +123,8 @@ function ZoomPhoto({
   const [pull] = useState(() => new Animated.Value(0));
   type Tap = { x: number; y: number; time: number };
   const tap = useRef<Tap | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
   const drag = useRef<
     (Tap & { dx: number; dy: number; moved: boolean; zoomed: boolean }) | null
   >(null);
@@ -132,6 +140,7 @@ function ZoomPhoto({
     if (!cancel && !g.moved && now - g.time < 300) {
       slide.setValue(0);
       pull.setValue(0);
+      clearTimeout(timer.current);
       const first = tap.current;
       if (
         first &&
@@ -141,7 +150,14 @@ function ZoomPhoto({
         tap.current = null;
         const zoom = g.zoomed ? 1 : 2;
         applyZoom(zoom, g.x * (1 - zoom), g.y * (1 - zoom));
-      } else tap.current = { x: g.x, y: g.y, time: now };
+      } else {
+        tap.current = { x: g.x, y: g.y, time: now };
+        timer.current = setTimeout(() => {
+          if (!tap.current || drag.current) return;
+          tap.current = null;
+          toggleControls();
+        }, 330);
+      }
       return;
     }
     tap.current = null;
