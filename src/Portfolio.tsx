@@ -565,13 +565,7 @@ export function Portfolio({
           key={key}
           index={i}
           label={label}
-          icon={
-            <Icon
-              size={32}
-              strokeWidth={2.1}
-              color={c.isLight ? c.ink : tones[i][2]}
-            />
-          }
+          icon={<Icon size={32} strokeWidth={2.1} color={tones[i][2]} />}
           press={() => {
             go(key === "portfolio" ? 3 : 1);
             if (key !== "portfolio") filter(key);
