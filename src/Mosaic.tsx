@@ -98,7 +98,7 @@ export function Mosaic({
                           aspectRatio: preview ? 1.6 : 1,
                           borderRadius: preview ? 18 : 7,
                           overflow: "hidden",
-                          backgroundColor: "#F1DFF7",
+                          backgroundColor: "#FCE9E5",
                         }}
                       >
                         {uri ? (
@@ -119,7 +119,7 @@ export function Mosaic({
                               position: "absolute",
                               right: 6,
                               top: 6,
-                              backgroundColor: "#36133EBA",
+                              backgroundColor: "#0F2B4CBA",
                               borderRadius: 18,
                               padding: 6,
                             }}
@@ -136,7 +136,7 @@ export function Mosaic({
                               width: "100%",
                               padding: 8,
                               color: "white",
-                              backgroundColor: "#36133EA6",
+                              backgroundColor: "#0F2B4CA6",
                               fontFamily: "InterSemi",
                               fontSize: 13,
                             }}

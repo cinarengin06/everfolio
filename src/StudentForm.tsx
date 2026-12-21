@@ -110,8 +110,8 @@ export function StudentForm({
                 height: 104,
                 borderRadius: 52,
                 alignSelf: "center",
-                borderColor: "#FFB37C",
-                borderWidth: 4,
+                borderColor: c.action,
+                borderWidth: 2,
               }}
             />
           )}

@@ -64,7 +64,7 @@ export function PostImage({
             top: 10,
             right: 10,
             borderRadius: 20,
-            backgroundColor: "#36133EBA",
+            backgroundColor: "#0F2B4CBA",
             padding: 9,
           }}
         >
@@ -106,7 +106,7 @@ export function Clip({ db, source }: { db: DB | null; source: string }) {
       }}
       style={{
         borderRadius: 18,
-        backgroundColor: "#36133E",
+        backgroundColor: "#0F2B4C",
         alignItems: "center",
         padding: 22,
         gap: 8,
@@ -188,7 +188,7 @@ function Player({
             inset: 0,
             alignItems: "center",
             justifyContent: "center",
-            backgroundColor: "#36133E",
+            backgroundColor: "#0F2B4C",
             borderRadius: 18,
             overflow: "hidden",
           }}
@@ -202,7 +202,7 @@ function Player({
             style={{
               padding: 14,
               borderRadius: 30,
-              backgroundColor: "#36133EBA",
+              backgroundColor: "#0F2B4CBA",
             }}
           >
             <Play color="white" size={26} />
@@ -297,10 +297,10 @@ export function Cover({
         alignItems: "center",
         justifyContent: "center",
         backgroundColor: dark
-          ? "#F1DFF7"
+          ? "#FCE9E5"
           : category === "certificate"
             ? "#FAE9D8"
-            : "#F5E1F7",
+            : "#E6EDF4",
         overflow: "hidden",
         borderRadius: 18,
       }}
@@ -324,7 +324,7 @@ export function Cover({
       ) : (
         <Icon
           size={height * 0.42}
-          color={dark ? "#7927A5" : "#674C6D"}
+          color={dark ? "#FF6F61" : "#526174"}
           strokeWidth={1.25}
         />
       )}

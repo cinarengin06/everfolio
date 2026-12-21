@@ -1,3 +1,9 @@
+import Plus from "lucide-react-native/icons/plus";
+import Crop from "lucide-react-native/icons/crop";
+import TypeIcon from "lucide-react-native/icons/type";
+import Note from "lucide-react-native/icons/file-text";
+import Paperclip from "lucide-react-native/icons/paperclip";
+import { Image, ScrollView, TextInput } from "react-native";
 import { AttachmentGallery } from "./AttachmentGallery";
 import { GradePicker } from "./GradePicker";
 
@@ -216,6 +222,7 @@ export function Capture({
         }
       : { date: localDate() },
   );
+  const [options, toggleOptions] = useState(false);
   const [files, attach] = useState<Item[]>([]);
   const [photos, setPhotos] = useState<
     { id: string; storage_key: string; url?: string }[]
@@ -333,19 +340,54 @@ export function Capture({
     const meta = analysis?.fields[k];
     return (
       <View key={k} style={{ gap: 4 }}>
-        <Field
-          label={label}
-          placeholder={
-            k === "title"
-              ? l("Örneğin: İlk robotumu yaptım", "For example: My first robot")
-              : undefined
-          }
-          value={k === "grade" ? v(k) : (values[k] ?? "")}
-          editable={!busy}
-          maxLength={k === "title" ? 160 : k === "transcript" ? 10000 : 4000}
-          multiline={["description", "summary", "transcript"].includes(k)}
-          onChangeText={(x) => set((old) => ({ ...old, [k]: x }))}
-        />
+        {k === "title" || k === "description" ? (
+          <View
+            style={[
+              s.row,
+              {
+                paddingHorizontal: 8,
+                gap: 14,
+                borderBottomWidth: 1,
+                borderColor: c.line,
+                paddingBottom: 9,
+              },
+            ]}
+          >
+            {k === "title" ? (
+              <TypeIcon color={c.ink} size={21} />
+            ) : (
+              <Note color={c.ink} size={21} />
+            )}
+            <View style={{ flex: 1 }}>
+              <Text style={s.meta}>{label}</Text>
+              <TextInput
+                accessibilityLabel={label}
+                editable={!busy}
+                placeholder={
+                  k === "title"
+                    ? l("İlk robotum", "My first robot")
+                    : l("Anını yaz…", "Write your memory…")
+                }
+                placeholderTextColor={c.sub}
+                maxLength={k === "title" ? 160 : 4000}
+                multiline={k === "description"}
+                style={[s.body, { padding: 0, minHeight: 36, color: c.ink }]}
+                value={values[k] ?? ""}
+                onChangeText={(text) => set((old) => ({ ...old, [k]: text }))}
+              />
+            </View>
+          </View>
+        ) : (
+          <Field
+            label={label}
+
+            value={k === "grade" ? v(k) : (values[k] ?? "")}
+            editable={!busy}
+            maxLength={k === "transcript" ? 10000 : 4000}
+            multiline={["description", "summary", "transcript"].includes(k)}
+            onChangeText={(x) => set((old) => ({ ...old, [k]: x }))}
+          />
+        )}
         {meta && (
           <Text style={s.meta}>
             {meta.value !== v(k)
@@ -932,12 +974,18 @@ export function Capture({
     );
   return (
     <View style={s.stack}>
-      <View style={s.row}>
+      <View style={[s.row, { justifyContent: "center", minHeight: 48 }]}>
         {(!first || !!saved) && (!busy || (!!analyzing && !saved)) && (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={l("İptal", "Cancel")}
-            style={{ height: 48, width: 44, justifyContent: "center" }}
+            style={{
+              position: "absolute",
+              left: 0,
+              height: 48,
+              width: 44,
+              justifyContent: "center",
+            }}
             onPress={() => {
               controller.current?.abort();
               finish();
@@ -953,7 +1001,7 @@ export function Capture({
             : l("Anı ekle", "Add memory")}
         </Text>
       </View>
-      {!saved && !busy && (
+      {!saved && !busy && (initial || !files.length) && (
         <View style={{ gap: 10 }}>
           {!initial && !files.length && <Journey tile={0} height={168} />}
           <Button
@@ -1025,7 +1073,80 @@ export function Capture({
           save={applyCrop}
         />
       )}
-      <AttachmentGallery>
+      <AttachmentGallery
+        strip={
+          !initial && files.length > 0 && !busy && !saved
+            ? (index, move) => (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={{ gap: 8, paddingVertical: 6 }}
+                  keyboardShouldPersistTaps="handled"
+                >
+                  {files.map((file, i) => (
+                    <Pressable
+                      key={file.aid}
+                      accessibilityLabel={file.file.name}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: i === index }}
+                      onPress={() => move(i)}
+                      style={{
+                        borderWidth: 2,
+                        borderRadius: 10,
+                        borderColor: i === index ? "#FF6F61" : c.line,
+                        padding: 2,
+                        width: 62,
+                        height: 60,
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
+                    >
+                      {file.kind.startsWith("image/") ? (
+                        <Image
+                          source={{ uri: file.preview }}
+                          style={{ width: 54, height: 52, borderRadius: 6 }}
+                        />
+                      ) : (
+                        <Text style={s.label}>{i + 1}</Text>
+                      )}
+                    </Pressable>
+                  ))}
+                  {(
+                    [
+                      [Plus, "gallery", l("Ekle", "Add")],
+                      [Paperclip, "files", l("Dosya", "File")],
+                      [Camera, "camera", l("Kamera", "Camera")],
+                      [Mic, "audio", l("Ses", "Audio")],
+                    ] as const
+                  ).map(([Icon, source, name]) => (
+                    <Pressable
+                      key={source}
+                      accessibilityLabel={name}
+                      accessibilityRole="button"
+                      onPress={() => void pick(source)}
+                      style={{
+                        height: 60,
+                        minWidth: 62,
+                        borderRadius: 10,
+                        borderWidth: 1,
+                        borderColor: c.line,
+                        borderStyle: source === "gallery" ? "dashed" : "solid",
+                        justifyContent: "center",
+                        alignItems: "center",
+                        gap: 2,
+                      }}
+                    >
+                      <Icon size={21} color={c.ink} />
+                      {source !== "gallery" && (
+                        <Text style={s.meta}>{name}</Text>
+                      )}
+                    </Pressable>
+                  ))}
+                </ScrollView>
+              )
+            : undefined
+        }
+      >
         {!saved &&
           !busy &&
           photos
@@ -1069,22 +1190,45 @@ export function Capture({
               </View>
             ))}
         {files.map((x, i) => (
-          <View key={x.aid} style={s.card}>
+          <View
+            key={x.aid}
+            style={{
+              paddingTop: x.kind.startsWith("image/") || saved || busy ? 0 : 60,
+            }}
+          >
             <Preview name={x.file.name} uri={x.preview!} mime={x.kind} />
-            {!saved && !busy && x.kind.startsWith("image/") && (
-              <Button
-                text={l("Kırp", "Crop")}
-                press={() => setCrop({ uri: x.preview!, item: x })}
-              />
-            )}
             {!saved && !busy && (
-              <Button
-                text={l("Kaldır", "Remove")}
-                press={() => {
-                  if (!native) URL.revokeObjectURL(x.preview!);
-                  attach(files.filter((_, j) => j !== i));
-                }}
-              />
+              <View style={[s.row, { position: "absolute", right: 8, top: 8 }]}>
+                {x.kind.startsWith("image/") && (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={l("Kırp", "Crop")}
+                    style={{
+                      padding: 11,
+                      borderRadius: 22,
+                      backgroundColor: "#091829B0",
+                    }}
+                    onPress={() => setCrop({ uri: x.preview!, item: x })}
+                  >
+                    <Crop color="white" size={21} />
+                  </Pressable>
+                )}
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={l("Kaldır", "Remove")}
+                  style={{
+                    padding: 11,
+                    borderRadius: 22,
+                    backgroundColor: "#091829B0",
+                  }}
+                  onPress={() => {
+                    if (!native) URL.revokeObjectURL(x.preview!);
+                    attach(files.filter((_, j) => j !== i));
+                  }}
+                >
+                  <X color="white" size={21} />
+                </Pressable>
+              </View>
             )}
           </View>
         ))}
@@ -1120,32 +1264,6 @@ export function Capture({
       )}
       {!busy && !saved && (
         <>
-          {!!files.length && !initial && !first && !analysis && (
-            <Button
-              primary
-              text={
-                media
-                  ? l(
-                      "Cihazda oku ve taslak hazırla",
-                      "Read and draft on device",
-                    )
-                  : l("Dosya adından öner", "Suggest from filename")
-              }
-              press={() => void localDraft()}
-            />
-          )}
-          {db &&
-            endpoint &&
-            !!files.length &&
-            !initial &&
-            !first &&
-            !analysis && (
-              <Button
-                primary
-                text={l("AI ile taslak hazırla", "Prepare AI draft")}
-                press={() => (endpoint ? ask(true) : void localDraft())}
-              />
-            )}
           {analysis?.partial && (
             <Text style={s.meta}>
               {l(
@@ -1189,52 +1307,99 @@ export function Capture({
             value={v("grade")}
             change={(grade) => set((old) => ({ ...old, grade }))}
           />
-          {!first && (
-            <Button
-              text={l("Eksik alanları öner", "Suggest missing fields")}
-              disabled={!files.length && !v("title") && !v("description")}
-              press={() => void localDraft()}
-            />
-          )}
-          {!first && (
-            <View style={s.wrap}>
-              {[
-                ["memory", "Anı", "Memory"],
-                ["certificate", "Sertifika", "Certificate"],
-                ["project", "Proje", "Project"],
-                ["activity", "Etkinlik", "Activity"],
-              ].map(([k, a, b]) => (
-                <Button
-                  key={k}
-                  primary={category === k}
-                  text={l(a, b)}
-                  press={() => select(k)}
-                />
-              ))}
-            </View>
-          )}
           {field("description", l("Açıklama", "Description"))}
           {!first && (
+            <Button
+              text={
+                options
+                  ? l("Seçenekleri gizle", "Hide options")
+                  : l(
+                      "Kategori, etiketler ve öneriler",
+                      "Category, tags and suggestions",
+                    )
+              }
+              press={() => toggleOptions(!options)}
+            />
+          )}
+          {options && (
             <>
-              {chips(
-                "tags",
-                l("Etiketler · virgülle ayırın", "Tags · comma separated"),
+              {!!files.length && !initial && !first && !analysis && (
+                <Button
+                  primary
+                  text={
+                    media
+                      ? l(
+                          "Cihazda oku ve taslak hazırla",
+                          "Read and draft on device",
+                        )
+                      : l("Dosya adından öner", "Suggest from filename")
+                  }
+                  press={() => void localDraft()}
+                />
               )}
-              {chips("skills", l("Önerilen beceriler", "Suggested skills"))}
-              <Button
-                text={
-                  more
-                    ? l("Daha az", "Less")
-                    : l("Daha fazla bilgi", "More details")
-                }
-                press={() => expand(!more)}
-              />
-              {more && (
+              {db &&
+                endpoint &&
+                !!files.length &&
+                !initial &&
+                !first &&
+                !analysis && (
+                  <Button
+                    primary
+                    text={l("AI ile taslak hazırla", "Prepare AI draft")}
+                    press={() => (endpoint ? ask(true) : void localDraft())}
+                  />
+                )}
+              {!first && (
+                <Button
+                  text={l("Eksik alanları öner", "Suggest missing fields")}
+                  disabled={!files.length && !v("title") && !v("description")}
+                  press={() => void localDraft()}
+                />
+              )}
+              {!first && (
+                <View style={s.wrap}>
+                  {[
+                    ["memory", "Anı", "Memory"],
+                    ["certificate", "Sertifika", "Certificate"],
+                    ["project", "Proje", "Project"],
+                    ["activity", "Etkinlik", "Activity"],
+                  ].map(([k, a, b]) => (
+                    <Button
+                      key={k}
+                      primary={category === k}
+                      text={l(a, b)}
+                      press={() => select(k)}
+                    />
+                  ))}
+                </View>
+              )}
+
+              {!first && (
                 <>
-                  {field("year", l("Eğitim yılı", "School year"))}
-                  {field("link", l("Bağlantı (https://)", "Link (https://)"))}
-                  {Object.entries(extra).map(([k, a]) =>
-                    field(k, a[tr ? 0 : 1]),
+                  {chips(
+                    "tags",
+                    l("Etiketler · virgülle ayırın", "Tags · comma separated"),
+                  )}
+                  {chips("skills", l("Önerilen beceriler", "Suggested skills"))}
+                  <Button
+                    text={
+                      more
+                        ? l("Daha az", "Less")
+                        : l("Daha fazla bilgi", "More details")
+                    }
+                    press={() => expand(!more)}
+                  />
+                  {more && (
+                    <>
+                      {field("year", l("Eğitim yılı", "School year"))}
+                      {field(
+                        "link",
+                        l("Bağlantı (https://)", "Link (https://)"),
+                      )}
+                      {Object.entries(extra).map(([k, a]) =>
+                        field(k, a[tr ? 0 : 1]),
+                      )}
+                    </>
                   )}
                 </>
               )}

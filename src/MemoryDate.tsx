@@ -33,7 +33,7 @@ export function MemoryDate({
   const offset = (new Date(year, index, 1).getDay() + 6) % 7;
   const days = new Date(year, index + 1, 0).getDate();
   const format = (date: Date) =>
-    date.toLocaleDateString(locale, { dateStyle: "medium" });
+    date.toLocaleDateString(locale, { dateStyle: "long" });
   const select = (date: Date) => {
     change(localDate(date));
     show(false);
@@ -104,14 +104,14 @@ export function MemoryDate({
   return (
     <>
       <Button
+        detail
         icon={CalendarDays}
         text={
-          (tr ? "Tarih · " : "Date · ") +
-          (exact
+          exact
             ? format(new Date(value + "T12:00:00"))
             : tr
               ? "Takvimden seç"
-              : "Choose from calendar")
+              : "Choose from calendar"
         }
         press={() => {
           const seed =
@@ -174,13 +174,13 @@ export function MemoryDate({
                     borderRadius: 14,
                     alignItems: "center",
                     justifyContent: "center",
-                    backgroundColor: selected ? c.accent : undefined,
+                    backgroundColor: selected ? c.action : undefined,
                   }}
                 >
                   <Text
                     numberOfLines={1}
                     adjustsFontSizeToFit
-                    style={[s.label, selected && { color: c.bg }]}
+                    style={[s.label, selected && { color: c.onAction }]}
                   >
                     {isYear ? start + i : monthName(i)}
                   </Text>
@@ -222,11 +222,11 @@ export function MemoryDate({
                     minHeight: 44,
                     alignItems: "center",
                     justifyContent: "center",
-                    backgroundColor: selected ? c.accent : undefined,
+                    backgroundColor: selected ? c.action : undefined,
                     borderRadius: 12,
                   }}
                 >
-                  <Text style={[s.label, selected && { color: c.bg }]}>
+                  <Text style={[s.label, selected && { color: c.onAction }]}>
                     {day}
                   </Text>
                 </Pressable>

@@ -28,7 +28,7 @@ import FlaskConical from "lucide-react-native/icons/flask-conical";
 import Volleyball from "lucide-react-native/icons/volleyball";
 import CalendarDays from "lucide-react-native/icons/calendar-days";
 import Images from "lucide-react-native/icons/images";
-import CirclePlus from "lucide-react-native/icons/circle-plus";
+
 import { useWindowDimensions } from "react-native";
 import { withProfile, type ProfileFields } from "./profiles";
 import { StudentForm } from "./StudentForm";
@@ -69,6 +69,8 @@ import {
   Button,
   Sheet,
   Fade,
+  Brand,
+  headingFont,
   Loading,
   tones,
   yearColors,
@@ -88,7 +90,7 @@ const kinds = {
   project: ["Proje", "Project", Orbit, "#D9EAE6", "#16695C"],
   certificate: ["Sertifika", "Certificate", Medal, "#FCE9C7", "#955718"],
   activity: ["Etkinlik", "Activity", Palette, "#F8DDD3", "#A54432"],
-  memory: ["Anı", "Memory", BookOpen, "#E7E4FA", "#6454A1"],
+  memory: ["Anı", "Memory", BookOpen, "#E2EDF4", "#385F83"],
 } as const;
 function MemoryHeart({ storageKey, tr }: { storageKey: string; tr: boolean }) {
   const [liked, setLiked] = useState(false);
@@ -221,6 +223,7 @@ export function Portfolio({
   const [portfolioPreview, setPortfolioPreview] = useState(false);
   const builderRef = useRef(builder);
   builderRef.current = builder;
+  const [bookAction, setBookAction] = useState<"edit" | "export">();
   const [savedPortfolio, setSavedPortfolio] = useState<SavedPortfolio>();
   const [sessionYear, scope] = useState("");
   const [deleting, block] = useState(false);
@@ -232,7 +235,7 @@ export function Portfolio({
     ? ["Ana Sayfa", "Hikâyem", "Ekle", "Portfolyom", "Profil"]
     : ["Home", "Timeline", "Add", "My Portfolio", "Profile"];
   const { width: screenWidth } = useWindowDimensions();
-  const icons = [House, BookOpen, CirclePlus, Layers, CircleUserRound];
+  const icons = [House, BookOpen, Plus, Layers, CircleUserRound];
   const all = db
     ? data
     : [
@@ -455,7 +458,12 @@ export function Portfolio({
       >
         <View style={{ width: "42%" }}>{cover(x, 96)}</View>
         <View style={{ flex: 1, gap: 4, paddingVertical: 4 }}>
-          <Text style={[s.label, { fontFamily: "NunitoBlack", fontSize: 16 }]}>
+          <Text
+            style={[
+              s.label,
+              { fontFamily: headingFont, fontWeight: "bold", fontSize: 16 },
+            ]}
+          >
             {x.title}
           </Text>
           <Text style={[s.meta, { fontSize: 12, color: c.sub }]}>
@@ -530,8 +538,8 @@ export function Portfolio({
                 fontSize: 14,
                 overflow: "hidden",
                 borderRadius: 19,
-                backgroundColor: category === k ? c.accent : c.soft,
-                color: category === k ? c.bg : c.ink,
+                backgroundColor: category === k ? c.action : c.soft,
+                color: category === k ? c.onAction : c.ink,
               },
             ]}
           >
@@ -598,26 +606,9 @@ export function Portfolio({
       >
         {tab === 0 && !item && (
           <View style={[s.between, { justifyContent: "flex-end", gap: 8 }]}>
-            {tab === 0 && !!firstName && (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={l("Öğrenciyi değiştir", "Switch student")}
-                onPress={() => present("student")}
-                style={[s.row, { minHeight: 48, flex: 1 }]}
-              >
-                <Text
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.72}
-                  style={[s.title, { flexShrink: 1, fontSize: 24 }]}
-                >
-                  {tr
-                    ? possessive(firstName) + " Hikâyesi"
-                    : firstName + "’s Story"}
-                </Text>
-                {students.length > 1 && <ChevronDown size={17} color={c.sub} />}
-              </Pressable>
-            )}
+            <View style={[s.row, { flex: 1 }]}>
+              <Brand home />
+            </View>
             <View style={s.row}>
               {db && id && collection("bell")}
               {!db && (
@@ -683,7 +674,7 @@ export function Portfolio({
                 <Text
                   style={{
                     padding: 7,
-                    fontFamily: "NunitoBold",
+                    fontFamily: "InterSemi",
                     backgroundColor: c.soft,
                     color: c.ink,
                     borderRadius: 20,
@@ -948,16 +939,19 @@ export function Portfolio({
                                 alignItems: "center",
                                 paddingHorizontal: 10,
                                 borderRadius: 16,
-                                backgroundColor: active ? c.accent : c.soft,
+                                backgroundColor: active ? c.action : c.soft,
                                 flexDirection: "row",
                                 gap: 5,
                               }}
                             >
-                              <Icon size={16} color={active ? c.bg : c.ink} />
+                              <Icon
+                                size={16}
+                                color={active ? c.onAction : c.ink}
+                              />
                               <Text
                                 style={[
                                   s.label,
-                                  { color: active ? c.bg : c.ink },
+                                  { color: active ? c.onAction : c.ink },
                                 ]}
                               >
                                 {label}
@@ -1195,6 +1189,28 @@ export function Portfolio({
             </>
           ) : tab === 0 ? (
             <>
+              {tab === 0 && !!firstName && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={l("Öğrenciyi değiştir", "Switch student")}
+                  onPress={() => present("student")}
+                  style={[s.row, { minHeight: 40 }]}
+                >
+                  <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.72}
+                    style={[s.title, { flexShrink: 1, fontSize: 32 }]}
+                  >
+                    {tr
+                      ? possessive(firstName) + " Hikâyesi"
+                      : firstName + "’s Story"}
+                  </Text>
+                  {students.length > 1 && (
+                    <ChevronDown size={17} color={c.sub} />
+                  )}
+                </Pressable>
+              )}
               <Text style={[s.meta, { marginTop: -8, fontSize: 16 }]}>
                 {[
                   current.grade && displayGrade(current.grade, tr),
@@ -1212,12 +1228,9 @@ export function Portfolio({
                 <>
                   <View
                     style={{
-                      ...lift,
-                      borderRadius: 24,
-                      padding: 12,
-                      paddingBottom: 2,
-                      backgroundColor: c.soft,
-                      overflow: "hidden",
+                      borderBottomWidth: 1,
+                      borderColor: c.line,
+                      paddingBottom: 14,
                     }}
                   >
                     <AttachmentGallery compact key={featured.id}>
@@ -1252,40 +1265,42 @@ export function Portfolio({
                         </Pressable>
                       ))}
                     </AttachmentGallery>
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={() => view(featured)}
-                      style={{ paddingHorizontal: 8, paddingTop: 12, gap: 3 }}
-                    >
-                      <Text style={[s.heading, { fontSize: 24 }]}>
-                        {featured.title}
-                      </Text>
-                      <Text style={s.meta}>
-                        {[
-                          displayDate(featured.event_date, tr),
-                          kind(featured)[tr ? 0 : 1],
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </Text>
-                    </Pressable>
-                    <EntryActions>
-                      <MemoryHeart
-                        key={featured.id}
-                        storageKey={favoriteKey(uid, featured.id)}
-                        tr={tr}
-                      />
-                      <ShareMemory
-                        key={"share-" + featured.id}
-                        videos={videos}
-                        db={db}
-                        item={featured}
-                        tr={tr}
-                        local={localFiles[featured.id]}
-                        cover={photos[featured.id]}
-                        reportError={setShareProblem}
-                      />
-                    </EntryActions>
+                    <View style={[s.row, { paddingTop: 9 }]}>
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={() => view(featured)}
+                        style={{ flex: 1, gap: 3 }}
+                      >
+                        <Text style={[s.heading, { fontSize: 24 }]}>
+                          {featured.title}
+                        </Text>
+                        <Text style={s.meta}>
+                          {[
+                            displayDate(featured.event_date, tr),
+                            kind(featured)[tr ? 0 : 1],
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </Text>
+                      </Pressable>
+                      <EntryActions compact>
+                        <MemoryHeart
+                          key={featured.id}
+                          storageKey={favoriteKey(uid, featured.id)}
+                          tr={tr}
+                        />
+                        <ShareMemory
+                          key={"share-" + featured.id}
+                          videos={videos}
+                          db={db}
+                          item={featured}
+                          tr={tr}
+                          local={localFiles[featured.id]}
+                          cover={photos[featured.id]}
+                          reportError={setShareProblem}
+                        />
+                      </EntryActions>
+                    </View>
                     {shareProblem && (
                       <Text
                         accessibilityRole="alert"
@@ -1344,7 +1359,7 @@ export function Portfolio({
                                   bottom: 0,
                                   left: 0,
                                   right: 0,
-                                  backgroundColor: "#30143670",
+                                  backgroundColor: "#0F203370",
                                   paddingHorizontal: 12,
                                   paddingVertical: 6,
                                 }}
@@ -1401,7 +1416,8 @@ export function Portfolio({
                                 s.label,
                                 {
                                   padding: 10,
-                                  fontFamily: "NunitoBlack",
+                                  fontFamily: headingFont,
+                                  fontWeight: "bold",
                                   fontSize: 16,
                                 },
                               ]}
@@ -1476,6 +1492,7 @@ export function Portfolio({
                 press={() => build(false)}
               />
               <Builder
+                initialAction={bookAction}
                 onPreviewChange={setPortfolioPreview}
                 key={current.id}
                 rows={filterRows(complete, "", "", "", "")}
@@ -1515,12 +1532,13 @@ export function Portfolio({
                       width: 46,
                       height: 46,
                       borderRadius: 23,
-                      backgroundColor: tokens.peach,
+                      backgroundColor: tokens.coral,
                       alignItems: "center",
                       justifyContent: "center",
                       opacity: pressed ? 0.7 : 1,
                     })}
                     onPress={() => {
+                      setBookAction(undefined);
                       setSavedPortfolio(undefined);
                       build(true);
                       top();
@@ -1551,7 +1569,8 @@ export function Portfolio({
                   uid={db ? uid : ""}
                   tr={tr}
                   moments={complete}
-                  open={(p) => {
+                  open={(p, action) => {
+                    setBookAction(action);
                     setSavedPortfolio(p);
                     build(true);
                     top();
@@ -1871,14 +1890,23 @@ export function Portfolio({
                 alignItems: "center",
                 gap: 2,
                 borderRadius: 20,
-                backgroundColor: i === tab ? c.soft : "transparent",
+
                 minHeight: 52,
                 opacity: i === 2 && !writable ? 0.35 : 1,
               }}
             >
-              <View style={{ paddingVertical: 3 }}>
+              <View
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: 17,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  backgroundColor: i === 2 ? tokens.coral : "transparent",
+                }}
+              >
                 <Icon
-                  color={i === tab ? c.accent : c.ink}
+                  color={i === 2 ? tokens.navy : i === tab ? c.accent : c.ink}
                   size={23}
                   strokeWidth={i === tab ? 2.5 : 1.6}
                 />
@@ -1892,7 +1920,7 @@ export function Portfolio({
                     color: i === tab ? c.accent : c.ink,
                     textAlign: "center",
                     fontSize: 11,
-                    fontFamily: "NunitoBold",
+                    fontFamily: "InterSemi",
                   }}
                 >
                   {labels[i]}

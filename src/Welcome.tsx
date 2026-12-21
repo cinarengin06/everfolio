@@ -157,7 +157,7 @@ export function Welcome({
           >
             <Image
               accessible={false}
-              source={require("../assets/brand/story-art.png")}
+              source={require("../assets/brand/album-scenes.png")}
               style={{
                 position: "absolute",
                 width: "200%",
@@ -194,7 +194,7 @@ export function Welcome({
                   height: 6,
                   width: i === step ? 26 : 7,
                   borderRadius: 6,
-                  backgroundColor: i === step ? c.accent : c.line,
+                  backgroundColor: i === step ? c.action : c.line,
                 }}
               />
             ))}
@@ -206,13 +206,13 @@ export function Welcome({
               {
                 minHeight: 54,
                 borderRadius: 18,
-                backgroundColor: c.accent,
+                backgroundColor: c.action,
                 justifyContent: "center",
               },
             ]}
             onPress={() => (last ? finish() : go(step + 1))}
           >
-            <Text style={[s.label, { color: c.bg }]}>
+            <Text style={[s.label, { color: c.onAction }]}>
               {last && !demo
                 ? tr
                   ? "Bitir"
@@ -225,7 +225,7 @@ export function Welcome({
                     ? "Devam"
                     : "Continue"}
             </Text>
-            <ArrowRight color={c.bg} size={20} />
+            <ArrowRight color={c.onAction} size={20} />
           </Pressable>
           <View style={s.between}>
             {step > 0 ? (

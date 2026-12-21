@@ -36,6 +36,7 @@ export function Builder({
   studentId,
   saved,
   onSaved,
+  initialAction,
   onPreviewChange,
 }: {
   rows: Moment[];
@@ -45,6 +46,7 @@ export function Builder({
   videos: Record<string, string[]>;
   db: Parameters<typeof loadPdfPhotoSources>[0] | null;
   studentId: string;
+  initialAction?: "edit" | "export";
   saved?: SavedPortfolio;
   onSaved: (portfolio: SavedPortfolio) => void;
   onPreviewChange: (visible: boolean) => void;
@@ -76,11 +78,13 @@ export function Builder({
     [ids, select] = useState<string[]>(
       saved?.settings.ids ?? (initialId ? [initialId] : []),
     ),
-    [preview, show] = useState(!!saved),
+    [preview, show] = useState(!!saved && initialAction !== "edit"),
     [patch, change] = useState<SavedPortfolio["settings"]["edits"]>(
       saved?.settings.edits ?? {},
     ),
-    [confirm, ask] = useState<false | "digital" | "pdf">(false),
+    [confirm, ask] = useState<false | "digital" | "pdf" | "choose">(
+      saved && initialAction === "export" ? "choose" : false,
+    ),
     [error, fail] = useState("");
   const [entryFilter, setEntryFilter] = useState("");
   const entryFilters = [
@@ -565,13 +569,13 @@ export function Builder({
                     borderRadius: 20,
                     paddingHorizontal: 14,
                     justifyContent: "center",
-                    backgroundColor: entryFilter === key ? c.accent : c.soft,
+                    backgroundColor: entryFilter === key ? c.action : c.soft,
                   }}
                 >
                   <Text
                     style={[
                       s.label,
-                      { color: entryFilter === key ? c.bg : c.ink },
+                      { color: entryFilter === key ? c.onAction : c.ink },
                     ]}
                   >
                     {label}
@@ -835,32 +839,61 @@ export function Builder({
         </Text>
       )}
       <Sheet open={!!confirm} close={() => ask(false)}>
-        <Text style={s.body}>
-          {confirm === "digital"
-            ? tr
-              ? "Öğrenci adı, anı metinleri, etiketler ve seçtiysen fotoğraflar çevrimdışı açılan bir HTML dosyasına eklenir. Devam edilsin mi?"
-              : "Export the student name, stories, tags and optional photos as offline HTML?"
-            : tr
-              ? "Öğrenci adı ve seçilen kayıtlar PDF olarak cihaz dışına paylaşılabilir. Onaylıyor musunuz?"
-              : "Share the student name and selected entries outside this device?"}
-        </Text>
-        {confirm === "digital" &&
-          selected.some((r) => videos[r.id]?.length) && (
+        {confirm === "choose" ? (
+          <>
+            <Text style={s.heading}>{tr ? "Dışa aktar" : "Export"}</Text>
             <Button
-              text={
-                (withVideo ? "☑ " : "☐ ") +
-                (tr
-                  ? "Orijinal videoları da ekle · 24 MB"
-                  : "Include original videos · 24 MB")
-              }
-              press={() => shareVideos(!withVideo)}
+              icon={MonitorUp}
+              disabled={busy || !selected.length}
+              text={tr ? "Dijital sunum" : "Digital presentation"}
+              press={() => ask("digital")}
             />
-          )}
-        <Button
-          icon={Check}
-          text={tr ? "Onayla" : "Confirm"}
-          press={() => output(confirm === "digital" ? "digital" : true)}
-        />
+            <Button
+              icon={FileUp}
+              disabled={busy || !selected.length}
+              text="PDF"
+              press={() => ask("pdf")}
+            />
+            <Button
+              icon={Printer}
+              disabled={busy || !selected.length}
+              text={tr ? "Yazdır" : "Print"}
+              press={() => {
+                ask(false);
+                void output(false);
+              }}
+            />
+          </>
+        ) : (
+          <>
+            <Text style={s.body}>
+              {confirm === "digital"
+                ? tr
+                  ? "Öğrenci adı, anı metinleri, etiketler ve seçtiysen fotoğraflar çevrimdışı açılan bir HTML dosyasına eklenir. Devam edilsin mi?"
+                  : "Export the student name, stories, tags and optional photos as offline HTML?"
+                : tr
+                  ? "Öğrenci adı ve seçilen kayıtlar PDF olarak cihaz dışına paylaşılabilir. Onaylıyor musunuz?"
+                  : "Share the student name and selected entries outside this device?"}
+            </Text>
+            {confirm === "digital" &&
+              selected.some((r) => videos[r.id]?.length) && (
+                <Button
+                  text={
+                    (withVideo ? "☑ " : "☐ ") +
+                    (tr
+                      ? "Orijinal videoları da ekle · 24 MB"
+                      : "Include original videos · 24 MB")
+                  }
+                  press={() => shareVideos(!withVideo)}
+                />
+              )}
+            <Button
+              icon={Check}
+              text={tr ? "Onayla" : "Confirm"}
+              press={() => output(confirm === "digital" ? "digital" : true)}
+            />
+          </>
+        )}
         <Button
           icon={X}
           text={tr ? "İptal" : "Cancel"}

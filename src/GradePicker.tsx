@@ -41,9 +41,14 @@ export function GradePicker({
   return (
     <>
       <Button
+        detail={!filterOptions}
         icon={GraduationCap}
         disabled={disabled}
-        text={current ? title + " · " + displayGrade(current, tr) : title}
+        text={
+          current
+            ? (filterOptions ? title + " · " : "") + displayGrade(current, tr)
+            : title
+        }
         press={() => show(true)}
       />
       <Sheet open={open} close={() => show(false)}>

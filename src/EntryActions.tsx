@@ -1,25 +1,41 @@
+import { createContext, useContext } from "react";
 import { Pressable, Text, View } from "react-native";
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react-native";
 import { useDesign } from "./design";
 
-export function EntryActions({ children }: { children: ReactNode }) {
+const Compact = createContext(false);
+export function EntryActions({
+  children,
+  compact = false,
+}: {
+  children: ReactNode;
+  compact?: boolean;
+}) {
   const { s } = useDesign();
+  if (compact)
+    return (
+      <Compact.Provider value={true}>
+        <View style={[s.row, { gap: 0 }]}>{children}</View>
+      </Compact.Provider>
+    );
   return (
-    <View
-      style={[
-        s.row,
-        {
-          flexDirection: "row",
-          flexWrap: "wrap",
-          justifyContent: "flex-start",
-          gap: 4,
-          paddingVertical: 6,
-        },
-      ]}
-    >
-      {children}
-    </View>
+    <Compact.Provider value={false}>
+      <View
+        style={[
+          s.row,
+          {
+            flexDirection: "row",
+            flexWrap: "wrap",
+            justifyContent: "flex-start",
+            gap: 4,
+            paddingVertical: 6,
+          },
+        ]}
+      >
+        {children}
+      </View>
+    </Compact.Provider>
   );
 }
 
@@ -41,7 +57,32 @@ export function EntryAction({
   danger?: boolean;
 }) {
   const { s, c } = useDesign();
-  const color = danger ? c.danger : c.accent;
+  const compact = useContext(Compact);
+  const color = danger ? c.danger : selected ? "#EC5045" : c.ink;
+  if (compact)
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={hint ?? label}
+        accessibilityState={{ disabled, selected }}
+        disabled={disabled}
+        onPress={run}
+        style={{
+          width: 44,
+          height: 44,
+          alignItems: "center",
+          justifyContent: "center",
+          opacity: disabled ? 0.5 : 1,
+        }}
+      >
+        <Icon
+          size={23}
+          strokeWidth={1.65}
+          color={color}
+          fill={selected ? color : "none"}
+        />
+      </Pressable>
+    );
   return (
     <Pressable
       accessibilityRole="button"
@@ -51,12 +92,13 @@ export function EntryAction({
       onPress={run}
       style={({ pressed }) => ({
         flexGrow: 1,
-        flexBasis: "19%",
-        minWidth: 49,
+        flexBasis: "15%",
+        minWidth: 46,
         alignItems: "center",
         gap: 5,
         minHeight: 54,
-        padding: 4,
+        paddingHorizontal: 1,
+        paddingVertical: 4,
         opacity: disabled ? 0.4 : pressed ? 0.65 : 1,
       })}
     >
@@ -70,7 +112,10 @@ export function EntryAction({
         <Icon size={22} color={color} fill={selected ? color : "none"} />
       </View>
       <Text
-        style={[s.meta, { textAlign: "center", fontSize: 12, color: c.ink }]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.82}
+        style={[s.meta, { textAlign: "center", fontSize: 11, color: c.ink }]}
       >
         {label}
       </Text>

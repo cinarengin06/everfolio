@@ -20,8 +20,6 @@ export default function Layout() {
 }
 function Root() {
   const [loaded, error] = useFonts({
-    NunitoBlack: require("@expo-google-fonts/nunito/900Black/Nunito_900Black.ttf"),
-    NunitoBold: require("@expo-google-fonts/nunito/800ExtraBold/Nunito_800ExtraBold.ttf"),
     InterRegular: require("@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf"),
     InterSemi: require("@expo-google-fonts/inter/600SemiBold/Inter_600SemiBold.ttf"),
   });
@@ -43,7 +41,7 @@ function Root() {
   }, [painted]);
   const splash = Platform.OS !== "web" && (launching || !minimum);
   const { dark, ready } = useTheme();
-  const backgroundColor = dark ? "#1E1326" : "#FFFDF7";
+  const backgroundColor = dark ? "#101C2B" : "#FFFCFA";
   if (Platform.OS !== "web" && (!language || !ready || (!loaded && !error)))
     return null;
   return (

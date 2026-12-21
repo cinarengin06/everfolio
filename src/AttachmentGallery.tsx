@@ -17,9 +17,11 @@ export const SlideVisible = createContext(true);
 export function AttachmentGallery({
   children,
   compact = false,
+  strip,
 }: {
   children: ReactNode;
   compact?: boolean;
+  strip?: (index: number, move: (i: number) => void) => ReactNode;
 }) {
   const slides = Children.toArray(children);
   const count = slides.length;
@@ -34,7 +36,13 @@ export function AttachmentGallery({
   useEffect(() => {
     if (page >= count) select(Math.max(0, count - 1));
   }, [count, page]);
-  if (count < 2) return <>{slides}</>;
+  if (count < 2)
+    return (
+      <>
+        {slides}
+        {strip?.(0, () => {})}
+      </>
+    );
   const key = (i: number) => String((slides[i] as { key?: string }).key ?? i);
   function move(i: number) {
     const next = Math.max(0, Math.min(count - 1, i));
@@ -92,16 +100,38 @@ export function AttachmentGallery({
           ))}
         </ScrollView>
       )}
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "center",
-          paddingTop: compact ? 10 : 0,
-          gap: 8,
-        }}
-      >
-        {!compact && (
+      {strip ? (
+        strip(index, move)
+      ) : compact ? (
+        <Text
+          pointerEvents="none"
+          style={[
+            s.meta,
+            {
+              position: "absolute",
+              top: 10,
+              right: 10,
+              color: "white",
+              backgroundColor: "#08131F99",
+              paddingHorizontal: 9,
+              paddingVertical: 3,
+              borderRadius: 14,
+              overflow: "hidden",
+            },
+          ]}
+        >
+          {index + 1}/{count}
+        </Text>
+      ) : (
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "center",
+
+            gap: 8,
+          }}
+        >
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={tr ? "Önceki ek" : "Previous attachment"}
@@ -111,25 +141,24 @@ export function AttachmentGallery({
           >
             <ChevronLeft size={22} color={c.accent} />
           </Pressable>
-        )}
-        {slides.map((_, i) => (
-          <View
-            key={i}
-            style={{
-              height: 7,
-              width: i === index ? 18 : 7,
-              borderRadius: 4,
-              backgroundColor: c.accent,
-              opacity: i === index ? 1 : 0.25,
-            }}
-          />
-        ))}
-        {!compact && (
+
+          {slides.map((_, i) => (
+            <View
+              key={i}
+              style={{
+                height: 7,
+                width: i === index ? 18 : 7,
+                borderRadius: 4,
+                backgroundColor: c.accent,
+                opacity: i === index ? 1 : 0.25,
+              }}
+            />
+          ))}
+
           <Text style={s.meta}>
             {index + 1} / {count}
           </Text>
-        )}
-        {!compact && (
+
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={tr ? "Sonraki ek" : "Next attachment"}
@@ -139,8 +168,8 @@ export function AttachmentGallery({
           >
             <ChevronRight size={22} color={c.accent} />
           </Pressable>
-        )}
-      </View>
+        </View>
+      )}
     </View>
   );
 }

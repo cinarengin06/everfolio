@@ -1,3 +1,6 @@
+import BookOpen from "lucide-react-native/icons/book-open";
+import Heart from "lucide-react-native/icons/heart";
+import ChevronRight from "lucide-react-native/icons/chevron-right";
 import ArrowLeft from "lucide-react-native/icons/arrow-left";
 import Check from "lucide-react-native/icons/check";
 import Copy from "lucide-react-native/icons/copy";
@@ -12,6 +15,7 @@ import X from "lucide-react-native/icons/x";
 import { useTranslation } from "react-i18next";
 import { useTheme } from "./theme";
 import {
+  Platform,
   Image,
   ScrollView,
   ActivityIndicator,
@@ -27,50 +31,59 @@ import {
 } from "react-native";
 import type { ReactNode } from "react";
 import { useRef, useEffect } from "react";
-export const headingFont = "NunitoBlack";
-export const lift = { boxShadow: "0 3px 9px rgba(65, 22, 73, 0.07)" };
+export const headingFont =
+  Platform.OS === "ios"
+    ? "Georgia-Bold"
+    : Platform.OS === "web"
+      ? "Georgia, serif"
+      : "serif";
+export const lift = { boxShadow: "0 3px 9px rgba(15, 43, 76, 0.07)" };
 export const tones = [
   ["#FFF6EC", "#983621", "#FF704E"],
-  ["#F1DFF7", "#592573", "#7927A5"],
+  ["#FCE9E5", "#913E30", "#FF6F61"],
   ["#FFEADB", "#89421F", "#FFB37C"],
   ["#FCEEF0", "#923552", "#F36887"],
-  ["#FFF3E8", "#644B88", "#8E78BD"],
+  ["#FFF3E8", "#315377", "#7699B7"],
   ["#EFF2E7", "#246252", "#44A891"],
 ] as const;
-export const yearColors = ["#FFB37C", "#DAB2F1", "#F8C5B7", "#D8C7F8"] as const;
+export const yearColors = ["#FFB37C", "#BAD0DD", "#F8C5B7", "#BDD3DC"] as const;
 export const tokens = {
-  navy: "#36133E",
+  navy: "#0F2B4C",
   gold: "#FFB37C",
   peach: "#FFB37C",
-  secondary: "#674C6D",
-  ivory: "#FFFDF7",
-  slate: "#F1DFF7",
-  coral: "#7927A5",
-  text: "#36133E",
+  secondary: "#526174",
+  ivory: "#FFFCFA",
+  slate: "#FCE9E5",
+  coral: "#FF6F61",
+  text: "#0F2B4C",
   space: [4, 8, 12, 16, 20, 24, 32],
   touch: 48,
   radius: 18,
 };
 const light = {
-  bg: "#FFFDF7",
+  bg: "#FFFCFA",
+  action: tokens.coral,
+  onAction: tokens.navy,
   ink: tokens.navy,
-  body: "#503454",
+  body: "#293E55",
   card: "#FFFFFF",
-  sub: "#674C6D",
-  line: "#E5D7DF",
-  soft: "#F1DFF7",
-  accent: "#7927A5",
-  danger: "#99382D",
+  sub: "#526174",
+  line: "#E2DEDA",
+  soft: "#FCE9E5",
+  accent: "#A83621",
+  danger: "#B12F27",
 };
 const night = {
-  bg: "#1E1326",
-  ink: "#FFF8FC",
-  body: "#F5E6F6",
-  card: "#302039",
-  sub: "#DCC3E4",
-  line: "#563D60",
-  soft: "#493054",
-  accent: "#E1ADFF",
+  bg: "#101C2B",
+  action: tokens.coral,
+  onAction: tokens.navy,
+  ink: "#FFF9F5",
+  body: "#E2EBF5",
+  card: "#192B41",
+  sub: "#BBC9DB",
+  line: "#344961",
+  soft: "#3C3942",
+  accent: "#FF998F",
   danger: "#FFB3A9",
 };
 export function useDesign() {
@@ -78,6 +91,7 @@ export function useDesign() {
   const s = StyleSheet.create({
     title: {
       fontFamily: headingFont,
+      fontWeight: "bold",
       fontSize: 28,
       letterSpacing: -0.55,
 
@@ -85,6 +99,7 @@ export function useDesign() {
     },
     heading: {
       fontFamily: headingFont,
+      fontWeight: "bold",
       fontSize: 22,
       letterSpacing: -0.45,
 
@@ -105,7 +120,7 @@ export function useDesign() {
     },
     card: {
       ...lift,
-      borderRadius: 18,
+      borderRadius: 14,
       borderColor: c.line,
       borderWidth: 1,
       padding: 16,
@@ -199,6 +214,7 @@ export function Button({
   disabled = false,
   icon,
   iconAbove = false,
+  detail = false,
   accessibilityLabel,
 }: {
   text: string;
@@ -207,11 +223,44 @@ export function Button({
   disabled?: boolean;
   icon?: typeof Plus;
   iconAbove?: boolean;
+  detail?: boolean;
   accessibilityLabel?: string;
 }) {
   const { c } = useDesign();
   const Icon = icon ?? actionIcons.get(text);
-  const color = primary ? "#FFFFFF" : c.ink;
+  const color = primary ? tokens.navy : c.ink;
+  if (detail)
+    return (
+      <Pressable
+        disabled={disabled}
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel ?? text}
+        onPress={press}
+        style={({ pressed }) => ({
+          minHeight: 52,
+          paddingHorizontal: 8,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 14,
+          borderBottomWidth: 1,
+          borderColor: c.line,
+          opacity: disabled || pressed ? 0.55 : 1,
+        })}
+      >
+        {Icon && <Icon size={21} color={c.ink} strokeWidth={1.6} />}
+        <Text
+          style={{
+            flex: 1,
+            fontFamily: "InterRegular",
+            fontSize: 16,
+            color: c.ink,
+          }}
+        >
+          {text}
+        </Text>
+        <ChevronRight size={18} color={c.sub} />
+      </Pressable>
+    );
   return (
     <Pressable
       accessibilityRole="button"
@@ -241,7 +290,7 @@ export function Button({
           color,
           flexShrink: 1,
           fontSize: 16,
-          fontFamily: "NunitoBold",
+          fontFamily: "InterSemi",
           textAlign: "center",
         }}
       >
@@ -338,61 +387,29 @@ export function Brand({ home = false }: { home?: boolean }) {
         flexShrink: 1,
       }}
     >
-      <Image
-        accessible={false}
-        source={
-          c === night
-            ? require("../assets/brand/mark-dark.png")
-            : require("../assets/brand/mark.png")
-        }
-        style={{ width: home ? 54 : 38, height: home ? 54 : 38 }}
-        resizeMode="contain"
-      />
+      <View>
+        <BookOpen size={36} color={c.ink} strokeWidth={1.35} />
+        <Heart
+          size={10}
+          fill="#E53935"
+          color="#E53935"
+          style={{ position: "absolute", right: 4, top: 11 }}
+        />
+      </View>
       <Text
         adjustsFontSizeToFit
         numberOfLines={1}
         style={{
           fontFamily: headingFont,
+          fontWeight: "bold",
           color: c.ink,
-          fontSize: home ? 31 : 27,
+          fontSize: home ? 24 : 21,
           letterSpacing: -0.55,
           flexShrink: 1,
         }}
       >
         Everfolio
       </Text>
-    </View>
-  );
-}
-export function StoryArt({
-  tile = 0,
-  size = 160,
-}: {
-  tile?: number;
-  size?: number;
-}) {
-  return (
-    <View
-      accessible={false}
-      style={{
-        width: size,
-        height: size,
-        overflow: "hidden",
-        alignSelf: "center",
-      }}
-    >
-      <Image
-        accessible={false}
-        fadeDuration={0}
-        source={require("../assets/brand/story-art.png")}
-        style={{
-          position: "absolute",
-          width: "200%",
-          height: "200%",
-          left: tile % 2 ? "-100%" : 0,
-          top: tile >= 2 ? "-100%" : 0,
-        }}
-      />
     </View>
   );
 }
@@ -410,10 +427,22 @@ export function Journey({
         overflow: "hidden",
         height,
         justifyContent: "center",
-        backgroundColor: tile === 0 ? "#EED4FC" : "#FFD4CF",
+        backgroundColor: tile === 0 ? "#FFF0E6" : "#F5E8DB",
       }}
     >
-      <StoryArt size={Math.round(height * 1.16)} tile={tile} />
+      <View style={{ width: "100%", aspectRatio: 1 }}>
+        <Image
+          accessible={false}
+          source={require("../assets/brand/album-scenes.png")}
+          style={{
+            position: "absolute",
+            width: "200%",
+            height: "200%",
+            top: tile >= 2 ? "-100%" : 0,
+            left: tile % 2 ? "-100%" : 0,
+          }}
+        />
+      </View>
     </View>
   );
 }
@@ -473,7 +502,7 @@ export function Tile({
         minimumFontScale={0.9}
         style={{
           color: tokens.navy,
-          fontFamily: "NunitoBold",
+          fontFamily: "InterSemi",
           fontSize: wide ? 16 : 13,
           textAlign: "center",
         }}

@@ -1,3 +1,4 @@
+import Share from "lucide-react-native/icons/share";
 import { EntryAction, EntryActions } from "./EntryActions";
 import Eye from "lucide-react-native/icons/eye";
 import Globe from "lucide-react-native/icons/globe";
@@ -19,7 +20,10 @@ import ThumbsUp from "lucide-react-native/icons/thumbs-up";
 import ThumbsDown from "lucide-react-native/icons/thumbs-down";
 import Pencil from "lucide-react-native/icons/pencil";
 import EyeOff from "lucide-react-native/icons/eye-off";
-import { StoryArt, tokens } from "./design";
+import Medal from "lucide-react-native/icons/medal";
+import Orbit from "lucide-react-native/icons/orbit";
+import Album from "lucide-react-native/icons/book-open";
+import { tokens } from "./design";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AlbumArt } from "./AlbumArt";
 import { Cover } from "./Media";
@@ -60,7 +64,8 @@ export function PortfolioCard({
       : theme === 1
         ? 1
         : 3;
-  const paper = tile === 1 ? "#E6CCFC" : tile === 2 ? "#FFD9CC" : "#FFD4CF";
+  const warm = tile === 2 || (tile === 3 && theme === 2);
+  const Motif = tile === 1 ? Orbit : tile === 2 ? Medal : Album;
   return (
     <Pressable
       accessibilityRole="button"
@@ -69,43 +74,63 @@ export function PortfolioCard({
       style={({ pressed }) => ({ gap: 9, opacity: pressed ? 0.76 : 1 })}
     >
       <View
-        style={{
-          flexDirection: "row",
-          backgroundColor: paper,
-          borderRadius: 16,
-          alignItems: "center",
-          overflow: "hidden",
-          borderLeftWidth: 6,
-          borderLeftColor: "#571F5826",
-        }}
+        style={{ borderRadius: 8, boxShadow: "0 5px 9px rgba(15,28,48,0.21)" }}
       >
         <View
           style={{
-            flex: 1,
-            paddingHorizontal: 13,
+            overflow: "hidden",
+            borderRadius: 8,
+            minHeight: 164,
+            backgroundColor: warm ? "#A14931" : "#102A48",
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 12,
+            paddingLeft: 30,
+            paddingRight: 16,
             paddingVertical: 18,
-            gap: 8,
           }}
         >
-          <Text
-            numberOfLines={3}
-            adjustsFontSizeToFit
-            minimumFontScale={0.75}
-            style={[s.heading, { color: tokens.navy }]}
-          >
-            {title}
-          </Text>
-          <Text style={[s.meta, { color: tokens.secondary }]}>{meta}</Text>
+          <Image
+            accessible={false}
+            source={require("../assets/brand/linen.png")}
+            resizeMode="stretch"
+            style={{
+              position: "absolute",
+              top: warm ? "-100%" : 0,
+              left: 0,
+              width: "100%",
+              height: "200%",
+            }}
+          />
+          <View style={{ flex: 1, gap: 8 }}>
+            <Text
+              numberOfLines={3}
+              adjustsFontSizeToFit
+              minimumFontScale={0.74}
+              style={[s.heading, { color: "#FFF2D7", fontSize: 24 }]}
+            >
+              {title}
+            </Text>
+            <Text style={[s.meta, { color: "#FFF8E9", fontSize: 13 }]}>
+              {meta}
+            </Text>
+            <Motif size={27} color="#FFDC97" strokeWidth={1.3} />
+          </View>
+          {image != null && (
+            <Image
+              accessibilityLabel={title}
+              source={typeof image === "number" ? image : { uri: image }}
+              resizeMode="cover"
+              style={{
+                width: "41%",
+                aspectRatio: 1.09,
+                borderWidth: 1,
+                borderColor: "#F6D9A4AA",
+                borderRadius: 3,
+              }}
+            />
+          )}
         </View>
-        {image ? (
-          <View style={{ width: "44%" }}>
-            <Cover category="memory" height={150} uri={image} />
-          </View>
-        ) : (
-          <View style={{ width: "44%", overflow: "hidden" }}>
-            <StoryArt tile={tile} size={146} />
-          </View>
-        )}
       </View>
       {!!description.trim() && (
         <Text
@@ -155,7 +180,7 @@ export function PortfolioLibrary({
   studentId: string;
   uid: string;
   tr: boolean;
-  open: (portfolio: SavedPortfolio) => void;
+  open: (portfolio: SavedPortfolio, action?: "edit" | "export") => void;
   moments: Moment[];
 }) {
   const { s, c } = useDesign();
@@ -536,10 +561,8 @@ export function PortfolioLibrary({
         style={{
           flexDirection: "row",
           backgroundColor: c.bg,
-          borderWidth: 1,
-          borderColor: c.accent,
-          padding: 4,
-          borderRadius: 18,
+          borderBottomWidth: 1,
+          borderColor: c.line,
         }}
       >
         {(["mine", "shared", "favorites"] as const).map((next) => {
@@ -563,8 +586,8 @@ export function PortfolioLibrary({
                 minHeight: 44,
                 alignItems: "center",
                 justifyContent: "center",
-                borderRadius: 14,
-                backgroundColor: active ? c.accent : "transparent",
+                borderBottomWidth: 3,
+                borderBottomColor: active ? tokens.coral : "transparent",
                 opacity: pressed ? 0.7 : 1,
               })}
             >
@@ -576,8 +599,8 @@ export function PortfolioLibrary({
                   s.label,
                   {
                     textAlign: "center",
-                    fontSize: 13,
-                    color: active ? c.bg : c.ink,
+                    fontSize: 15,
+                    color: active ? c.accent : c.body,
                   },
                 ]}
               >
@@ -759,7 +782,15 @@ export function PortfolioLibrary({
             })
             .join("\n\n");
           return (
-            <View style={[s.card, { padding: 8, gap: 4 }]} key={p.id}>
+            <View
+              style={{
+                gap: 6,
+                borderBottomColor: c.line,
+                borderBottomWidth: 1,
+                paddingBottom: 8,
+              }}
+              key={p.id}
+            >
               {page && publishedId === p.id && (
                 <Text
                   accessibilityRole="alert"
@@ -776,7 +807,9 @@ export function PortfolioLibrary({
                 description={page?.description || excerpts}
                 theme={p.settings.theme}
                 image={
-                  p.settings.photos ? covers[p.settings.ids[0]] : undefined
+                  p.settings.photos
+                    ? p.settings.ids.map((id) => covers[id]).find(Boolean)
+                    : undefined
                 }
                 meta={[
                   p.settings.ids.length + " " + l("anı", "entries"),
@@ -790,7 +823,7 @@ export function PortfolioLibrary({
               <EntryActions>
                 <EntryAction
                   icon={Eye}
-                  label={l("İncele", "View")}
+                  label={l("Görüntüle", "View")}
                   run={() => open(p)}
                 />
                 {!!uid && db && !page && (
@@ -816,8 +849,8 @@ export function PortfolioLibrary({
                 {!!uid && db && page && (
                   <>
                     <EntryAction
-                      icon={Pencil}
-                      label={l("Düzenle", "Edit")}
+                      icon={Globe}
+                      label={l("Yayın", "Public")}
                       hint={l("Yayını düzenle", "Edit publication")}
                       disabled={saving}
                       run={() => {
@@ -837,6 +870,16 @@ export function PortfolioLibrary({
                     />
                   </>
                 )}
+                <EntryAction
+                  icon={Share}
+                  label={l("Dışa aktar", "Export")}
+                  run={() => open(p, "export")}
+                />
+                <EntryAction
+                  icon={Pencil}
+                  label={l("Düzenle", "Edit")}
+                  run={() => open(p, "edit")}
+                />
                 <BookMenu
                   videos={videos}
                   db={uid ? db : null}
@@ -1162,7 +1205,15 @@ export function PortfolioLibrary({
         feed &&
         db &&
         pages.map((p) => (
-          <View style={[s.card, { padding: 8, gap: 4 }]} key={p.id}>
+          <View
+            style={{
+              gap: 6,
+              borderBottomColor: c.line,
+              borderBottomWidth: 1,
+              paddingBottom: 8,
+            }}
+            key={p.id}
+          >
             <PortfolioCard
               title={p.title}
               description={p.description}

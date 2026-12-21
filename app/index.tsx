@@ -291,9 +291,9 @@ export default function Home() {
             {!signed &&
               !busy &&
               (waiting ? (
-                <Check color="white" size={19} />
+                <Check color={tokens.navy} size={19} />
               ) : (
-                <Mail color="white" size={19} />
+                <Mail color={tokens.navy} size={19} />
               ))}
             <Text style={signed ? s.link : s.white}>
               {busy ? "…" : t(signed ? "exit" : waiting ? "verify" : "send")}
@@ -342,7 +342,7 @@ export default function Home() {
   );
 }
 const shared = StyleSheet.create({
-  page: { flex: 1, backgroundColor: "#FFFDF7" },
+  page: { flex: 1, backgroundColor: "#FFFCFA" },
   content: {
     width: "100%",
     maxWidth: 520,
@@ -361,8 +361,8 @@ const shared = StyleSheet.create({
   action: { backgroundColor: tokens.coral, padding: 16, borderRadius: 18 },
   white: {
     textAlign: "center",
-    fontFamily: "NunitoBold",
-    color: "white",
+    fontFamily: "InterSemi",
+    color: tokens.navy,
     fontSize: 16,
   },
 });
