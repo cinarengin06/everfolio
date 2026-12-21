@@ -1,5 +1,3 @@
-import BookOpen from "lucide-react-native/icons/book-open";
-import Heart from "lucide-react-native/icons/heart";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
 import ArrowLeft from "lucide-react-native/icons/arrow-left";
 import Check from "lucide-react-native/icons/check";
@@ -389,15 +387,16 @@ export function Brand({ home = false }: { home?: boolean }) {
         flexShrink: 1,
       }}
     >
-      <View>
-        <BookOpen size={36} color={c.ink} strokeWidth={1.35} />
-        <Heart
-          size={10}
-          fill="#E53935"
-          color="#E53935"
-          style={{ position: "absolute", right: 4, top: 11 }}
-        />
-      </View>
+      <Image
+        accessible={false}
+        source={
+          c.isLight
+            ? require("../assets/brand/mark.png")
+            : require("../assets/brand/mark-dark.png")
+        }
+        resizeMode="contain"
+        style={{ width: home ? 46 : 38, height: home ? 46 : 38 }}
+      />
       <Text
         adjustsFontSizeToFit
         numberOfLines={1}
