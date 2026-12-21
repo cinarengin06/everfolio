@@ -1,3 +1,4 @@
+import { PhotoViewer } from "./PhotoViewer";
 import { videoFrame } from "./useVideoPosters";
 import { SlideVisible } from "./AttachmentGallery";
 import { useState, useEffect, useContext } from "react";
@@ -13,6 +14,32 @@ import { useDesign, tokens } from "./design";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "./auth";
 import { useTranslation } from "react-i18next";
+export function StoryPhoto({
+  uri,
+  label,
+}: {
+  uri: string | number;
+  label: string;
+}) {
+  const [open, show] = useState(false);
+  const tr = useTranslation().i18n.language === "tr";
+  return (
+    <>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={
+          (tr ? "Tam ekran aç: " : "Open full screen: ") + label
+        }
+        onPress={() => show(true)}
+      >
+        <PostImage uri={uri} label={label} />
+      </Pressable>
+      {open && (
+        <PhotoViewer uri={uri} label={label} close={() => show(false)} />
+      )}
+    </>
+  );
+}
 export function PostImage({
   uri,
   label,

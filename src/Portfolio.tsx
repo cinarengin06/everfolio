@@ -16,7 +16,7 @@ import { displayGrade, normalizeGrade } from "./grade";
 import { useEdgeBack } from "./edgeBack";
 import { Welcome } from "./Welcome";
 import { Mosaic } from "./Mosaic";
-import { PostImage } from "./Media";
+import { PostImage, StoryPhoto } from "./Media";
 import { ArchiveButton, Collections } from "./Collections";
 import { favoriteKey, isFavorite, setFavorite } from "./favoriteStore";
 import { useLaunchReady } from "./launch";
@@ -948,7 +948,9 @@ export function Portfolio({
                             >
                               <Icon
                                 size={16}
-                                color={active ? c.onAction : tones[[2, 4, 5][i]][2]}
+                                color={
+                                  active ? c.onAction : tones[[2, 4, 5][i]][2]
+                                }
                               />
                               <Text
                                 style={[
@@ -1038,7 +1040,7 @@ export function Portfolio({
                   moment={item}
                   fallback={
                     covers[item.id] ? (
-                      <PostImage uri={covers[item.id]} label={item.title} />
+                      <StoryPhoto uri={covers[item.id]} label={item.title} />
                     ) : videos[item.id]?.length ? null : (
                       cover(item, 270)
                     )
@@ -1046,14 +1048,18 @@ export function Portfolio({
                 />
               ) : localFiles[item.id]?.length ? (
                 <AttachmentGallery key={item.id}>
-                  {localFiles[item.id].map((f) => (
-                    <Preview key={f.uri} {...f} />
-                  ))}
+                  {localFiles[item.id].map((f) =>
+                    f.mime.startsWith("image/") ? (
+                      <StoryPhoto key={f.uri} uri={f.uri} label={item.title} />
+                    ) : (
+                      <Preview key={f.uri} {...f} />
+                    ),
+                  )}
                 </AttachmentGallery>
               ) : (
                 <View style={{ ...lift, borderRadius: 22, overflow: "hidden" }}>
                   {covers[item.id] ? (
-                    <PostImage uri={covers[item.id]} label={item.title} />
+                    <StoryPhoto uri={covers[item.id]} label={item.title} />
                   ) : (
                     cover(item, 270)
                   )}

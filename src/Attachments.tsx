@@ -1,6 +1,6 @@
 import { AttachmentGallery } from "./AttachmentGallery";
 import Download from "lucide-react-native/icons/download";
-import { PostImage, Preview } from "./Media";
+import { StoryPhoto, Preview } from "./Media";
 import { useDesign, Button } from "./design";
 import { useEffect, useState } from "react";
 import {
@@ -178,19 +178,22 @@ export function Attachments({
             <View key={item.id} style={photo ? { gap: 6 } : s.card}>
               {photo ? (
                 <View>
-                  <PostImage uri={uri} label={item.title} />
+                  <StoryPhoto uri={uri} label={item.title} />
                   {control}
                 </View>
               ) : uri ? (
                 <Preview uri={uri} name={item.title} mime={item.mime} />
               ) : null}
-              <View style={s.row}>
-                <Text style={[s.meta, { flex: 1 }]}>
-                  {!photo && item.title + " · "}
-                  {(item.bytes / 1e6).toFixed(2)} MB
-                </Text>
-                {!photo && control}
-              </View>
+              {!item.mime.startsWith("image/") ? (
+                <View style={s.row}>
+                  <Text style={[s.meta, { flex: 1 }]}>
+                    {item.title} · {(item.bytes / 1e6).toFixed(2)} MB
+                  </Text>
+                  {control}
+                </View>
+              ) : !photo ? (
+                control
+              ) : null}
               {!ready && (
                 <Text style={s.body}>
                   {item.status === "rejected"
