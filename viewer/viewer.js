@@ -57,7 +57,8 @@ function openPhotos(start) {
   let scale = 1,
     x = 0,
     y = 0,
-    swipe = null;
+    swipe = null,
+    tap = null;
   const points = new Map();
   function draw() {
     const fit = Math.min(
@@ -74,6 +75,7 @@ function openPhotos(start) {
   function go(n) {
     if (!photos[n]) return;
     points.clear();
+    tap = null;
     swipe = null;
     scale = 1;
     x = y = 0;
@@ -98,10 +100,22 @@ function openPhotos(start) {
   photo.onpointerdown = (e) => {
     photo.setPointerCapture(e.pointerId);
     points.set(e.pointerId, e);
-    swipe = points.size === 1 && scale === 1 ? e : null;
+    swipe =
+      points.size === 1
+        ? {
+            x: e.clientX,
+            y: e.clientY,
+            time: e.timeStamp,
+            zoomed: scale > 1,
+            moved: false,
+          }
+        : null;
+    if (!swipe) tap = null;
   };
   photo.onpointermove = (e) => {
     if (!points.has(e.pointerId) || !photo.naturalWidth) return;
+    if (swipe && Math.hypot(e.clientX - swipe.x, e.clientY - swipe.y) > 10)
+      swipe.moved = true;
     const prev = center();
     points.set(e.pointerId, e);
     const now = center(),
@@ -115,24 +129,35 @@ function openPhotos(start) {
   };
   photo.onpointerup = (e) => {
     points.delete(e.pointerId);
-    if (swipe) {
-      const dx = e.clientX - swipe.clientX;
+    const g = swipe;
+    swipe = null;
+    if (!g) return;
+    const dx = e.clientX - g.x,
+      dy = e.clientY - g.y;
+    const first = tap;
+    tap = null;
+    if (!g.moved && Math.hypot(dx, dy) <= 10 && e.timeStamp - g.time < 300) {
       if (
-        Math.abs(dx) > 45 &&
-        Math.abs(dx) > Math.abs(e.clientY - swipe.clientY)
-      )
+        first &&
+        e.timeStamp - first.time < 330 &&
+        Math.hypot(g.x - first.x, g.y - first.y) < 36
+      ) {
+        scale = g.zoomed ? 1 : 2;
+        x = (dialog.clientWidth / 2 - g.x) * (scale - 1);
+        y = (dialog.clientHeight / 2 - g.y) * (scale - 1);
+        draw();
+      } else tap = { x: g.x, y: g.y, time: e.timeStamp };
+    } else if (!g.zoomed) {
+      if (dy > Math.min(dialog.clientHeight * 0.13, 96) && dy > Math.abs(dx))
+        dialog.close();
+      else if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy))
         go(index + (dx < 0 ? 1 : -1));
     }
-    swipe = null;
   };
   photo.onpointercancel = (e) => {
     points.delete(e.pointerId);
     swipe = null;
-  };
-  photo.ondblclick = () => {
-    scale = scale === 1 ? 2 : 1;
-    x = y = 0;
-    draw();
+    tap = null;
   };
   dialog.onkeydown = (e) => {
     if (e.key === "ArrowRight") go(index + 1);

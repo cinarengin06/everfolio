@@ -41,6 +41,7 @@ export function PhotoViewer({ uri, photos, label, close }: Props) {
             uri={list[index]}
             before={list[index - 1]}
             after={list[index + 1]}
+            close={close}
             turn={(delta) => setPage(index + delta)}
             label={label}
             {...frame}
@@ -103,8 +104,9 @@ function ZoomPhoto({
   before,
   after,
   turn,
+  close,
   height,
-}: Omit<Props, "close" | "photos"> & {
+}: Omit<Props, "photos"> & {
   before?: Photo;
   after?: Photo;
   turn: (delta: number) => void;
@@ -112,30 +114,57 @@ function ZoomPhoto({
   height: number;
 }) {
   const [slide] = useState(() => new Animated.Value(0));
-  const drag = useRef<{ x: number; y: number; dx: number; dy: number } | null>(
-    null,
-  );
+  const [pull] = useState(() => new Animated.Value(0));
+  type Tap = { x: number; y: number; time: number };
+  const tap = useRef<Tap | null>(null);
+  const drag = useRef<
+    (Tap & { dx: number; dy: number; moved: boolean; zoomed: boolean }) | null
+  >(null);
   const settling = useRef(false);
   function release(cancel = false) {
     last.current = null;
-    const gesture = drag.current;
+    const g = drag.current;
     drag.current = null;
-    if (!gesture) return;
-    const { dx, dy } = gesture;
+    if (cancel) tap.current = null;
+    if (!g) return;
+    const { dx, dy } = g;
+    const now = Date.now();
+    if (!cancel && !g.moved && now - g.time < 300) {
+      slide.setValue(0);
+      pull.setValue(0);
+      const first = tap.current;
+      if (
+        first &&
+        now - first.time < 330 &&
+        Math.hypot(first.x - g.x, first.y - g.y) < 36
+      ) {
+        tap.current = null;
+        const zoom = g.zoomed ? 1 : 2;
+        applyZoom(zoom, g.x * (1 - zoom), g.y * (1 - zoom));
+      } else tap.current = { x: g.x, y: g.y, time: now };
+      return;
+    }
+    tap.current = null;
+    if (g.zoomed) return;
     const delta = dx < 0 ? 1 : -1;
-    const canTurn =
+    const dismiss =
+      !cancel && dy > Math.min(height * 0.13, 96) && dy > Math.abs(dx);
+    const turnPage =
       !cancel &&
       Math.abs(dx) > Math.min(width * 0.16, 72) &&
       Math.abs(dx) > Math.abs(dy) &&
       (dx < 0 ? after : before) != null;
     settling.current = true;
-    Animated.timing(slide, {
-      toValue: canTurn ? -delta * width : 0,
-      duration: 160,
-      useNativeDriver: true,
-    }).start(({ finished }) => {
+    const animate = (value: Animated.Value, toValue: number) =>
+      Animated.timing(value, { toValue, duration: 160, useNativeDriver: true });
+    Animated.parallel([
+      animate(slide, turnPage ? -delta * width : 0),
+      animate(pull, dismiss ? height : 0),
+    ]).start(({ finished }) => {
       settling.current = false;
-      if (finished && canTurn) turn(delta);
+      if (!finished) return;
+      if (dismiss) close();
+      else if (turnPage) turn(delta);
     });
   }
   const [aspect, setAspect] = useState(width / height);
@@ -155,6 +184,8 @@ function ZoomPhoto({
     const [a, b] = Array.from(touches);
     if (touches.length > 1) {
       drag.current = null;
+      tap.current = null;
+      pull.setValue(0);
       slide.setValue(0);
     }
     if (!a || touches.length > 2) {
@@ -169,23 +200,33 @@ function ZoomPhoto({
     };
     const prev = last.current;
     last.current = point;
-    if (
-      !prev &&
-      !b &&
-      position.current.scale === 1 &&
-      (before != null || after != null)
-    ) {
-      drag.current = { x: point.x, y: point.y, dx: 0, dy: 0 };
+    if (!prev && !b) {
+      drag.current = {
+        x: point.x,
+        y: point.y,
+        time: Date.now(),
+        dx: 0,
+        dy: 0,
+        moved: false,
+        zoomed: position.current.scale > 1,
+      };
     }
     if (drag.current && !b) {
       const g = drag.current;
       g.dx = point.x - g.x;
       g.dy = point.y - g.y;
-      const edge = g.dx < 0 ? after == null : before == null;
-      slide.setValue(
-        Math.max(-width, Math.min(width, g.dx * (edge ? 0.16 : 1))),
-      );
-      return;
+      if (Math.hypot(g.dx, g.dy) > 10) g.moved = true;
+      if (!g.zoomed) {
+        const vertical = Math.abs(g.dy) > Math.abs(g.dx);
+        const edge = g.dx < 0 ? after == null : before == null;
+        slide.setValue(
+          vertical
+            ? 0
+            : Math.max(-width, Math.min(width, g.dx * (edge ? 0.16 : 1))),
+        );
+        pull.setValue(vertical ? Math.max(0, g.dy) : 0);
+        return;
+      }
     }
     if (!prev || prev.count !== point.count) return;
     const old = position.current;
@@ -193,17 +234,18 @@ function ZoomPhoto({
       ? Math.max(1, Math.min(6, (old.scale * point.distance) / prev.distance))
       : old.scale;
     // Anchor zoom to the gesture midpoint and stop dragging at the image edges.
+    applyZoom(
+      zoom,
+      point.x + ((old.x - prev.x) * zoom) / old.scale,
+      point.y + ((old.y - prev.y) * zoom) / old.scale,
+    );
+  }
+  function applyZoom(zoom: number, tx: number, ty: number) {
     const limit = (value: number, extent: number) =>
       Math.sign(value) * Math.min(Math.abs(value), Math.max(0, extent / 2));
     const next = {
-      x: limit(
-        point.x + ((old.x - prev.x) * zoom) / old.scale,
-        Math.min(width, height * aspect) * zoom - width,
-      ),
-      y: limit(
-        point.y + ((old.y - prev.y) * zoom) / old.scale,
-        Math.min(height, width / aspect) * zoom - height,
-      ),
+      x: limit(tx, Math.min(width, height * aspect) * zoom - width),
+      y: limit(ty, Math.min(height, width / aspect) * zoom - height),
       scale: zoom,
     };
     position.current = next;
@@ -223,7 +265,15 @@ function ZoomPhoto({
     >
       <Animated.View
         pointerEvents="none"
-        style={{ flex: 1, transform: [{ translateX: slide }] }}
+        style={{
+          flex: 1,
+          transform: [{ translateX: slide }, { translateY: pull }],
+          opacity: pull.interpolate({
+            inputRange: [0, height],
+            outputRange: [1, 0],
+            extrapolate: "clamp",
+          }),
+        }}
       >
         {[before, after].map((photo, i) =>
           photo == null ? null : (
