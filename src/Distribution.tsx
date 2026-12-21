@@ -43,6 +43,7 @@ export function PublicActions({
       <EntryActions>
         <EntryAction
           icon={ShareIcon}
+          tone={5}
           label={l("Paylaş", "Share")}
           hint={l("Bağlantıyı paylaş", "Share link")}
           run={() =>
@@ -52,6 +53,7 @@ export function PublicActions({
         {!!uid && (
           <EntryAction
             icon={Flag}
+            tone={1}
             label={l("Bildir", "Report")}
             run={() => show(true)}
           />
@@ -281,6 +283,7 @@ export function BookMenu(props: MenuProps) {
     <>
       <EntryAction
         icon={memory ? ShareIcon : More}
+        tone={memory ? 5 : 2}
         disabled={busy || (!!props.memory && props.sharing)}
         label={memory ? l("Paylaş", "Share") : l("Diğer", "More")}
         hint={
@@ -385,12 +388,14 @@ export function BookMenu(props: MenuProps) {
                 <EntryActions>
                   <EntryAction
                     icon={ShareIcon}
+                    tone={5}
                     disabled={busy}
                     label={l("Paylaş", "Share")}
                     run={() => void run(() => send(base + "s/" + link.id))}
                   />
                   <EntryAction
                     icon={Lock}
+                    tone={2}
                     disabled={busy}
                     label={l("Erişimi kapat", "Revoke")}
                     run={() =>
@@ -413,6 +418,7 @@ export function BookMenu(props: MenuProps) {
           <EntryActions>
             <EntryAction
               icon={Copy}
+              tone={4}
 
               disabled={busy}
               label={l("Kopyala", "Duplicate")}

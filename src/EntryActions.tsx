@@ -2,7 +2,7 @@ import { createContext, useContext } from "react";
 import { Pressable, Text, View } from "react-native";
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react-native";
-import { useDesign } from "./design";
+import { tones, useDesign } from "./design";
 
 const Compact = createContext(false);
 export function EntryActions({
@@ -41,6 +41,7 @@ export function EntryActions({
 
 export function EntryAction({
   icon: Icon,
+  tone = 0,
   label,
   hint,
   run,
@@ -49,6 +50,7 @@ export function EntryAction({
   danger = false,
 }: {
   icon: LucideIcon;
+  tone?: 0 | 1 | 2 | 3 | 4 | 5;
   label: string;
   hint?: string;
   run: () => void;
@@ -58,7 +60,7 @@ export function EntryAction({
 }) {
   const { s, c } = useDesign();
   const compact = useContext(Compact);
-  const color = danger ? c.danger : selected ? "#EC5045" : c.ink;
+  const color = danger ? c.danger : selected ? "#EC5045" : tones[tone][2];
   if (compact)
     return (
       <Pressable
@@ -77,7 +79,7 @@ export function EntryAction({
       >
         <Icon
           size={23}
-          strokeWidth={1.65}
+          strokeWidth={2.1}
           color={color}
           fill={selected ? color : "none"}
         />
@@ -104,12 +106,12 @@ export function EntryAction({
     >
       <View
         style={{
-          backgroundColor: selected ? c.soft : "transparent",
+          backgroundColor: color + (selected ? "25" : "14"),
           borderRadius: 14,
           padding: 6,
         }}
       >
-        <Icon size={22} color={color} fill={selected ? color : "none"} />
+        <Icon size={22} strokeWidth={2.1} color={color} fill={selected ? color : "none"} />
       </View>
       <Text
         numberOfLines={1}

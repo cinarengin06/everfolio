@@ -74,6 +74,7 @@ export function PrintMemory({
   return (
     <EntryAction
       icon={Printer}
+      tone={2}
       label={tr ? "Yazdır" : "Print"}
       disabled={busy}
       hint={tr ? "Anıyı yazdır" : "Print memory"}

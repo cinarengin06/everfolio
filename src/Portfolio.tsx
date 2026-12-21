@@ -128,6 +128,7 @@ function MemoryHeart({ storageKey, tr }: { storageKey: string; tr: boolean }) {
   return (
     <EntryAction
       icon={Heart}
+      tone={3}
       label={
         failed ? (tr ? "Tekrar dene" : "Retry") : tr ? "Favori" : "Favorite"
       }
@@ -1132,6 +1133,7 @@ export function Portfolio({
                 {writable && (
                   <EntryAction
                     icon={Pencil}
+                    tone={4}
                     label={l("Düzenle", "Edit")}
                     run={() => {
                       editing(item);

@@ -23,7 +23,7 @@ import EyeOff from "lucide-react-native/icons/eye-off";
 import Medal from "lucide-react-native/icons/medal";
 import Orbit from "lucide-react-native/icons/orbit";
 import Album from "lucide-react-native/icons/book-open";
-import { tokens } from "./design";
+import { tones, tokens } from "./design";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AlbumArt } from "./AlbumArt";
 import { Cover } from "./Media";
@@ -511,7 +511,7 @@ export function PortfolioLibrary({
     return ([1, -1] as const).map((value) => {
       const Icon = value === 1 ? ThumbsUp : ThumbsDown;
       const active = votes[p.id] === value;
-      const color = active ? c.accent : c.sub;
+      const color = tones[value === 1 ? 5 : 1][2];
       const count = scores[p.id]?.[value === 1 ? "likes" : "dislikes"] ?? 0;
       const label =
         value === 1 ? l("Beğen", "Like") : l("Beğenmedim", "Dislike");
@@ -528,7 +528,7 @@ export function PortfolioLibrary({
               minHeight: 44,
               paddingHorizontal: 12,
               borderRadius: 22,
-              backgroundColor: active || pressed ? c.soft : "transparent",
+              backgroundColor: active || pressed ? color + "20" : "transparent",
             },
           ]}
           onPress={() =>
@@ -554,7 +554,7 @@ export function PortfolioLibrary({
           }
         >
           <Icon size={19} color={color} fill={active ? color : "none"} />
-          <Text style={[s.label, { color }]}>{count}</Text>
+          <Text style={s.label}>{count}</Text>
         </Pressable>
       );
     });
@@ -828,12 +828,14 @@ export function PortfolioLibrary({
               <EntryActions>
                 <EntryAction
                   icon={Eye}
+                  tone={0}
                   label={l("Görüntüle", "View")}
                   run={() => open(p)}
                 />
                 {!!uid && db && !page && (
                   <EntryAction
                     icon={Globe}
+                    tone={3}
                     label={l("Yayınla", "Publish")}
                     disabled={saving}
                     hint={l("Herkese açık yap", "Make public")}
@@ -855,6 +857,7 @@ export function PortfolioLibrary({
                   <>
                     <EntryAction
                       icon={Globe}
+                      tone={3}
                       label={l("Yayın", "Public")}
                       hint={l("Yayını düzenle", "Edit publication")}
                       disabled={saving}
@@ -868,6 +871,7 @@ export function PortfolioLibrary({
                     />
                     <EntryAction
                       icon={EyeOff}
+                      tone={1}
                       label={l("Gizle", "Hide")}
                       hint={l("Yayını kaldır", "Unpublish")}
                       disabled={saving}
@@ -877,11 +881,13 @@ export function PortfolioLibrary({
                 )}
                 <EntryAction
                   icon={Share}
+                  tone={5}
                   label={l("Dışa aktar", "Export")}
                   run={() => open(p, "export")}
                 />
                 <EntryAction
                   icon={Pencil}
+                  tone={4}
                   label={l("Düzenle", "Edit")}
                   run={() => open(p, "edit")}
                 />

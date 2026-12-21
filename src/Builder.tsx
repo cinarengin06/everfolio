@@ -740,6 +740,7 @@ export function Builder({
           <>
             <EntryAction
               icon={MonitorUp}
+              tone={5}
               label={tr ? "Sunum" : "Slides"}
               hint={
                 Platform.OS === "web"
@@ -758,6 +759,7 @@ export function Builder({
             />
             <EntryAction
               icon={FileUp}
+              tone={1}
               label="PDF"
               hint={
                 Platform.OS === "web"
@@ -773,12 +775,14 @@ export function Builder({
             />
             <EntryAction
               icon={Printer}
+              tone={2}
               label={tr ? "Yazdır" : "Print"}
               disabled={busy || !selected.length}
               run={() => void output(false)}
             />
             <EntryAction
               icon={Pencil}
+              tone={4}
               label={tr ? "Düzenle" : "Edit"}
               disabled={busy}
               run={() => show(false)}
@@ -787,6 +791,7 @@ export function Builder({
         ) : (
           <EntryAction
             icon={Eye}
+            tone={0}
             label={tr ? "Önizle" : "Preview"}
             disabled={!canSave}
             run={() => show(true)}
@@ -795,6 +800,7 @@ export function Builder({
         {(!preview || hasChanges) && (
           <EntryAction
             icon={Check}
+            tone={5}
             label={saveLabel}
             disabled={!canSave}
             run={() => void savePortfolio()}
@@ -803,6 +809,7 @@ export function Builder({
         {media && (
           <EntryAction
             icon={Film}
+            tone={3}
             label="MP4"
             hint={tr ? "Video paylaş" : "Share video"}
             disabled={busy || !selected.length}
@@ -812,6 +819,7 @@ export function Builder({
         {!preview && (
           <EntryAction
             icon={Images}
+            tone={4}
             label="GIF"
             hint={tr ? "GIF oluştur" : "Create GIF"}
             disabled={busy || !selected.length}

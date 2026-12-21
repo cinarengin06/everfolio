@@ -162,6 +162,7 @@ export function ShareMemory({
   return (
     <EntryAction
       icon={ShareIcon}
+      tone={5}
       disabled={busy}
       label={busy ? (tr ? "Bekle" : "Wait") : tr ? "Paylaş" : "Share"}
       hint={tr ? "Anıyı paylaş" : "Share memory"}
