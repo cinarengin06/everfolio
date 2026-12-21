@@ -33,7 +33,7 @@ import type {
   PublishedPortfolio,
   SavedPortfolio,
 } from "./auth";
-import { Button, Field, useDesign, Loading } from "./design";
+import { Button, Field, useDesign, Loading, Sheet } from "./design";
 
 const jpeg = (data: string) => "data:image/jpeg;base64," + data;
 export function PortfolioCard({
@@ -390,6 +390,18 @@ export function PortfolioLibrary({
   const palette =
     portfolioPalettes[reading?.theme ?? 0] ?? portfolioPalettes[0];
   const [choices, choose] = useState<{ id: string; photos: string[] }>();
+  const [publishError, setPublishError] = useState("");
+  const [publishedId, setPublishedId] = useState("");
+  const exceedsLimit =
+    (draft?.gallery ?? []).reduce((sum, photo) => sum + photo.length, 0) >
+    12000000;
+  function closePublication() {
+    if (saving) return;
+    choose(undefined);
+    notify("");
+    setPublishError("");
+    setDraft(undefined);
+  }
   const [photoMessage, notify] = useState("");
   async function preparePhotos(book: SavedPortfolio) {
     if (!db || saving) return;
@@ -415,18 +427,47 @@ export function PortfolioLibrary({
       setSaving(false);
     }
   }
-  async function update(action: () => Promise<unknown>) {
+  async function update(
+    action: () => Promise<unknown>,
+    publicationId?: string,
+  ) {
     if (saving) return;
     setSaving(true);
     fail(false);
     try {
+      setPublishError("");
       await action();
+      if (publicationId) setPublishedId(publicationId);
       choose(undefined);
       notify("");
       setDraft(undefined);
       refresh((n) => n + 1);
-    } catch {
-      fail(true);
+    } catch (e) {
+      if (!publicationId) fail(true);
+      else {
+        const code = String((e as { code?: string })?.code ?? "");
+        setPublishError(
+          code === "42501"
+            ? l(
+                "Bu portfolyoyu yayınlama yetkin yok.",
+                "You don't have permission to publish this portfolio.",
+              )
+            : code === "23505"
+              ? l(
+                  "Bu portfolyo zaten yayında. Listeyi yenile.",
+                  "Already published. Refresh the list.",
+                )
+              : code === "23514"
+                ? l(
+                    "Metni kısalt veya daha az fotoğraf seç.",
+                    "Shorten the text or select fewer photos.",
+                  )
+                : l(
+                    "Yayın tamamlanamadı. Bağlantını kontrol edip tekrar dene.",
+                    "Unable to publish. Check your connection and retry.",
+                  ) + (code ? " (" + code + ")" : ""),
+        );
+      }
     } finally {
       setSaving(false);
     }
@@ -719,6 +760,17 @@ export function PortfolioLibrary({
             .join("\n\n");
           return (
             <View style={[s.card, { padding: 8, gap: 4 }]} key={p.id}>
+              {page && publishedId === p.id && (
+                <Text
+                  accessibilityRole="alert"
+                  style={[s.label, { color: c.accent, padding: 8 }]}
+                >
+                  {l(
+                    "Yayınlandı · Herkese Açık sekmesinde görebilirsin.",
+                    "Published · View it under Public.",
+                  )}
+                </Text>
+              )}
               <PortfolioCard
                 title={p.title}
                 description={page?.description || excerpts}
@@ -750,6 +802,8 @@ export function PortfolioLibrary({
                     run={() => {
                       choose(undefined);
                       notify("");
+                      setPublishError("");
+                      setPublishedId("");
                       setDraft({
                         id: p.id,
                         title: p.title,
@@ -769,6 +823,8 @@ export function PortfolioLibrary({
                       run={() => {
                         choose(undefined);
                         notify("");
+                        setPublishError("");
+                        setPublishedId("");
                         void viewPublication(page, true);
                       }}
                     />
@@ -846,7 +902,13 @@ export function PortfolioLibrary({
                 </View>
               )}
               {db && draft?.id === p.id && (
-                <>
+                <Sheet open close={closePublication}>
+                  <Text style={s.heading}>
+                    {page
+                      ? l("Yayını düzenle", "Edit publication")
+                      : l("Portfolyoyu yayınla", "Publish portfolio")}
+                  </Text>
+
                   <Text style={s.body}>
                     {l(
                       "Aşağıdaki metin ve seçtiğin fotoğraflar herkese açık olacak. Yayınlamadan önce kişisel bilgileri kontrol et.",
@@ -991,74 +1053,107 @@ export function PortfolioLibrary({
                       )}
                     </Text>
                   )}
-                  <EntryActions>
-                    {" "}
-                    <EntryAction
+                  <View style={s.wrap}>
+                    <Button
+                      disabled={saving}
                       icon={Refresh}
-                      label={l("Doldur", "Refill")}
-                      hint={l(
-                        "Anılardan yeniden doldur",
-                        "Refresh from entries",
-                      )}
-                      run={() =>
+                      text={l("Anılardan doldur", "Refill from entries")}
+                      press={() =>
                         setDraft({
                           ...draft,
                           description: excerpts.slice(0, 4000),
                         })
                       }
                     />
-                    <EntryAction
+                    <Button
+                      disabled={saving}
                       icon={X}
-                      label={l("Vazgeç", "Cancel")}
-                      hint={l("Vazgeç", "Cancel")}
-                      run={() => {
-                        choose(undefined);
-                        notify("");
-                        setDraft(undefined);
-                      }}
+                      text={l("Vazgeç", "Cancel")}
+                      press={closePublication}
                     />
-                    <EntryAction
-                      icon={Globe}
-                      label={l("Yayınla", "Publish")}
-                      disabled={
-                        saving ||
-                        !draft.title.trim() ||
-                        !draft.description.trim()
-                      }
-                      hint={l("Herkese açık yayınla", "Publish publicly")}
-                      run={() =>
-                        void update(async () => {
-                          const table = db.from("published_portfolios");
-                          const gallery = draft.gallery ?? [];
-                          const thumbnail = gallery.length
-                            ? (
+                  </View>
+                  {(!draft.title.trim() || !draft.description.trim()) && (
+                    <Text style={{ color: c.danger }}>
+                      {l(
+                        "Başlık ve tanıtım metni gerekli.",
+                        "Enter a title and introduction.",
+                      )}
+                    </Text>
+                  )}
+                  {exceedsLimit && (
+                    <Text style={{ color: c.danger }}>
+                      {l(
+                        "Fotoğraflar yayın sınırını aşıyor. Birkaçını kaldır.",
+                        "Photos exceed the publication limit. Remove some photos.",
+                      )}
+                    </Text>
+                  )}
+                  {!!publishError && (
+                    <Text accessibilityRole="alert" style={{ color: c.danger }}>
+                      {publishError}
+                    </Text>
+                  )}
+                  <Button
+                    primary
+                    icon={Globe}
+                    text={
+                      saving
+                        ? l("Hazırlanıyor…", "Preparing…")
+                        : page
+                          ? l("Yayını güncelle", "Update publication")
+                          : l("Herkese açık yayınla", "Publish publicly")
+                    }
+                    disabled={
+                      saving ||
+                      exceedsLimit ||
+                      !draft.title.trim() ||
+                      !draft.description.trim()
+                    }
+                    press={() =>
+                      void update(async () => {
+                        const table = db.from("published_portfolios");
+                        const gallery = draft.gallery ?? [];
+                        // A cover is optional. Keep the selected gallery even if the device cannot resize a data URI.
+                        let thumbnail: string | null = null;
+                        if (gallery.length) {
+                          if (gallery[0].length <= 200000)
+                            thumbnail = gallery[0];
+                          else
+                            try {
+                              const thumb = (
                                 await pdfPhotos(
                                   ["cover"],
                                   { cover: jpeg(gallery[0]) },
                                   undefined,
                                   1,
-                                  360,
+                                  300,
                                 )
-                              ).get("cover")?.[0]
-                            : null;
-                          if (gallery.length && !thumbnail) throw Error();
-                          const values = {
-                            gallery,
-                            thumbnail: thumbnail ?? null,
-                            theme: p.settings.theme,
-                            title: draft.title.trim(),
-                            description: draft.description.trim(),
-                          };
-                          await (
-                            page
-                              ? table.update(values).eq("id", p.id)
-                              : table.insert({ id: p.id, ...values })
-                          ).throwOnError();
-                        })
-                      }
-                    />
-                  </EntryActions>{" "}
-                </>
+                              ).get("cover")?.[0];
+                              if (thumb && thumb.length <= 200000)
+                                thumbnail = thumb;
+                            } catch {
+                              thumbnail = null;
+                            }
+                        }
+                        const values = {
+                          gallery,
+                          thumbnail: thumbnail ?? null,
+                          theme: p.settings.theme,
+                          title: draft.title.trim(),
+                          description: draft.description.trim(),
+                        };
+                        await (
+                          page
+                            ? table.update(values).eq("id", p.id)
+                            : table.insert({ id: p.id, ...values })
+                        )
+                          .select("id")
+                          .single()
+                          .throwOnError();
+                      }, p.id)
+                    }
+                  />
+                </Sheet>
               )}
             </View>
           );
