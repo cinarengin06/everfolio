@@ -37,6 +37,7 @@ export function ArchiveButton({
     <>
       {!!rows.length && (
         <ProfileRow
+          tone={5}
           icon={Download}
           label={tr ? "Arşivi indir" : "Download archive"}
           value="ZIP"
@@ -347,12 +348,14 @@ export function Collections({
       ) : (
         <>
           <ProfileRow
+            tone={0}
             icon={Chart}
             label={titles.summary}
             press={() => open("summary")}
           />
           {db && (
             <ProfileRow
+              tone={3}
               icon={Messages}
               label={titles.family}
               press={() => open("family")}

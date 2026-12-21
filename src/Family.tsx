@@ -295,6 +295,7 @@ export function Family({
       )}
       <ProfileGroup>
         <ProfileSection
+          tone={2}
           icon={Users}
           label={l("Aile yönetimi", "Manage family")}
           value={group?.name}

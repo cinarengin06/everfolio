@@ -2,10 +2,11 @@ import { useState, type ReactNode } from "react";
 import { View, Text, Pressable } from "react-native";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
 import ChevronDown from "lucide-react-native/icons/chevron-down";
-import { useDesign } from "./design";
+import { tones, useDesign } from "./design";
 
 type RowProps = {
   icon: typeof ChevronRight;
+  tone?: 0 | 1 | 2 | 3 | 4 | 5;
   label: string;
   value?: string;
   danger?: boolean;
@@ -14,6 +15,7 @@ type RowProps = {
 };
 export function ProfileRow({
   icon: Icon,
+  tone = 0,
   label,
   value,
   danger,
@@ -21,6 +23,7 @@ export function ProfileRow({
   press,
 }: RowProps) {
   const { s, c } = useDesign();
+  const color = danger ? c.danger : tones[tone][2];
   const Arrow = expanded ? ChevronDown : ChevronRight;
   return (
     <Pressable
@@ -39,13 +42,13 @@ export function ProfileRow({
           borderRadius: c.isLight ? 16 : 12,
           alignItems: "center",
           justifyContent: "center",
-          backgroundColor: danger ? c.danger + "14" : c.soft,
+          backgroundColor: color + "14",
         }}
       >
         <Icon
           size={18}
-          color={danger ? c.danger : c.isLight ? c.ink : c.accent}
-          strokeWidth={1.8}
+          color={color}
+          strokeWidth={2.1}
         />
       </View>
       <Text style={[s.label, { flex: 1 }, danger && { color: c.danger }]}>

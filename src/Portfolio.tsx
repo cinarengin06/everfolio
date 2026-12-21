@@ -832,7 +832,7 @@ export function Portfolio({
                                 </Text>
                               )}
                               <View style={[s.row, { gap: 4 }]}>
-                                <BookOpen size={14} color={c.accent} />
+                                <BookOpen size={14} color={tones[0][2]} />
                                 <Text
                                   style={[
                                     s.meta,
@@ -865,7 +865,7 @@ export function Portfolio({
                                 backgroundColor: active ? c.card : c.soft,
                               }}
                             >
-                              <Pencil size={18} color={c.accent} />
+                              <Pencil size={18} color={tones[4][2]} />
                             </Pressable>
                           )}
                         </View>
@@ -873,6 +873,7 @@ export function Portfolio({
                     })}
                   {writable && (
                     <ProfileRow
+                      tone={1}
                       icon={UserPlus}
                       label={l("Öğrenci ekle", "Add student")}
                       press={() => {
@@ -946,7 +947,7 @@ export function Portfolio({
                             >
                               <Icon
                                 size={16}
-                                color={active ? c.onAction : c.ink}
+                                color={active ? c.onAction : tones[[2, 4, 5][i]][2]}
                               />
                               <Text
                                 style={[
@@ -973,12 +974,14 @@ export function Portfolio({
                       )}
                     </View>
                     <ProfileRow
+                      tone={4}
                       icon={Languages}
                       label={l("Dil", "Language")}
                       value={tr ? "Türkçe" : "English"}
                       press={() => void i18n.changeLanguage(tr ? "en" : "tr")}
                     />
                     <ProfileRow
+                      tone={3}
                       icon={Play}
                       label={l("Tanıtımı tekrar izle", "Replay introduction")}
                       press={() => showTour(true)}

@@ -112,6 +112,7 @@ export function Account({
   }
   return (
     <ProfileSection
+      tone={5}
       icon={Shield}
       label={l("Hesap ve gizlilik", "Account and privacy")}
     >
