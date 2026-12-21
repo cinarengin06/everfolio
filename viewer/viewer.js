@@ -41,9 +41,19 @@ async function show() {
   hero.style.background = ["#fff", "#e8f4ed", "#ffe4d3"][book.theme] || "white";
   add(hero, "small", shared ? "Özel sunum" : "Herkese açık portfolyo");
   add(hero, "h1", book.title);
+  const student =
+    !shared && /^(?:Öğrenci|Student): ([^\r\n]+)\n\n/.exec(book.description);
+  if (student) add(hero, "p", student[1]);
   const sections = shared
     ? book.sections
-    : [{ text: book.description, photos: book.gallery }];
+    : [
+        {
+          text: student
+            ? book.description.slice(student[0].length)
+            : book.description,
+          photos: book.gallery,
+        },
+      ];
   sections.forEach((part, i) => {
     const page = add(root, "article");
     page.id = "slide" + i;

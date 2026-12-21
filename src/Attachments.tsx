@@ -133,6 +133,11 @@ export function Attachments({
       setDownloading(undefined);
     }
   }
+  const photos = rows?.flatMap((item) =>
+    item.status === "ready" && item.mime.startsWith("image/") && urls[item.id]
+      ? [urls[item.id]]
+      : [],
+  );
   if (!rows?.length && !error) return <>{fallback}</>;
   return (
     <View style={s.stack}>
@@ -178,7 +183,7 @@ export function Attachments({
             <View key={item.id} style={photo ? { gap: 6 } : s.card}>
               {photo ? (
                 <View>
-                  <StoryPhoto uri={uri} label={item.title} />
+                  <StoryPhoto photos={photos} uri={uri} label={item.title} />
                   {control}
                 </View>
               ) : uri ? (

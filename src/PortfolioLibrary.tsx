@@ -40,6 +40,14 @@ import type {
 import { Button, Field, useDesign, Loading, Sheet } from "./design";
 
 const jpeg = (data: string) => "data:image/jpeg;base64," + data;
+// Keep the public snapshot readable by older clients without granting profile access.
+function publicText(description: string) {
+  const match = /^(?:Öğrenci|Student): ([^\r\n]+)\n\n/.exec(description);
+  return {
+    byline: match?.[1] ?? "",
+    text: match ? description.slice(match[0].length) : description,
+  };
+}
 export function PortfolioCard({
   title,
   description,
@@ -56,6 +64,7 @@ export function PortfolioCard({
   onOpen: () => void;
 }) {
   const { s, c } = useDesign();
+  const { byline, text } = publicText(description);
   const topic = title.toLocaleLowerCase("tr");
   const tile = /stem|robot|bilim|kodlama|science|teknoloji/.test(topic)
     ? 1
@@ -69,7 +78,7 @@ export function PortfolioCard({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={title + ", " + meta}
+      accessibilityLabel={[title, byline, meta].filter(Boolean).join(", ")}
       onPress={onOpen}
       style={({ pressed }) => ({ gap: 9, opacity: pressed ? 0.76 : 1 })}
     >
@@ -137,7 +146,10 @@ export function PortfolioCard({
           )}
         </View>
       </View>
-      {!!description.trim() && (
+      {!!byline && (
+        <Text style={[s.label, { paddingHorizontal: 6 }]}>{byline}</Text>
+      )}
+      {!!text.trim() && (
         <Text
           style={[
             s.body,
@@ -150,7 +162,7 @@ export function PortfolioCard({
           ]}
           numberOfLines={2}
         >
-          {description.trim()}
+          {text.trim()}
         </Text>
       )}
     </Pressable>
@@ -158,6 +170,8 @@ export function PortfolioCard({
 }
 
 export function PortfolioLibrary({
+  studentName = "",
+  studentGrade = "",
   videos,
   favorites,
   section: selectedSection,
@@ -173,6 +187,8 @@ export function PortfolioLibrary({
   open,
   moments,
 }: {
+  studentName?: string;
+  studentGrade?: string;
   db: SupabaseClient<Database> | null;
   videos: Record<string, string[]>;
   favorites: import("react").ReactNode;
@@ -201,8 +217,16 @@ export function PortfolioLibrary({
   const [scores, setScores] = useState<
     Record<string, { likes: number; dislikes: number }>
   >({});
+  const profileLine = [studentName.trim(), studentGrade.trim()]
+    .filter(Boolean)
+    .join(" · ");
+  const [byline, writeByline] = useState("");
+  const line = byline.replace(/[\r\n]+/g, " ").trim();
+  const prefix = line ? (tr ? "Öğrenci: " : "Student: ") + line + "\n\n" : "";
   const [draft, setDraft] =
     useState<Omit<PublishedPortfolio, "published_at">>();
+  const publicDescription = prefix + (draft?.description.trim() ?? "");
+  const excess = Math.max(0, Array.from(publicDescription).length - 4000);
   const [loading, wait] = useState(true);
   const [removing, setRemoving] = useState<string>();
   const [saving, setSaving] = useState(false);
@@ -409,8 +433,11 @@ export function PortfolioLibrary({
         .eq("id", page.id)
         .single()
         .throwOnError();
-      if (editing) setDraft(data);
-      else read(data);
+      if (editing) {
+        const parsed = publicText(data.description);
+        writeByline(parsed.byline);
+        setDraft({ ...data, description: parsed.text });
+      } else read(data);
     } catch {
       fail(true);
     } finally {
@@ -844,6 +871,7 @@ export function PortfolioLibrary({
                       notify("");
                       setPublishError("");
                       setPublishedId("");
+                      writeByline(profileLine);
                       setDraft({
                         id: p.id,
                         title: p.title,
@@ -969,6 +997,31 @@ export function PortfolioLibrary({
                       "The text and selected photos below will be public. Review personal information before publishing.",
                     )}
                   </Text>
+                  <Field
+                    label={l(
+                      "Herkese açık ad soyad · sınıf",
+                      "Public full name · grade",
+                    )}
+                    maxLength={150}
+                    value={byline}
+                    onChangeText={writeByline}
+                    placeholder={l(
+                      "Ad Soyad · 6. sınıf",
+                      "Full name · Grade 6",
+                    )}
+                  />
+                  <Text style={s.meta}>
+                    {l(
+                      "Bu satırı herkes görebilir. Gizlemek için boş bırak.",
+                      "Anyone can see this line. Leave it blank to hide it.",
+                    )}
+                  </Text>
+                  {profileLine !== byline && !!profileLine && (
+                    <Button
+                      text={l("Profilden doldur", "Use profile details")}
+                      press={() => writeByline(profileLine)}
+                    />
+                  )}
                   <Field
                     label={l("Herkese açık başlık", "Public title")}
                     value={draft.title}
@@ -1134,6 +1187,15 @@ export function PortfolioLibrary({
                       )}
                     </Text>
                   )}
+                  {excess > 0 && (
+                    <Text accessibilityRole="alert" style={{ color: c.danger }}>
+                      {tr
+                        ? "Tanıtım metnini " + excess + " karakter kısalt."
+                        : "Shorten the introduction by " +
+                          excess +
+                          " characters."}
+                    </Text>
+                  )}
                   {exceedsLimit && (
                     <Text style={{ color: c.danger }}>
                       {l(
@@ -1159,6 +1221,7 @@ export function PortfolioLibrary({
                     }
                     disabled={
                       saving ||
+                      excess > 0 ||
                       exceedsLimit ||
                       !draft.title.trim() ||
                       !draft.description.trim()
@@ -1194,7 +1257,7 @@ export function PortfolioLibrary({
                           thumbnail: thumbnail ?? null,
                           theme: p.settings.theme,
                           title: draft.title.trim(),
-                          description: draft.description.trim(),
+                          description: publicDescription,
                         };
                         await (
                           page
@@ -1295,6 +1358,11 @@ export function PortfolioLibrary({
                 <Text style={[s.title, { color: palette.ink }]}>
                   {reading.title}
                 </Text>
+                {!!publicText(reading.description).byline && (
+                  <Text style={[s.label, { color: palette.ink }]}>
+                    {publicText(reading.description).byline}
+                  </Text>
+                )}
               </View>
               {!!reading.gallery?.length && (
                 <ScrollView
@@ -1323,8 +1391,8 @@ export function PortfolioLibrary({
                   ))}
                 </ScrollView>
               )}
-              {reading.description
-                .split(/\n\s*\n/)
+              {publicText(reading.description)
+                .text.split(/\n\s*\n/)
                 .filter((part) => part.trim())
                 .map((part, index) => {
                   const [heading, ...body] = part.trim().split("\n");

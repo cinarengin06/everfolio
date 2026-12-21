@@ -16,8 +16,10 @@ import type { Database } from "./auth";
 import { useTranslation } from "react-i18next";
 export function StoryPhoto({
   uri,
+  photos,
   label,
 }: {
+  photos?: (string | number)[];
   uri: string | number;
   label: string;
 }) {
@@ -35,7 +37,12 @@ export function StoryPhoto({
         <PostImage uri={uri} label={label} />
       </Pressable>
       {open && (
-        <PhotoViewer uri={uri} label={label} close={() => show(false)} />
+        <PhotoViewer
+          photos={photos}
+          uri={uri}
+          label={label}
+          close={() => show(false)}
+        />
       )}
     </>
   );

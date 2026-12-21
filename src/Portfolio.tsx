@@ -1050,7 +1050,14 @@ export function Portfolio({
                 <AttachmentGallery key={item.id}>
                   {localFiles[item.id].map((f) =>
                     f.mime.startsWith("image/") ? (
-                      <StoryPhoto key={f.uri} uri={f.uri} label={item.title} />
+                      <StoryPhoto
+                        photos={localFiles[item.id]
+                          .filter((file) => file.mime.startsWith("image/"))
+                          .map((file) => file.uri)}
+                        key={f.uri}
+                        uri={f.uri}
+                        label={item.title}
+                      />
                     ) : (
                       <Preview key={f.uri} {...f} />
                     ),
@@ -1581,6 +1588,10 @@ export function Portfolio({
               )}
               {tab === 3 && (
                 <PortfolioLibrary
+                  studentName={current.display_name}
+                  studentGrade={
+                    current.grade ? displayGrade(current.grade, tr) : ""
+                  }
                   videos={videos}
                   favorites={collection("favorites")}
                   section={portfolioSection}
