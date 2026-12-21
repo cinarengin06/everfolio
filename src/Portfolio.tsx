@@ -198,9 +198,7 @@ export function Portfolio({
   const [page, setPage] = useState(0),
     [selected, choose] = useState(""),
     [data, setData] = useState<Entry[]>([]);
-  const [storyTab, setStoryTab] = useState<"view" | "type" | "grade" | "date">(
-    "view",
-  );
+  const [storyTab, setStoryTab] = useState<"view" | "type" | "period">("view");
   const optionBar = useRef<ScrollView>(null);
   const [layout, changeLayout] = useState("list");
   const [query, search] = useState(""),
@@ -579,14 +577,11 @@ export function Portfolio({
       value: typeName(category),
     },
     {
-      key: "grade",
-      label: l("Sınıf", "Grade"),
-      value: displayGrade(grade, tr),
-    },
-    {
-      key: "date",
-      label: l("Yıl", "Year"),
-      value: [year, sessionYear].filter(Boolean).join(" · "),
+      key: "period",
+      label: l("Sınıf / Yıl", "Grade / Year"),
+      value: [displayGrade(grade, tr), year, sessionYear]
+        .filter(Boolean)
+        .join(" · "),
     },
   ] as const;
   function storyOptions() {
@@ -604,7 +599,7 @@ export function Portfolio({
           all,
           ...Object.keys(kinds).map((key) => ({ key, label: typeName(key) })),
         ];
-      case "grade":
+      case "period":
         return [
           all,
           ...[
@@ -613,11 +608,10 @@ export function Portfolio({
             ),
           ]
             .sort((a, b) => b.localeCompare(a, "tr", { numeric: true }))
-            .map((key) => ({ key, label: displayGrade(key, tr) })),
-        ];
-      case "date":
-        return [
-          all,
+            .map((key) => ({
+              key: "grade:" + key,
+              label: displayGrade(key, tr),
+            })),
           ...[...new Set(complete.map(entryYear).filter(Boolean))]
             .sort()
             .reverse()
@@ -632,16 +626,15 @@ export function Portfolio({
         ];
     }
   }
+  const dateChoice = sessionYear ? "school:" + sessionYear : year;
   const activeChoice =
     storyTab === "view"
       ? layout
       : storyTab === "type"
         ? category
-        : storyTab === "grade"
-          ? grade
-          : sessionYear
-            ? "school:" + sessionYear
-            : year;
+        : grade
+          ? "grade:" + grade
+          : dateChoice;
   function chooseOption(key: string) {
     Keyboard.dismiss();
     switch (storyTab) {
@@ -651,13 +644,20 @@ export function Portfolio({
       case "type":
         filter(key);
         break;
-      case "grade":
-        byGrade(key);
-        break;
-      case "date": {
-        const school = key.startsWith("school:");
-        byYear(school ? "" : key);
-        scope(school ? key.slice(7) : "");
+      case "period": {
+        if (!key) {
+          byGrade("");
+          byYear("");
+          scope("");
+        } else if (key.startsWith("grade:")) {
+          const next = key.slice(6);
+          byGrade(next === grade ? "" : next);
+        } else {
+          const next = key === dateChoice ? "" : key;
+          const school = next.startsWith("school:");
+          byYear(school ? "" : next);
+          scope(school ? next.slice(7) : "");
+        }
         break;
       }
     }
@@ -1808,14 +1808,7 @@ export function Portfolio({
                             style={[
                               s.row,
                               {
-                                flex:
-                                  key === "type"
-                                    ? 1.55
-                                    : key === "view"
-                                      ? 1.22
-                                      : key === "grade"
-                                        ? 0.87
-                                        : 0.65,
+                                flex: key === "type" ? 1.2 : 1,
                                 justifyContent: "center",
                                 gap: 4,
                                 minHeight: 40,
@@ -1866,7 +1859,11 @@ export function Portfolio({
                         contentContainerStyle={{ flexGrow: 1, gap: 6 }}
                       >
                         {storyOptions().map(({ key, label }) => {
-                          const selected = key === activeChoice;
+                          const selected =
+                            key === activeChoice ||
+                            (storyTab === "period" &&
+                              !!dateChoice &&
+                              key === dateChoice);
                           return (
                             <Pressable
                               key={key}
@@ -1874,7 +1871,7 @@ export function Portfolio({
                               accessibilityState={{ selected }}
                               onPress={() => chooseOption(key)}
                               onLayout={
-                                selected
+                                key === activeChoice
                                   ? (e) =>
                                       optionBar.current?.scrollTo({
                                         x: Math.max(
