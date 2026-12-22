@@ -33,7 +33,7 @@ import Images from "lucide-react-native/icons/images";
 import { useWindowDimensions } from "react-native";
 import { withProfile, type ProfileFields } from "./profiles";
 import { StudentForm } from "./StudentForm";
-import { examples, demoCovers, DemoEvidence } from "./Demo";
+
 import { useEffect, useState, useRef, type ReactNode } from "react";
 import {
   View,
@@ -241,12 +241,7 @@ export function Portfolio({
     : ["Home", "Timeline", "Add", "My Portfolio", "Profile"];
   const { width: screenWidth } = useWindowDimensions();
   const icons = [House, BookOpen, Plus, Layers, CircleUserRound];
-  const all = db
-    ? data
-    : [
-        ...data,
-        ...examples(tr).filter((x) => !data.some((d) => d.id === x.id)),
-      ];
+  const all = data;
   const complete = all.filter(
     (x) => x.student_id === id && !removed.includes(x.id),
   );
@@ -264,7 +259,6 @@ export function Portfolio({
   const photos: Record<string, string | number> = db
     ? remoteCovers
     : {
-        ...demoCovers,
         ...Object.fromEntries(
           Object.entries(localFiles).flatMap(([id, items]) => {
             const pic = items.find((f) => f.mime.startsWith("image/"));
@@ -1161,7 +1155,7 @@ export function Portfolio({
                 {displayDate(item.event_date, tr)} · {chapter(item)}
               </Text>
               <Text style={s.body}>{item.description}</Text>
-              {!db && <DemoEvidence key={item.id} id={item.id} tr={tr} />}
+
               {!!item.tags.length && (
                 <View style={s.wrap}>
                   {item.tags.map((x, i) => (

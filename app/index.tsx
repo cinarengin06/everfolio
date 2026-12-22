@@ -23,7 +23,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { client } from "../src/client";
 
-import { Portfolio } from "../src/Portfolio";
+import { Demo, DemoEntry } from "../src/Demo";
 
 import { authenticate, logout, signInError } from "../src/auth";
 
@@ -49,6 +49,7 @@ export default function Home() {
   const [code, setCode] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [focusEmail, setFocusEmail] = useState(false);
   const [demo, openDemo] = useState(
     () =>
       web &&
@@ -154,27 +155,24 @@ export default function Home() {
     return (
       <Family key={uid} db={client} uid={uid} exit={submit} authError={error} />
     );
-  if (demo && signed === false)
-    return (
-      <Portfolio
-        db={null}
-        students={["Deniz", "Ege"].map((display_name, i) => ({
-          id: String(i),
-          display_name,
-          school: null,
-          grade: i ? "4" : "6",
-          family_id: "demo",
-          archived_at: null,
-        }))}
-        writable
-        uid="demo"
-        exit={() => {
-          openDemo(false);
-          setError("");
-          if (web) window.history.replaceState(null, "", "/");
-        }}
-      />
-    );
+  if (demo && signed === false) {
+    function leave(start: boolean) {
+      setError("");
+      setFocusEmail(start);
+      if (start) {
+        setCode(undefined);
+        setExpired(false);
+        intro.finish();
+      }
+      if (web) {
+        const url = new URL(window.location.href);
+        url.searchParams.delete("demo");
+        window.history.replaceState(null, "", url.toString());
+      }
+      openDemo(false);
+    }
+    return <Demo tr={tr} back={() => leave(false)} start={() => leave(true)} />;
+  }
   if (signed === null || intro.seen === null)
     return (
       <SafeAreaView style={s.page}>
@@ -238,6 +236,8 @@ export default function Home() {
             <Text style={s.label}>{label}</Text>
             <TextInput
               key={label}
+              autoFocus={focusEmail && !waiting}
+              onFocus={() => setFocusEmail(false)}
               accessibilityLabel={label}
               editable={!!client && !busy}
               style={s.input}
@@ -301,16 +301,7 @@ export default function Home() {
           </Pressable>
         )}
         {signed === false && !waiting && (
-          <Pressable
-            accessibilityRole="button"
-            disabled={busy}
-            onPress={() => openDemo(true)}
-            style={{ minHeight: 48, justifyContent: "center" }}
-          >
-            <Text style={[s.link, { textAlign: "center", color: c.accent }]}>
-              {tr ? "Demo Sürüm" : "Demo"}
-            </Text>
-          </Pressable>
+          <DemoEntry tr={tr} disabled={busy} open={() => openDemo(true)} />
         )}
         {waiting && (
           <Pressable

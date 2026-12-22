@@ -1,3 +1,4 @@
+import { DemoEntry } from "./Demo";
 import { useEffect, useState } from "react";
 import {
   Image,
@@ -144,11 +145,13 @@ export function Welcome({
             </Pressable>
           </View>
         </View>
-        <View style={{ flex: 1, gap: 20, justifyContent: "center" }}>
+        <View
+          style={{ flex: 1, gap: demo ? 12 : 20, justifyContent: "center" }}
+        >
           <View
             style={{
               width: "82%",
-              maxWidth: Math.min(285, height * 0.34),
+              maxWidth: Math.min(285, height * (demo ? 0.27 : 0.34)),
               aspectRatio: 1,
               borderRadius: 24,
               overflow: "hidden",
@@ -227,6 +230,7 @@ export function Welcome({
             </Text>
             <ArrowRight color={c.onAction} size={20} />
           </Pressable>
+          {demo && <DemoEntry tr={tr} open={demo} />}
           <View style={s.between}>
             {step > 0 ? (
               <Pressable
@@ -241,13 +245,6 @@ export function Welcome({
             )}
             {demo && (
               <>
-                <Pressable
-                  accessibilityRole="button"
-                  style={{ paddingVertical: 14 }}
-                  onPress={demo}
-                >
-                  <Text style={s.meta}>{tr ? "Önce dene" : "Try first"}</Text>
-                </Pressable>
                 <Pressable
                   accessibilityRole="button"
                   style={{ paddingVertical: 14 }}

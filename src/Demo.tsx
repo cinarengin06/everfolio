@@ -1,380 +1,685 @@
-import Printer from "lucide-react-native/icons/printer";
+import { useEffect, useMemo, useState } from "react";
+import {
+  BackHandler,
+  Image,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import ArrowLeft from "lucide-react-native/icons/arrow-left";
+import ArrowRight from "lucide-react-native/icons/arrow-right";
+import ChevronRight from "lucide-react-native/icons/chevron-right";
+import Book from "lucide-react-native/icons/book-open";
+import Check from "lucide-react-native/icons/check";
+import Plus from "lucide-react-native/icons/plus";
+import Award from "lucide-react-native/icons/award";
+import FileDown from "lucide-react-native/icons/file-down";
+import { Asset } from "expo-asset";
 import * as Print from "expo-print";
-import { Platform, View, Text } from "react-native";
-import { useState } from "react";
-import { Button, headingFont, useDesign } from "./design";
-import { displayDate, type Entry } from "./timeline";
-const memories = [
-  [
-    "0",
-    "project",
-    "2026-12-05",
-    "Güneş sistemi modeli",
-    "Solar system model",
-    "Dünya’yı bir boncuk kadar küçültsem Jüpiter ne kadar büyük olurdu? Gezegenleri aynı ölçekte çizdim.",
-    "If Earth were a bead, how big would Jupiter be? I drew the planets to scale.",
-    "Astronomi",
-    require("./demo-photos/1.jpg"),
-  ],
-  [
-    "0",
-    "certificate",
-    "2026-11-18",
-    "Robotik atölyesi",
-    "Robotics workshop",
-    "Robot ilk denemede duvara çarptı. Mesafe sensörünün durma eşiğini değiştirince tam çizgide durdu.",
-    "Our robot hit the wall on its first run. After I adjusted the sensor threshold it stopped on the line.",
-    "STEM",
-    require("./demo-photos/17.jpg"),
-  ],
-  [
-    "0",
-    "activity",
-    "2026-10-23",
-    "Sonbahar sergisi",
-    "Autumn exhibition",
-    "Bahçeden topladığım üç yaprağı suluboyayla çizdim. Sergide en çok küçük sarı yaprağı sevdim.",
-    "I painted three leaves from our garden. The little yellow one was my favourite at the exhibition.",
-    "Sanat",
-    require("./demo-photos/3.jpg"),
-  ],
-  [
-    "0",
-    "memory",
-    "2025-12-19",
-    "İlk sahne deneyimim",
-    "My first time on stage",
-    "Perde açılmadan önce repliğimi kuliste son kez fısıldadım. Sonunda hep birlikte selam verdik.",
-    "I whispered my line backstage before the curtain went up. At the end we all took a bow.",
-    "Tiyatro",
-    require("./demo-photos/4.jpg"),
-  ],
-  [
-    "1",
-    "activity",
-    "2026-11-27",
-    "Sınıf konseri",
-    "Class concert",
-    "Piyanoda iki parça çaldım. İkinci parçaya bütün sınıf eşlik etti.",
-    "I played two pieces on the piano. Everyone sang along to the second one.",
-    "Müzik",
-    require("./demo-photos/5.jpg"),
-  ],
-  [
-    "1",
-    "project",
-    "2026-09-24",
-    "Tohum günlüğü",
-    "Seed journal",
-    "Fasulyeyi pencerenin önüne koydum. Her sabah kahvaltıdan önce boyunu ölçüp defterime yazdım.",
-    "I put my bean near the window and measured it before breakfast each morning.",
-    "Fen",
-    require("./demo-photos/6.jpg"),
-  ],
-  [
-    "0",
-    "memory",
-    "2026-06-12",
-    "Takımla son antrenman",
-    "Last practice of the season",
-    "Yaz tatilinden önceki son antrenmanda potanın iki yanından da turnike çalıştık.",
-    "Before summer break we practised layups from both sides of the hoop.",
-    "Basketbol",
-    require("./demo-photos/10.jpg"),
-  ],
-  [
-    "0",
-    "certificate",
-    "2026-04-22",
-    "Dünya Günü doğa yürüyüşü",
-    "Earth Day nature walk",
-    "Dere boyunca yürüdük. Dönüşte grubumuzla gördüğümüz ağaçların yapraklarını karşılaştırdık.",
-    "We walked along the stream and compared leaves from the trees we spotted.",
-    "Doğa",
-    require("./demo-photos/12.jpg"),
-  ],
-  [
-    "0",
-    "project",
-    "2025-10-16",
-    "İlk ışık devrem",
-    "My first light circuit",
-    "Bir pil, bir anahtar ve küçük bir ampulle kapalı devre kurdum. Anahtarı açtığım anda ampul söndü.",
-    "I wired a battery, switch and bulb. Opening the switch turned off the light.",
-    "STEM",
-    require("./demo-photos/2.jpg"),
-  ],
-  [
-    "0",
-    "activity",
-    "2025-05-08",
-    "Kütüphanede kitap takası",
-    "Library book swap",
-    "En sevdiğim macera kitabının arasına yeni okuru için bir not bıraktım.",
-    "I left a note for the next reader inside my favourite adventure book.",
-    "Okuma",
-    require("./demo-photos/16.jpg"),
-  ],
-  [
-    "0",
-    "memory",
-    "2024-11-04",
-    "Gitarla ilk şarkım",
-    "My first guitar song",
-    "İki akor arasında durmadan geçebildim. Akşam evdekilere küçük bir konser verdim.",
-    "I finally switched between two chords without pausing and played for my family that evening.",
-    "Müzik",
-    require("./demo-photos/13.jpg"),
-  ],
-  [
-    "0",
-    "memory",
-    "2024-06-09",
-    "Göl kıyısında eskizler",
-    "Lakeside sketches",
-    "Dağların sudaki yansımasını çizerken rüzgâr çıktı. Aynı manzarayı iki kez çizdim.",
-    "The wind picked up as I sketched the reflection of the mountains. I drew the view twice.",
-    "Sanat",
-    require("./demo-photos/9.jpg"),
-  ],
-  [
-    "0",
-    "memory",
-    "2023-09-11",
-    "Üçüncü sınıfın ilk günü",
-    "First day of third grade",
-    "Yeni defterimin ilk sayfasına bu yıl öğrenmek istediğim beş şeyi yazdım.",
-    "I wrote five things I wanted to learn on the first page of my new notebook.",
-    "Okul",
-    require("./demo-photos/11.jpg"),
-  ],
-  [
-    "1",
-    "certificate",
-    "2026-05-13",
-    "Yaratıcı yazarlık atölyesi",
-    "Creative writing workshop",
-    "Bir kalemin ağzından yazdığım kısa öyküyü arkadaşlarıma okudum.",
-    "I read my classmates a story told by a pencil.",
-    "Yazı",
-    require("./demo-photos/14.jpg"),
-  ],
-  [
-    "1",
-    "memory",
-    "2025-08-14",
-    "Dalgaların sesi",
-    "Sound of the waves",
-    "Kıyıda dalgaların ritmini tuttum. Eve dönünce aynı ritmi piyanoda denedim.",
-    "I tapped along with the waves and tried the rhythm on the piano at home.",
-    "Müzik",
-    require("./demo-photos/8.jpg"),
-  ],
-  [
-    "1",
-    "activity",
-    "2024-10-12",
-    "Ormanda iz peşinde",
-    "Looking for tracks",
-    "Doğa gezisinde çamura basılmış izleri rehberin kitabındaki çizimlerle karşılaştırdık.",
-    "We compared tracks in the mud with the drawings in our guidebook.",
-    "Doğa",
-    require("./demo-photos/15.jpg"),
-  ],
-] as const;
-export const demoCovers: Record<string, number> = Object.fromEntries(
-  memories.map((row, i) => ["sample" + i, row[8]]),
-);
-export function examples(tr: boolean): Entry[] {
-  return memories
-    .map(
-      (
-        [student_id, category, event_date, title, en, description, story, tag],
-        i,
-      ) => {
-        const year =
-          Number(event_date.slice(0, 4)) -
-          (Number(event_date.slice(5, 7)) < 9 ? 1 : 0);
-        return {
-          id: "sample" + i,
-          student_id,
-          category,
-          event_date,
-          title: tr ? title : en,
-          description: tr ? description : story,
-          tags: [tag],
-          grade: String((student_id === "0" ? 6 : 4) + year - 2026),
-          school_year: year + "–" + String(year + 1).slice(2),
-          link: null,
-          status: "published",
-          created_by: "demo",
-        };
-      },
-    )
-    .sort((a, b) => b.event_date.localeCompare(a.event_date));
-}
-export function DemoEvidence({ id, tr }: { id: string; tr: boolean }) {
+import * as Sharing from "expo-sharing";
+import { File } from "expo-file-system";
+import { demoStories, type DemoStory } from "./demoStories";
+import { StoryPhoto } from "./Media";
+import { PortfolioCard } from "./PortfolioLibrary";
+import { useEdgeBack } from "./edgeBack";
+import { displayDate } from "./timeline";
+import { displayGrade } from "./grade";
+import { Brand, Button, useDesign, tokens } from "./design";
+import { pdfPhotos } from "./pdfPhotos";
+import { exportHtml } from "./exportHtml";
+
+export function DemoEntry({
+  tr,
+  open,
+  disabled = false,
+}: {
+  tr: boolean;
+  open: () => void;
+  disabled?: boolean;
+}) {
   const { s, c } = useDesign();
-  const [step, set] = useState(0);
-  const row = examples(tr).find((x) => x.id === id);
-  if (!row) return null;
-  const l = (t: string, e: string) => (tr ? t : e);
-  const frame = {
-    padding: 16,
-    gap: 12,
-    borderRadius: 14,
-    backgroundColor: "#F9F6EF",
-    borderWidth: 1,
-    borderColor: "#D6B47C",
-  };
-  const ink = { color: "#26344D", textAlign: "center" as const };
-  if (row.category === "certificate")
+  return (
+    <Pressable
+      accessibilityRole="button"
+      disabled={disabled}
+      onPress={open}
+      style={({ pressed }) => [
+        s.row,
+        {
+          backgroundColor: c.card,
+          borderColor: c.line,
+          borderWidth: 1,
+          borderRadius: 16,
+          padding: 8,
+          gap: 12,
+          opacity: pressed || disabled ? 0.65 : 1,
+        },
+      ]}
+    >
+      <Image
+        source={require("../assets/demo/tennis.png")}
+        style={{ width: 52, height: 52, borderRadius: 11 }}
+      />
+      <View style={{ flex: 1 }}>
+        <Text style={s.label}>
+          {tr ? "Örnek Kullanım Senaryoları" : "Explore sample stories"}
+        </Text>
+        <Text style={s.meta}>
+          {tr ? "E-posta girmeden dene" : "Try without an email"}
+        </Text>
+      </View>
+      <ChevronRight size={20} color={c.accent} />
+    </Pressable>
+  );
+}
+
+function Evidence({ entry, tr }: { entry: DemoStory; tr: boolean }) {
+  const { s, c } = useDesign();
+  const l = (a: string, b: string) => (tr ? a : b);
+  if (entry.id === "robot")
     return (
-      <View style={frame}>
-        <Text style={[ink, { letterSpacing: 3, fontSize: 12 }]}>
-          EVERFOLIO ✦ {row.school_year}
-        </Text>
-        <Text style={[ink, { fontFamily: headingFont, fontSize: 23 }]}>
-          {l("Katılım Belgesi", "Certificate of Participation")}
-        </Text>
-        <Text style={[ink, { fontFamily: headingFont, fontSize: 31 }]}>
-          {row.student_id === "0" ? "Deniz" : "Ege"}
-        </Text>
-        <Text style={[ink, { fontSize: 16, lineHeight: 24 }]}>
-          {row.title}
-          {"\n"}
-          {displayDate(row.event_date, tr)}
-        </Text>
-        <Text style={[ink, { fontSize: 12, fontWeight: "600" }]}>
-          {l(
-            "ÖRNEK · Resmî geçerliliği yoktur",
-            "SAMPLE · Not an official document",
-          )}
-        </Text>
-        <Button
-          icon={Printer}
-          iconAbove
-          text={l("Belgeyi yazdır", "Print certificate")}
-          press={async () => {
-            // Only immutable local examples supply this document.
-            const html = `<!doctype html><meta charset="utf-8"><style>body{text-align:center;color:#26344d;border:6px double #b49258;padding:70px 16px;margin:5%;font:20px Georgia,serif}h1{font-weight:normal;margin:56px auto}h2{font-size:42px}footer{margin-top:70px;font:14px sans-serif}</style><body>EVERFOLIO ✦ ${row.school_year}<h1>${l("Katılım Belgesi", "Certificate of Participation")}</h1><h2>${row.student_id === "0" ? "Deniz" : "Ege"}</h2><p>${row.title}</p>${displayDate(row.event_date, tr)}<footer>${l("ÖRNEK · Resmî geçerliliği yoktur", "SAMPLE · Not an official document")}</footer></body>`;
-            try {
-              set(0);
-              if (Platform.OS === "web") {
-                const w = window.open("", "_blank");
-                if (!w) throw Error();
-                w.opener = null;
-                w.document.write(html);
-                w.document.close();
-                w.print();
-              } else await Print.printAsync({ html });
-            } catch {
-              set(1);
-            }
+      <View
+        style={{ backgroundColor: "#FFF9EE", padding: 8, borderRadius: 14 }}
+      >
+        <View
+          style={{
+            borderWidth: 1,
+            borderColor: "#B98942",
+            padding: 19,
+            alignItems: "center",
+            gap: 9,
           }}
-        />
-        {!!step && (
-          <Text style={ink}>
-            {l("Yazdırma tamamlanmadı.", "Printing did not finish.")}
+        >
+          <Award size={39} color="#996C2D" />
+          <Text style={[s.meta, { letterSpacing: 2, color: "#7D5422" }]}>
+            BEŞTEPE · FTC
           </Text>
-        )}
+          <Text
+            style={[s.heading, { color: tokens.navy, textAlign: "center" }]}
+          >
+            {l("Katılım Sertifikası", "Certificate of Participation")}
+          </Text>
+          <Text style={[s.title, { color: tokens.navy }]}>Deniz Kaya</Text>
+          <Text style={[s.meta, { textAlign: "center", color: tokens.navy }]}>
+            FIRST Tech Challenge{"\n"}
+            {displayDate(entry.event_date, tr)}
+          </Text>
+          <Text style={[s.meta, { color: "#824632", textAlign: "center" }]}>
+            {l(
+              "ÖRNEK · Resmî geçerliliği yoktur",
+              "SAMPLE · Not an official document",
+            )}
+          </Text>
+        </View>
       </View>
     );
-  if (row.category !== "project") return null;
-  const planets = [
-    [l("Mars", "Mars"), 0.53],
-    [l("Venüs", "Venus"), 0.95],
-    [l("Jüpiter", "Jupiter"), 11.21],
-  ] as const;
-  const [name, ratio] = planets[step];
-  const heights = [0, 0, 0.5, 1.4, 2.8, 4.2, 6.1];
-  return (
-    <View style={{ gap: 12 }}>
-      <Text style={s.label}>{l("Projeyi dene", "Explore the project")}</Text>
-      {id === "sample0" && (
-        <>
-          <View style={[frame, { alignItems: "center" }]}>
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 20,
-                height: 140,
-              }}
-            >
-              {[1, ratio].map((v, i) => (
-                <View
-                  key={i}
-                  style={{
-                    width: 12 * v,
-                    height: 12 * v,
-                    borderRadius: 80,
-                    backgroundColor: i
-                      ? ["#AD4934", "#B58C43", "#B67342"][step]
-                      : "#3271A1",
-                  }}
-                />
-              ))}
-            </View>
-            <Text style={ink}>
-              {l("Dünya çapı = 1", "Earth diameter = 1")} · {name} ≈{" "}
-              {ratio.toLocaleString(tr ? "tr" : "en")}
+  if (entry.id === "exam")
+    return (
+      <View style={s.card}>
+        <Text style={s.label}>
+          {l(
+            "Matematik · 6 haftada 6 doğru daha",
+            "Maths · Six more correct answers in six weeks",
+          )}
+        </Text>
+        {[13, 16, 19].map((n, i) => (
+          <View key={n} style={s.row}>
+            <Text style={[s.meta, { width: 62 }]}>
+              {["1", "3", "7"][i]}
+              {l(". hafta", " wk")}
             </Text>
-          </View>
-          <Button
-            text={l("Sonraki gezegen", "Next planet")}
-            press={() => set((step + 1) % 3)}
-          />
-        </>
-      )}
-      {id === "sample5" && (
-        <>
-          <Text style={s.meta}>
-            {l("Örnek ölçümler · İlk hafta", "Sample measurements · Week one")}
-          </Text>
-          {heights.map((h, i) => (
-            <View key={i} style={{ gap: 6 }}>
-              <Text style={s.body}>
-                {i + 1}. {l("gün", "day")} ·{" "}
-                {h.toLocaleString(tr ? "tr" : "en")} cm
-              </Text>
+            <View style={{ flex: 1, borderRadius: 6, backgroundColor: c.soft }}>
               <View
                 style={{
-                  width: `${(h / 6.1) * 100}%`,
-                  height: 6,
-                  backgroundColor: c.ink,
-                  borderRadius: 4,
+                  height: 11,
+                  borderRadius: 6,
+                  backgroundColor: i === 2 ? "#39947F" : c.action,
+                  width: `${n * 5}%`,
                 }}
               />
             </View>
-          ))}
-        </>
-      )}
-      {id === "sample8" && (
-        <>
-          <View style={[frame, { alignItems: "center" }]}>
-            <View
-              style={{
-                width: 58,
-                height: 58,
-                borderRadius: 30,
-                backgroundColor: step ? "#FFD150" : "#A8B4C5",
-                borderWidth: 2,
-                borderColor: "#26344D",
-              }}
-            />
-            <Text style={ink}>
-              {step
-                ? l("Devre kapalı · Ampul yanıyor", "Closed circuit · Light on")
-                : l("Devre açık · Ampul sönük", "Open circuit · Light off")}
-            </Text>
+            <Text style={s.label}>{n}/20</Text>
           </View>
+        ))}
+        <Text style={s.meta}>
+          {l("Örnek deneme sonuçları", "Sample practice results")}
+        </Text>
+      </View>
+    );
+  if (entry.id === "tennis")
+    return (
+      <View style={s.card}>
+        <Text style={s.label}>
+          {l("12 yaş finali · Ankara", "Under-12 final · Ankara")}
+        </Text>
+        <View style={s.row}>
+          {["4–6", "6–3", "10–8"].map((score, i) => (
+            <View
+              key={score}
+              style={{
+                flex: 1,
+                alignItems: "center",
+                backgroundColor: c.soft,
+                borderRadius: 12,
+                paddingVertical: 10,
+              }}
+            >
+              <Text style={s.meta}>
+                {i === 2 ? "Tie-break" : l(i + 1 + ". set", "Set " + (i + 1))}
+              </Text>
+              <Text style={s.heading}>{score}</Text>
+            </View>
+          ))}
+        </View>
+      </View>
+    );
+  return null;
+}
+
+async function samplePDF(entries: DemoStory[], title: string, tr: boolean) {
+  const web = Platform.OS === "web";
+  const tab = web ? window.open("", "_blank") : null;
+  if (web && !tab) throw Error("popup");
+  if (tab) tab.opener = null;
+  try {
+    const covers: Record<string, string> = {};
+    for (const entry of entries) {
+      const asset = Asset.fromModule(entry.photo);
+      if (!web) await asset.downloadAsync();
+      covers[entry.id] = asset.localUri ?? asset.uri;
+    }
+    const photos = await pdfPhotos(
+      entries.map((row) => row.id),
+      covers,
+      undefined,
+      entries.length,
+      1000,
+    );
+    const sample = tr ? "ÖRNEK" : "SAMPLE";
+    const html = exportHtml(
+      title,
+      "Deniz Kaya · " + sample,
+      0,
+      entries.map((r) => ({
+        ...r,
+        title: sample + " · " + r.title,
+        description: r.description + "\n\n“" + r.quote + "”",
+      })),
+      tr,
+      photos,
+    );
+    if (tab) {
+      tab.document.write(html);
+      tab.document.close();
+      await Promise.all(Array.from(tab.document.images, (img) => img.decode()));
+      tab.print();
+    } else if (await Sharing.isAvailableAsync()) {
+      const result = await Print.printToFileAsync({ html });
+      try {
+        await Sharing.shareAsync(result.uri, {
+          mimeType: "application/pdf",
+          UTI: "com.adobe.pdf",
+        });
+      } finally {
+        const file = new File(result.uri);
+        if (Platform.OS === "ios" && file.exists) file.delete();
+      }
+    } else await Print.printAsync({ html });
+  } catch (error) {
+    tab?.close();
+    throw error;
+  }
+}
+
+export function Demo({
+  tr,
+  back,
+  start,
+}: {
+  tr: boolean;
+  back: () => void;
+  start: () => void;
+}) {
+  const { c, s } = useDesign();
+  const l = (a: string, b: string) => (tr ? a : b);
+  const stories = useMemo(() => demoStories(tr), [tr]);
+  const [detail, show] = useState<DemoStory>();
+  const [album, preview] = useState(false);
+  const [picked, select] = useState(["robot", "exam", "tennis"]);
+  const [busy, wait] = useState(false);
+  const [failed, fail] = useState(false);
+  const selected = stories.filter((row) => picked.includes(row.id));
+  const title =
+    selected.length === stories.length
+      ? l("Çocukluk albümüm", "My childhood album")
+      : picked.includes("robot") && picked.includes("exam")
+        ? l("Okul başvurusu", "School application")
+        : l("Seçtiğim anılar", "My collection");
+  const images = stories.map((row) => row.photo);
+  function previous() {
+    if (album) preview(false);
+    else if (detail) show(undefined);
+    else back();
+    fail(false);
+  }
+  const edge = useEdgeBack(!busy, previous);
+  useEffect(() => {
+    if (Platform.OS === "web") return;
+    const listener = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (!busy) previous();
+      return true;
+    });
+    return () => listener.remove();
+  }, [album, detail, busy, back]);
+  function toggle(row: DemoStory) {
+    select((old) =>
+      old.includes(row.id)
+        ? old.filter((id) => id !== row.id)
+        : [...old, row.id],
+    );
+    fail(false);
+  }
+  function flag(row: DemoStory) {
+    const active = picked.includes(row.id);
+    return (
+      <Pressable
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: active }}
+        accessibilityLabel={
+          row.title + " · " + l("Portfolyoya ekle", "Include in portfolio")
+        }
+        onPress={() => toggle(row)}
+        style={{
+          width: 44,
+          height: 46,
+          justifyContent: "center",
+          alignItems: "center",
+        }}
+      >
+        <View
+          style={{
+            width: 30,
+            height: 30,
+            borderRadius: 15,
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: active ? c.action : c.soft,
+          }}
+        >
+          {active ? (
+            <Check color={c.onAction} size={18} />
+          ) : (
+            <Plus size={18} color={c.ink} />
+          )}
+        </View>
+      </Pressable>
+    );
+  }
+  function meta(row: DemoStory) {
+    return [displayDate(row.event_date, tr), displayGrade(row.grade, tr)].join(
+      " · ",
+    );
+  }
+  function story(row: DemoStory) {
+    return (
+      <View key={row.id} style={{ gap: 12 }}>
+        <StoryPhoto
+          uri={row.photo}
+          photos={album ? selected.map((x) => x.photo) : images}
+          label={row.title}
+        />
+        <Text style={[s.label, { color: c.accent }]}>
+          {row.topic}　·　{meta(row)}
+        </Text>
+        <Text style={s.title}>{row.title}</Text>
+        <Text style={s.body}>{row.description}</Text>
+        <View
+          style={{
+            borderLeftWidth: 3,
+            borderColor: c.action,
+            paddingLeft: 15,
+            marginVertical: 6,
+          }}
+        >
+          <Text style={[s.heading, { fontSize: 20, lineHeight: 27 }]}>
+            “{row.quote}”
+          </Text>
+          <Text style={s.meta}>Deniz</Text>
+        </View>
+        <Evidence entry={row} tr={tr} />
+        <View style={s.wrap}>
+          {row.tags.map((t) => (
+            <Text key={t} style={s.meta}>
+              #{t}
+            </Text>
+          ))}
+        </View>
+      </View>
+    );
+  }
+  function openBook() {
+    if (selected.length) preview(true);
+  }
+  const hero = stories.find((x) => x.id === "tennis")!;
+  return (
+    <SafeAreaView {...edge} style={{ flex: 1, backgroundColor: c.bg }}>
+      <View
+        style={{ flex: 1, width: "100%", alignSelf: "center", maxWidth: 580 }}
+      >
+        <View
+          style={[s.between, { paddingHorizontal: 12, paddingVertical: 4 }]}
+        >
+          <Pressable
+            accessibilityLabel={l("Geri", "Back")}
+            accessibilityRole="button"
+            onPress={previous}
+            disabled={busy}
+            style={{ padding: 11 }}
+          >
+            <ArrowLeft size={22} color={c.ink} />
+          </Pressable>
+          <Brand />
+          <Text
+            style={[
+              s.meta,
+              {
+                padding: 7,
+                borderRadius: 10,
+                overflow: "hidden",
+                backgroundColor: c.soft,
+              },
+            ]}
+          >
+            Demo
+          </Text>
+        </View>
+        <ScrollView
+          key={album ? "book" : (detail?.id ?? "home")}
+          contentContainerStyle={{
+            padding: 18,
+            paddingTop: 8,
+            gap: 16,
+            paddingBottom: 30,
+          }}
+        >
+          {album ? (
+            <>
+              <Text style={s.meta}>
+                {l("ÖRNEK PORTFOLYO", "SAMPLE PORTFOLIO")}
+              </Text>
+              <Text style={s.title}>{title}</Text>
+              <Text style={s.body}>
+                Deniz Kaya · {selected.length} {l("anı", "memories")}
+              </Text>
+              <Button
+                icon={FileDown}
+                text={
+                  busy
+                    ? l("Hazırlanıyor…", "Preparing…")
+                    : l("Örnek PDF oluştur", "Create sample PDF")
+                }
+                disabled={busy}
+                press={async () => {
+                  wait(true);
+                  fail(false);
+                  try {
+                    await samplePDF(selected, title, tr);
+                  } catch {
+                    fail(true);
+                  } finally {
+                    wait(false);
+                  }
+                }}
+              />
+              {failed && (
+                <Text accessibilityRole="alert" style={{ color: c.danger }}>
+                  {l(
+                    "PDF hazırlanamadı. Tekrar dene.",
+                    "Could not create the PDF. Try again.",
+                  )}
+                </Text>
+              )}
+              {selected.map((row) => (
+                <View
+                  key={row.id}
+                  style={{
+                    borderTopWidth: 1,
+                    borderColor: c.line,
+                    paddingTop: 18,
+                  }}
+                >
+                  {story(row)}
+                </View>
+              ))}
+              <Button
+                icon={ArrowLeft}
+                text={l("Seçime dön", "Back to selection")}
+                disabled={busy}
+                press={() => {
+                  preview(false);
+                  show(undefined);
+                  fail(false);
+                }}
+              />
+            </>
+          ) : detail ? (
+            <>
+              {story(detail)}
+              <View style={s.card}>
+                <Text style={s.label}>
+                  {l("Sen nasıl kullanabilirsin?", "Try this with your child")}
+                </Text>
+                <Text style={s.body}>{detail.note}</Text>
+              </View>
+              <Button
+                icon={picked.includes(detail.id) ? Check : Plus}
+                primary={!picked.includes(detail.id)}
+                text={
+                  picked.includes(detail.id)
+                    ? l("Portfolyodan çıkar", "Remove from portfolio")
+                    : l("Portfolyoya ekle", "Add to portfolio")
+                }
+                press={() => toggle(detail)}
+              />
+              <Button
+                icon={Book}
+                disabled={!selected.length}
+                text={
+                  l("Portfolyoyu gör", "View portfolio") +
+                  " · " +
+                  selected.length
+                }
+                press={openBook}
+              />
+              <Button
+                icon={ArrowRight}
+                text={l("Sonraki hikâye", "Next story")}
+                press={() =>
+                  show(stories[(stories.indexOf(detail) + 1) % stories.length])
+                }
+              />
+            </>
+          ) : (
+            <>
+              <Text accessibilityRole="header" style={s.title}>
+                {l("Örnek Kullanım Senaryoları", "Explore sample stories")}
+              </Text>
+              <Text style={s.body}>
+                {l(
+                  "Deniz’in ilk bisiklet turundan robotik turnuvasına uzanan hikâyesini keşfet.",
+                  "Follow Deniz from his first bike ride to a robotics competition.",
+                )}
+              </Text>
+              {selected.length > 0 && (
+                <Button
+                  icon={Book}
+                  text={
+                    title + " · " + selected.length + l(" anı", " memories")
+                  }
+                  press={openBook}
+                />
+              )}
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => show(hero)}
+                style={{ gap: 10 }}
+              >
+                <View>
+                  <Image
+                    source={hero.photo}
+                    style={{
+                      width: "100%",
+                      aspectRatio: 1.56,
+                      borderRadius: 18,
+                    }}
+                  />
+                  <Text
+                    style={[
+                      s.label,
+                      {
+                        position: "absolute",
+                        top: 12,
+                        left: 12,
+                        backgroundColor: "#102237CA",
+                        color: "white",
+                        padding: 9,
+                        borderRadius: 12,
+                        overflow: "hidden",
+                      },
+                    ]}
+                  >
+                    {l("Spor · 12 yaş", "Sport · Age 12")}
+                  </Text>
+                </View>
+                <View style={s.between}>
+                  <Text style={[s.heading, { flex: 1 }]}>{hero.title}</Text>
+                  <ArrowRight size={23} color={c.accent} />
+                </View>
+                <Text style={s.meta}>
+                  {l(
+                    "İlk seti kaybetti. Sonra defterindeki tek cümleyi hatırladı.",
+                    "He lost the first set. Then he remembered one line from his notebook.",
+                  )}
+                </Text>
+              </Pressable>
+              <View
+                style={[
+                  s.between,
+                  { borderTopColor: c.line, borderTopWidth: 1, paddingTop: 16 },
+                ]}
+              >
+                <Text style={[s.heading, { flex: 1 }]}>
+                  {l("Deniz’in hikâyesi", "Deniz’s story")}
+                </Text>
+                <Text style={s.meta}>2017 – 2026</Text>
+              </View>
+              <Text style={s.meta}>
+                {l(
+                  "Hikâyeleri aç veya + ile portfolyoya ekle.",
+                  "Open a story or tap + to add it.",
+                )}
+              </Text>
+              {stories.map((row) => (
+                <View
+                  key={row.id}
+                  style={[
+                    s.row,
+                    {
+                      borderBottomWidth: 1,
+                      borderBottomColor: c.line,
+                      paddingBottom: 10,
+                    },
+                  ]}
+                >
+                  <Pressable
+                    accessibilityRole="button"
+                    style={[s.row, { flex: 1, gap: 12 }]}
+                    onPress={() => show(row)}
+                  >
+                    <Image
+                      source={row.photo}
+                      style={{ width: 81, height: 81, borderRadius: 13 }}
+                    />
+                    <View style={{ flex: 1, gap: 4 }}>
+                      <Text style={s.meta}>
+                        {row.school_year} · {row.topic}
+                      </Text>
+                      <Text style={[s.label, { fontSize: 16 }]}>
+                        {row.title}
+                      </Text>
+                    </View>
+                  </Pressable>
+                  {flag(row)}
+                </View>
+              ))}
+              <View style={s.wrap}>
+                <Button
+                  text={l("Okul başvurusu", "School application")}
+                  press={() => select(["robot", "exam", "tennis"])}
+                />
+                <Button
+                  text={l("Aile albümü", "Family album")}
+                  press={() => select(stories.map((x) => x.id))}
+                />
+              </View>
+              {selected.length ? (
+                <>
+                  <PortfolioCard
+                    title={title}
+                    image={selected[0].photo}
+                    meta={
+                      "Deniz Kaya · " + selected.length + l(" anı", " memories")
+                    }
+                    description=""
+                    onOpen={openBook}
+                  />
+                  <Button
+                    icon={Book}
+                    text={l("Portfolyoyu incele", "Explore portfolio")}
+                    press={openBook}
+                  />
+                </>
+              ) : (
+                <Text style={s.body}>
+                  {l(
+                    "Portfolyo için en az bir anı seç.",
+                    "Pick a memory to build your portfolio.",
+                  )}
+                </Text>
+              )}
+              <Text style={s.meta}>
+                {l(
+                  "Bu aile ve belgeler kurgusaldır. Seçimlerin demodan çıkınca silinir.",
+                  "This family and the documents are fictional. Your selections reset when you leave.",
+                )}
+              </Text>
+            </>
+          )}
+        </ScrollView>
+        <View
+          style={{
+            paddingHorizontal: 16,
+            paddingVertical: 10,
+            borderTopWidth: 1,
+            borderColor: c.line,
+            backgroundColor: c.bg,
+          }}
+        >
           <Button
-            text={l("Anahtarı çevir", "Toggle switch")}
-            press={() => set(1 - step)}
+            primary
+            icon={ArrowRight}
+            disabled={busy}
+            text={l(
+              "Sen de Hemen Çocuğunun Anılarını Ekle",
+              "Start adding your child’s memories",
+            )}
+            press={start}
           />
-        </>
-      )}
-    </View>
+        </View>
+      </View>
+    </SafeAreaView>
   );
 }
