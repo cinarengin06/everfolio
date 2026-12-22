@@ -1,36 +1,15 @@
-import { useEffect, useMemo, useState } from "react";
-import {
-  BackHandler,
-  Image,
-  Platform,
-  Pressable,
-  ScrollView,
-  Text,
-  View,
-} from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import ThumbsUp from "lucide-react-native/icons/thumbs-up";
+import ThumbsDown from "lucide-react-native/icons/thumbs-down";
+import { useState } from "react";
+import { Image, Pressable, Text, View, TextInput } from "react-native";
 import ArrowLeft from "lucide-react-native/icons/arrow-left";
-import ArrowRight from "lucide-react-native/icons/arrow-right";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
-import Book from "lucide-react-native/icons/book-open";
-import Check from "lucide-react-native/icons/check";
-import Plus from "lucide-react-native/icons/plus";
 import Award from "lucide-react-native/icons/award";
-import FileDown from "lucide-react-native/icons/file-down";
-import { Asset } from "expo-asset";
-import * as Print from "expo-print";
-import * as Sharing from "expo-sharing";
-import { File } from "expo-file-system";
-import { demoStories, type DemoStory } from "./demoStories";
+import type { DemoStory } from "./demoStories";
 import { StoryPhoto } from "./Media";
 import { PortfolioCard } from "./PortfolioLibrary";
-import { useEdgeBack } from "./edgeBack";
 import { displayDate } from "./timeline";
-import { displayGrade } from "./grade";
-import { Brand, Button, useDesign, tokens } from "./design";
-import { pdfPhotos } from "./pdfPhotos";
-import { exportHtml } from "./exportHtml";
-
+import { Button, useDesign, tokens } from "./design";
 export function DemoEntry({
   tr,
   open,
@@ -76,7 +55,7 @@ export function DemoEntry({
   );
 }
 
-function Evidence({ entry, tr }: { entry: DemoStory; tr: boolean }) {
+export function Evidence({ entry, tr }: { entry: DemoStory; tr: boolean }) {
   const { s, c } = useDesign();
   const l = (a: string, b: string) => (tr ? a : b);
   if (entry.id === "robot")
@@ -179,507 +158,218 @@ function Evidence({ entry, tr }: { entry: DemoStory; tr: boolean }) {
   return null;
 }
 
-async function samplePDF(entries: DemoStory[], title: string, tr: boolean) {
-  const web = Platform.OS === "web";
-  const tab = web ? window.open("", "_blank") : null;
-  if (web && !tab) throw Error("popup");
-  if (tab) tab.opener = null;
-  try {
-    const covers: Record<string, string> = {};
-    for (const entry of entries) {
-      const asset = Asset.fromModule(entry.photo);
-      if (!web) await asset.downloadAsync();
-      covers[entry.id] = asset.localUri ?? asset.uri;
-    }
-    const photos = await pdfPhotos(
-      entries.map((row) => row.id),
-      covers,
-      undefined,
-      entries.length,
-      1000,
-    );
-    const sample = tr ? "ÖRNEK" : "SAMPLE";
-    const html = exportHtml(
-      title,
-      "Deniz Kaya · " + sample,
-      0,
-      entries.map((r) => ({
-        ...r,
-        title: sample + " · " + r.title,
-        description: r.description + "\n\n“" + r.quote + "”",
-      })),
-      tr,
-      photos,
-    );
-    if (tab) {
-      tab.document.write(html);
-      tab.document.close();
-      await Promise.all(Array.from(tab.document.images, (img) => img.decode()));
-      tab.print();
-    } else if (await Sharing.isAvailableAsync()) {
-      const result = await Print.printToFileAsync({ html });
-      try {
-        await Sharing.shareAsync(result.uri, {
-          mimeType: "application/pdf",
-          UTI: "com.adobe.pdf",
-        });
-      } finally {
-        const file = new File(result.uri);
-        if (Platform.OS === "ios" && file.exists) file.delete();
-      }
-    } else await Print.printAsync({ html });
-  } catch (error) {
-    tab?.close();
-    throw error;
-  }
-}
-
-export function Demo({
+type Page = Pick<
+  DemoStory,
+  "id" | "photo" | "title" | "description" | "event_date"
+>;
+export type DemoBook = {
+  title: string;
+  author: string;
+  description: string;
+  rows: Page[];
+};
+export function DemoBooks({
   tr,
-  back,
-  start,
+  stories,
+  shared,
+  open,
 }: {
   tr: boolean;
-  back: () => void;
-  start: () => void;
+  stories: DemoStory[];
+  shared: boolean;
+  open: (book: DemoBook) => void;
 }) {
-  const { c, s } = useDesign();
+  const { s, c } = useDesign();
+  const [query, setQuery] = useState("");
   const l = (a: string, b: string) => (tr ? a : b);
-  const stories = useMemo(() => demoStories(tr), [tr]);
-  const [detail, show] = useState<DemoStory>();
-  const [album, preview] = useState(false);
-  const [picked, select] = useState(["robot", "exam", "tennis"]);
-  const [busy, wait] = useState(false);
-  const [failed, fail] = useState(false);
-  const selected = stories.filter((row) => picked.includes(row.id));
-  const title =
-    selected.length === stories.length
-      ? l("Çocukluk albümüm", "My childhood album")
-      : picked.includes("robot") && picked.includes("exam")
-        ? l("Okul başvurusu", "School application")
-        : l("Seçtiğim anılar", "My collection");
-  const images = stories.map((row) => row.photo);
-  function previous() {
-    if (album) preview(false);
-    else if (detail) show(undefined);
-    else back();
-    fail(false);
-  }
-  const edge = useEdgeBack(!busy, previous);
-  useEffect(() => {
-    if (Platform.OS === "web") return;
-    const listener = BackHandler.addEventListener("hardwareBackPress", () => {
-      if (!busy) previous();
-      return true;
-    });
-    return () => listener.remove();
-  }, [album, detail, busy, back]);
-  function toggle(row: DemoStory) {
-    select((old) =>
-      old.includes(row.id)
-        ? old.filter((id) => id !== row.id)
-        : [...old, row.id],
-    );
-    fail(false);
-  }
-  function flag(row: DemoStory) {
-    const active = picked.includes(row.id);
-    return (
-      <Pressable
-        accessibilityRole="checkbox"
-        accessibilityState={{ checked: active }}
-        accessibilityLabel={
-          row.title + " · " + l("Portfolyoya ekle", "Include in portfolio")
-        }
-        onPress={() => toggle(row)}
-        style={{
-          width: 44,
-          height: 46,
-          justifyContent: "center",
-          alignItems: "center",
-        }}
-      >
-        <View
-          style={{
-            width: 30,
-            height: 30,
-            borderRadius: 15,
-            alignItems: "center",
-            justifyContent: "center",
-            backgroundColor: active ? c.action : c.soft,
-          }}
-        >
-          {active ? (
-            <Check color={c.onAction} size={18} />
-          ) : (
-            <Plus size={18} color={c.ink} />
-          )}
-        </View>
-      </Pressable>
-    );
-  }
-  function meta(row: DemoStory) {
-    return [displayDate(row.event_date, tr), displayGrade(row.grade, tr)].join(
-      " · ",
-    );
-  }
-  function story(row: DemoStory) {
-    return (
-      <View key={row.id} style={{ gap: 12 }}>
-        <StoryPhoto
-          uri={row.photo}
-          photos={album ? selected.map((x) => x.photo) : images}
-          label={row.title}
-        />
-        <Text style={[s.label, { color: c.accent }]}>
-          {row.topic}　·　{meta(row)}
-        </Text>
-        <Text style={s.title}>{row.title}</Text>
-        <Text style={s.body}>{row.description}</Text>
-        <View
-          style={{
-            borderLeftWidth: 3,
-            borderColor: c.action,
-            paddingLeft: 15,
-            marginVertical: 6,
-          }}
-        >
-          <Text style={[s.heading, { fontSize: 20, lineHeight: 27 }]}>
-            “{row.quote}”
-          </Text>
-          <Text style={s.meta}>Deniz</Text>
-        </View>
-        <Evidence entry={row} tr={tr} />
-        <View style={s.wrap}>
-          {row.tags.map((t) => (
-            <Text key={t} style={s.meta}>
-              #{t}
-            </Text>
-          ))}
-        </View>
-      </View>
-    );
-  }
-  function openBook() {
-    if (selected.length) preview(true);
-  }
-  const hero = stories.find((x) => x.id === "tennis")!;
+  const own = (title: string, description: string, ids: string[]) => ({
+    title,
+    description,
+    author: l("Deniz Kaya · 8. sınıf", "Deniz Kaya · Grade 8"),
+    rows: ids.flatMap((id) => stories.filter((x) => x.id === id)),
+  });
+  const books: DemoBook[] = shared
+    ? [
+        {
+          author: l("Ada Demir · 7. sınıf", "Ada Demir · Grade 7"),
+          title: l("Bilim günlüğüm", "My science journal"),
+          description: l(
+            "Bir devre tahtasından ilk robotuma.",
+            "From a circuit board to my first robot.",
+          ),
+          rows: [
+            {
+              id: "circuit",
+              photo: require("./demo-photos/2.jpg"),
+              event_date: "2025-11-02",
+              title: l("İlk devrem", "My first circuit"),
+              description: l(
+                "LED yanmayınca pilin bittiğini sandım. Meğer iki kabloyu ters bağlamışım.",
+                "I thought the battery was flat. I had switched the wires.",
+              ),
+            },
+            {
+              id: "bot",
+              photo: require("./demo-photos/17.jpg"),
+              event_date: "2026-04-12",
+              title: l("Robotik sergisi", "Robotics exhibition"),
+              description: l(
+                "Okul sergisinde sensörlerin nasıl çalıştığını küçük sınıflara anlattım.",
+                "I showed younger students how sensors work at our school exhibition.",
+              ),
+            },
+          ],
+        },
+        {
+          author: l("Ege Yılmaz · 5. sınıf", "Ege Yılmaz · Grade 5"),
+          title: l("Ormanın renkleri", "Colours of the forest"),
+          description: l(
+            "Doğa kulübüyle tuttuğum resimli günlük.",
+            "An illustrated diary from our nature club.",
+          ),
+          rows: [
+            {
+              id: "forest",
+              photo: require("./demo-photos/12.jpg"),
+              event_date: "2026-05-16",
+              title: l("Yeşilin kaç tonu var?", "How many shades of green?"),
+              description: l(
+                "Aynı patikada yedi farklı yeşil buldum.",
+                "I spotted seven shades of green on one trail.",
+              ),
+            },
+            {
+              id: "art",
+              photo: require("./demo-photos/3.jpg"),
+              event_date: "2026-05-17",
+              title: l("Kendi paletim", "My own palette"),
+              description: l(
+                "Sarıyla maviyi farklı oranlarda karıştırıp dünkü renkleri bulmaya çalıştım.",
+                "I mixed yellow and blue to recreate yesterday’s colours.",
+              ),
+            },
+          ],
+        },
+        own(
+          l("Korttan sahneye", "From court to stage"),
+          l(
+            "Heyecanımı yönetmeyi öğrendiğim iki gün.",
+            "Two days that taught me to handle nerves.",
+          ),
+          ["tennis", "music"],
+        ),
+      ]
+    : [
+        own(
+          l("Okul başvurum", "My school application"),
+          l(
+            "Robotik takımındaki görevim, matematikte ilerleyişim ve tenis turnuvam.",
+            "Robotics, progress in maths and my tennis tournament.",
+          ),
+          ["robot", "exam", "tennis"],
+        ),
+        own(
+          l("Çocukluk albümüm", "My childhood album"),
+          l(
+            "İlk bisiklet turundan bugüne ailece sakladığımız anılar.",
+            "Family memories since my first bike ride.",
+          ),
+          stories.map((x) => x.id).reverse(),
+        ),
+        own(
+          l("STEM projelerim", "My STEM projects"),
+          l(
+            "Bahçede başlayan merakım robotik atölyesine taşındı.",
+            "From the garden to the robotics workshop.",
+          ),
+          ["nature", "robot"],
+        ),
+      ];
+  const matches = books.filter(
+    (x) =>
+      !shared ||
+      (x.title + " " + x.author)
+        .toLocaleLowerCase(tr ? "tr" : "en")
+        .includes(query.trim().toLocaleLowerCase(tr ? "tr" : "en")),
+  );
   return (
-    <SafeAreaView {...edge} style={{ flex: 1, backgroundColor: c.bg }}>
-      <View
-        style={{ flex: 1, width: "100%", alignSelf: "center", maxWidth: 580 }}
-      >
-        <View
-          style={[s.between, { paddingHorizontal: 12, paddingVertical: 4 }]}
-        >
-          <Pressable
-            accessibilityLabel={l("Geri", "Back")}
-            accessibilityRole="button"
-            onPress={previous}
-            disabled={busy}
-            style={{ padding: 11 }}
-          >
-            <ArrowLeft size={22} color={c.ink} />
-          </Pressable>
-          <Brand />
-          <Text
-            style={[
-              s.meta,
-              {
-                padding: 7,
-                borderRadius: 10,
-                overflow: "hidden",
-                backgroundColor: c.soft,
-              },
-            ]}
-          >
-            Demo
-          </Text>
-        </View>
-        <ScrollView
-          key={album ? "book" : (detail?.id ?? "home")}
-          contentContainerStyle={{
-            padding: 18,
-            paddingTop: 8,
-            gap: 16,
-            paddingBottom: 30,
-          }}
-        >
-          {album ? (
-            <>
-              <Text style={s.meta}>
-                {l("ÖRNEK PORTFOLYO", "SAMPLE PORTFOLIO")}
-              </Text>
-              <Text style={s.title}>{title}</Text>
-              <Text style={s.body}>
-                Deniz Kaya · {selected.length} {l("anı", "memories")}
-              </Text>
-              <Button
-                icon={FileDown}
-                text={
-                  busy
-                    ? l("Hazırlanıyor…", "Preparing…")
-                    : l("Örnek PDF oluştur", "Create sample PDF")
-                }
-                disabled={busy}
-                press={async () => {
-                  wait(true);
-                  fail(false);
-                  try {
-                    await samplePDF(selected, title, tr);
-                  } catch {
-                    fail(true);
-                  } finally {
-                    wait(false);
-                  }
-                }}
-              />
-              {failed && (
-                <Text accessibilityRole="alert" style={{ color: c.danger }}>
-                  {l(
-                    "PDF hazırlanamadı. Tekrar dene.",
-                    "Could not create the PDF. Try again.",
-                  )}
-                </Text>
-              )}
-              {selected.map((row) => (
-                <View
-                  key={row.id}
-                  style={{
-                    borderTopWidth: 1,
-                    borderColor: c.line,
-                    paddingTop: 18,
-                  }}
-                >
-                  {story(row)}
-                </View>
-              ))}
-              <Button
-                icon={ArrowLeft}
-                text={l("Seçime dön", "Back to selection")}
-                disabled={busy}
-                press={() => {
-                  preview(false);
-                  show(undefined);
-                  fail(false);
-                }}
-              />
-            </>
-          ) : detail ? (
-            <>
-              {story(detail)}
-              <View style={s.card}>
-                <Text style={s.label}>
-                  {l("Sen nasıl kullanabilirsin?", "Try this with your child")}
-                </Text>
-                <Text style={s.body}>{detail.note}</Text>
-              </View>
-              <Button
-                icon={picked.includes(detail.id) ? Check : Plus}
-                primary={!picked.includes(detail.id)}
-                text={
-                  picked.includes(detail.id)
-                    ? l("Portfolyodan çıkar", "Remove from portfolio")
-                    : l("Portfolyoya ekle", "Add to portfolio")
-                }
-                press={() => toggle(detail)}
-              />
-              <Button
-                icon={Book}
-                disabled={!selected.length}
-                text={
-                  l("Portfolyoyu gör", "View portfolio") +
-                  " · " +
-                  selected.length
-                }
-                press={openBook}
-              />
-              <Button
-                icon={ArrowRight}
-                text={l("Sonraki hikâye", "Next story")}
-                press={() =>
-                  show(stories[(stories.indexOf(detail) + 1) % stories.length])
-                }
-              />
-            </>
-          ) : (
-            <>
-              <Text accessibilityRole="header" style={s.title}>
-                {l("Örnek Kullanım Senaryoları", "Explore sample stories")}
-              </Text>
-              <Text style={s.body}>
-                {l(
-                  "Deniz’in ilk bisiklet turundan robotik turnuvasına uzanan hikâyesini keşfet.",
-                  "Follow Deniz from his first bike ride to a robotics competition.",
-                )}
-              </Text>
-              {selected.length > 0 && (
-                <Button
-                  icon={Book}
-                  text={
-                    title + " · " + selected.length + l(" anı", " memories")
-                  }
-                  press={openBook}
-                />
-              )}
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => show(hero)}
-                style={{ gap: 10 }}
-              >
-                <View>
-                  <Image
-                    source={hero.photo}
-                    style={{
-                      width: "100%",
-                      aspectRatio: 1.56,
-                      borderRadius: 18,
-                    }}
-                  />
-                  <Text
-                    style={[
-                      s.label,
-                      {
-                        position: "absolute",
-                        top: 12,
-                        left: 12,
-                        backgroundColor: "#102237CA",
-                        color: "white",
-                        padding: 9,
-                        borderRadius: 12,
-                        overflow: "hidden",
-                      },
-                    ]}
-                  >
-                    {l("Spor · 12 yaş", "Sport · Age 12")}
-                  </Text>
-                </View>
-                <View style={s.between}>
-                  <Text style={[s.heading, { flex: 1 }]}>{hero.title}</Text>
-                  <ArrowRight size={23} color={c.accent} />
-                </View>
-                <Text style={s.meta}>
-                  {l(
-                    "İlk seti kaybetti. Sonra defterindeki tek cümleyi hatırladı.",
-                    "He lost the first set. Then he remembered one line from his notebook.",
-                  )}
-                </Text>
-              </Pressable>
-              <View
-                style={[
-                  s.between,
-                  { borderTopColor: c.line, borderTopWidth: 1, paddingTop: 16 },
-                ]}
-              >
-                <Text style={[s.heading, { flex: 1 }]}>
-                  {l("Deniz’in hikâyesi", "Deniz’s story")}
-                </Text>
-                <Text style={s.meta}>2017 – 2026</Text>
-              </View>
-              <Text style={s.meta}>
-                {l(
-                  "Hikâyeleri aç veya + ile portfolyoya ekle.",
-                  "Open a story or tap + to add it.",
-                )}
-              </Text>
-              {stories.map((row) => (
-                <View
-                  key={row.id}
-                  style={[
-                    s.row,
-                    {
-                      borderBottomWidth: 1,
-                      borderBottomColor: c.line,
-                      paddingBottom: 10,
-                    },
-                  ]}
-                >
-                  <Pressable
-                    accessibilityRole="button"
-                    style={[s.row, { flex: 1, gap: 12 }]}
-                    onPress={() => show(row)}
-                  >
-                    <Image
-                      source={row.photo}
-                      style={{ width: 81, height: 81, borderRadius: 13 }}
-                    />
-                    <View style={{ flex: 1, gap: 4 }}>
-                      <Text style={s.meta}>
-                        {row.school_year} · {row.topic}
-                      </Text>
-                      <Text style={[s.label, { fontSize: 16 }]}>
-                        {row.title}
-                      </Text>
-                    </View>
-                  </Pressable>
-                  {flag(row)}
-                </View>
-              ))}
-              <View style={s.wrap}>
-                <Button
-                  text={l("Okul başvurusu", "School application")}
-                  press={() => select(["robot", "exam", "tennis"])}
-                />
-                <Button
-                  text={l("Aile albümü", "Family album")}
-                  press={() => select(stories.map((x) => x.id))}
-                />
-              </View>
-              {selected.length ? (
-                <>
-                  <PortfolioCard
-                    title={title}
-                    image={selected[0].photo}
-                    meta={
-                      "Deniz Kaya · " + selected.length + l(" anı", " memories")
-                    }
-                    description=""
-                    onOpen={openBook}
-                  />
-                  <Button
-                    icon={Book}
-                    text={l("Portfolyoyu incele", "Explore portfolio")}
-                    press={openBook}
-                  />
-                </>
-              ) : (
-                <Text style={s.body}>
-                  {l(
-                    "Portfolyo için en az bir anı seç.",
-                    "Pick a memory to build your portfolio.",
-                  )}
-                </Text>
-              )}
-              <Text style={s.meta}>
-                {l(
-                  "Bu aile ve belgeler kurgusaldır. Seçimlerin demodan çıkınca silinir.",
-                  "This family and the documents are fictional. Your selections reset when you leave.",
-                )}
-              </Text>
-            </>
-          )}
-        </ScrollView>
-        <View
-          style={{
-            paddingHorizontal: 16,
-            paddingVertical: 10,
-            borderTopWidth: 1,
-            borderColor: c.line,
-            backgroundColor: c.bg,
-          }}
-        >
-          <Button
-            primary
-            icon={ArrowRight}
-            disabled={busy}
-            text={l(
-              "Sen de Hemen Çocuğunun Anılarını Ekle",
-              "Start adding your child’s memories",
-            )}
-            press={start}
+    <View style={s.stack}>
+      {shared && (
+        <TextInput
+          value={query}
+          onChangeText={setQuery}
+          placeholder={l("Başlık veya isim ara", "Search title or name")}
+          placeholderTextColor={c.sub}
+          style={[
+            s.body,
+            { backgroundColor: c.card, borderRadius: 14, padding: 12 },
+          ]}
+        />
+      )}
+      {!matches.length && (
+        <Text style={s.body}>{l("Sonuç bulunamadı.", "No results.")}</Text>
+      )}
+      {matches.map((book) => (
+        <View key={book.title} style={s.card}>
+          <PortfolioCard
+            title={book.title}
+            theme={books.indexOf(book) % 3}
+            meta={book.rows.length + l(" anı", " memories")}
+            description={
+              (shared
+                ? l("Öğrenci: ", "Student: ") + book.author + "\n\n"
+                : "") + book.description
+            }
+            image={book.rows[0].photo}
+            onOpen={() => open(book)}
           />
+          {shared && (
+            <View style={s.row}>
+              <ThumbsUp size={18} color={c.accent} />
+              <Text style={s.label}>{[32, 18, 24][books.indexOf(book)]}</Text>
+              <ThumbsDown size={18} color={c.sub} />
+              <Text style={s.meta}>0</Text>
+              <Text style={[s.meta, { flex: 1, textAlign: "right" }]}>
+                {l("Örnek paylaşım", "Sample post")}
+              </Text>
+            </View>
+          )}
         </View>
-      </View>
-    </SafeAreaView>
+      ))}
+    </View>
+  );
+}
+export function DemoReading({
+  book,
+  tr,
+  close,
+}: {
+  book: DemoBook;
+  tr: boolean;
+  close: () => void;
+}) {
+  const { s } = useDesign();
+  return (
+    <View style={s.stack}>
+      <Button
+        icon={ArrowLeft}
+        text={tr ? "Portfolyom" : "My Portfolio"}
+        press={close}
+      />
+      <Text style={s.title}>{book.title}</Text>
+      <Text style={s.meta}>{book.author}</Text>
+      {book.rows.map((row) => (
+        <View key={row.id} style={s.card}>
+          <StoryPhoto
+            uri={row.photo}
+            photos={book.rows.map((x) => x.photo)}
+            label={row.title}
+          />
+          <Text style={s.meta}>{displayDate(row.event_date, tr)}</Text>
+          <Text style={s.heading}>{row.title}</Text>
+          <Text style={s.body}>{row.description}</Text>
+        </View>
+      ))}
+    </View>
   );
 }

@@ -1,3 +1,7 @@
+import { DemoBooks, DemoReading, Evidence, type DemoBook } from "./Demo";
+import { demoStories } from "./demoStories";
+import { PortfolioTabs } from "./PortfolioLibrary";
+
 import { PhotoViewer } from "./PhotoViewer";
 import { ProfileGroup, ProfileRow } from "./ProfileMenu";
 import LogOut from "lucide-react-native/icons/log-out";
@@ -44,6 +48,7 @@ import {
   Linking,
   Modal,
   AppState,
+  BackHandler,
   Platform,
   Image,
 } from "react-native";
@@ -167,6 +172,7 @@ type Props = {
   db: SupabaseClient<Database> | null;
   students: Student[];
   saveProfile?: (values: ProfileFields, student?: Student) => Promise<Student>;
+  demoStart?: () => void;
   writable: boolean;
   uid: string;
   exit: () => void;
@@ -179,7 +185,8 @@ export function Portfolio({
   db,
   students: supplied,
   saveProfile,
-  writable,
+  demoStart,
+  writable: allowWrite,
   uid,
   exit,
   children,
@@ -190,6 +197,14 @@ export function Portfolio({
   const { i18n, t } = useTranslation(),
     tr = i18n.language === "tr";
   const l = (a: string, b: string) => (tr ? a : b);
+  const demo = !!demoStart;
+  const writable = allowWrite && !demo;
+  const samples = demo ? demoStories(tr).reverse() : [];
+  const [book, readBook] = useState<DemoBook>();
+  function closeBook() {
+    readBook(undefined);
+    top();
+  }
   const [local, setLocal] = useState(supplied);
   const students = db ? supplied : local;
   const theme = useTheme();
@@ -241,7 +256,7 @@ export function Portfolio({
     : ["Home", "Timeline", "Add", "My Portfolio", "Profile"];
   const { width: screenWidth } = useWindowDimensions();
   const icons = [House, BookOpen, Plus, Layers, CircleUserRound];
-  const all = data;
+  const all = demo ? samples : data;
   const complete = all.filter(
     (x) => x.student_id === id && !removed.includes(x.id),
   );
@@ -258,14 +273,16 @@ export function Portfolio({
   } = useCovers(db, complete.map((x) => x.id).join(","), refresh);
   const photos: Record<string, string | number> = db
     ? remoteCovers
-    : {
-        ...Object.fromEntries(
-          Object.entries(localFiles).flatMap(([id, items]) => {
-            const pic = items.find((f) => f.mime.startsWith("image/"));
-            return pic ? [[id, pic.uri] as const] : [];
-          }),
-        ),
-      };
+    : demo
+      ? Object.fromEntries(samples.map((row) => [row.id, row.photo]))
+      : {
+          ...Object.fromEntries(
+            Object.entries(localFiles).flatMap(([id, items]) => {
+              const pic = items.find((f) => f.mime.startsWith("image/"));
+              return pic ? [[id, pic.uri] as const] : [];
+            }),
+          ),
+        };
   const videos: Record<string, string[]> = db
     ? remoteVideos
     : Object.fromEntries(
@@ -367,6 +384,8 @@ export function Portfolio({
     byGrade("");
   }
   function go(n: number) {
+    if (demo && n === 2) return;
+    readBook(undefined);
     setProfile(null);
     open("");
     if (n === 2) retain(true);
@@ -692,9 +711,21 @@ export function Portfolio({
   };
   const memoryDetail = !!item && tab !== 2 && tab !== 4;
   const edgeBack = useEdgeBack(
-    !sheet && (memoryDetail || (tab === 3 && builder && portfolioPreview)),
-    () => (memoryDetail ? open("") : build(false)),
+    !sheet &&
+      (!!book || memoryDetail || (tab === 3 && builder && portfolioPreview)),
+    () => (book ? closeBook() : memoryDetail ? open("") : build(false)),
   );
+  useEffect(() => {
+    if (!demo || Platform.OS === "web") return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (book) closeBook();
+      else if (memoryDetail) open("");
+      else if (tab !== 0) go(0);
+      else exit();
+      return true;
+    });
+    return () => sub.remove();
+  });
   return (
     <SafeAreaView {...edgeBack} style={{ flex: 1, backgroundColor: c.bg }}>
       <ScrollView
@@ -738,7 +769,12 @@ export function Portfolio({
                 }}
                 onPress={() => go(4)}
               >
-                {current?.photo_jpeg ? (
+                {demo ? (
+                  <Image
+                    source={require("../assets/demo/exam.png")}
+                    style={{ width: 36, height: 36, borderRadius: 18 }}
+                  />
+                ) : current?.photo_jpeg ? (
                   <Image
                     source={{
                       uri: "data:image/jpeg;base64," + current.photo_jpeg,
@@ -808,8 +844,8 @@ export function Portfolio({
               {!db && (
                 <Text style={s.body}>
                   {l(
-                    "Örnek öğrenci profilleri. Demodaki değişiklikler oturum sonunda silinir.",
-                    "Sample profiles. Demo changes expire with this session.",
+                    "Örnek profil · Bu hesabı yalnızca görüntüleyebilirsin.",
+                    "Sample profile · Read only.",
                   )}
                 </Text>
               )}
@@ -846,7 +882,16 @@ export function Portfolio({
                               go(0);
                             }}
                           >
-                            {x.photo_jpeg ? (
+                            {demo ? (
+                              <Image
+                                source={require("../assets/demo/exam.png")}
+                                style={{
+                                  width: 54,
+                                  height: 54,
+                                  borderRadius: 27,
+                                }}
+                              />
+                            ) : x.photo_jpeg ? (
                               <Image
                                 source={{
                                   uri: "data:image/jpeg;base64," + x.photo_jpeg,
@@ -946,7 +991,7 @@ export function Portfolio({
                   )}
                 </ProfileGroup>
               )}
-              {current && (
+              {!demo && current && (
                 <ProfileGroup>
                   {collection("profile")}
                   {db && current && !!complete.length && !state && (
@@ -971,7 +1016,7 @@ export function Portfolio({
                 </Modal>
               )}
 
-              {current && (
+              {!demo && current && (
                 <>
                   <ProfileGroup>
                     <View
@@ -1198,56 +1243,67 @@ export function Portfolio({
                   <Text style={[s.meta, { flex: 1 }]}>{item.link}</Text>
                 </Pressable>
               )}
-              <EntryActions>
-                <MemoryHeart
-                  key={item.id}
-                  storageKey={favoriteKey(uid, item.id)}
-                  tr={tr}
-                />
-                {writable && (
-                  <EntryAction
-                    icon={Pencil}
-                    tone={4}
-                    label={l("Düzenle", "Edit")}
-                    run={() => {
-                      editing(item);
-                      setPage(2);
-                      top();
-                    }}
+              {demo ? (
+                samples
+                  .filter((x) => x.id === item.id)
+                  .map((row) => (
+                    <View key={row.id} style={s.stack}>
+                      <Text style={s.heading}>“{row.quote}”</Text>
+                      <Evidence entry={row} tr={tr} />
+                    </View>
+                  ))
+              ) : (
+                <EntryActions>
+                  <MemoryHeart
+                    key={item.id}
+                    storageKey={favoriteKey(uid, item.id)}
+                    tr={tr}
                   />
-                )}
-                <PrintMemory
-                  key={"print-" + item.id}
-                  item={item}
-                  name={current.display_name}
-                  db={db}
-                  cover={photos[item.id]}
-                  tr={tr}
-                  localPhotos={localFiles[item.id]
-                    ?.filter((file) => file.mime.startsWith("image/"))
-                    .map((file) => file.uri)}
-                  reportError={setPrintProblem}
-                />
-                <ShareMemory
-                  videos={videos}
-                  key={"share-" + item.id}
-                  db={db}
-                  item={item}
-                  tr={tr}
-                  local={localFiles[item.id]}
-                  cover={photos[item.id]}
-                  reportError={setShareProblem}
-                />
-                {writable && (owner || uid === item.created_by) && (
-                  <EntryAction
-                    icon={Trash2}
-                    danger
-                    label={l("Sil", "Delete")}
-                    hint={l("Anıyı sil", "Delete memory")}
-                    run={() => present("remove")}
+                  {writable && (
+                    <EntryAction
+                      icon={Pencil}
+                      tone={4}
+                      label={l("Düzenle", "Edit")}
+                      run={() => {
+                        editing(item);
+                        setPage(2);
+                        top();
+                      }}
+                    />
+                  )}
+                  <PrintMemory
+                    key={"print-" + item.id}
+                    item={item}
+                    name={current.display_name}
+                    db={db}
+                    cover={photos[item.id]}
+                    tr={tr}
+                    localPhotos={localFiles[item.id]
+                      ?.filter((file) => file.mime.startsWith("image/"))
+                      .map((file) => file.uri)}
+                    reportError={setPrintProblem}
                   />
-                )}
-              </EntryActions>
+                  <ShareMemory
+                    videos={videos}
+                    key={"share-" + item.id}
+                    db={db}
+                    item={item}
+                    tr={tr}
+                    local={localFiles[item.id]}
+                    cover={photos[item.id]}
+                    reportError={setShareProblem}
+                  />
+                  {writable && (owner || uid === item.created_by) && (
+                    <EntryAction
+                      icon={Trash2}
+                      danger
+                      label={l("Sil", "Delete")}
+                      hint={l("Anıyı sil", "Delete memory")}
+                      run={() => present("remove")}
+                    />
+                  )}
+                </EntryActions>
+              )}
               {printProblem && (
                 <Text accessibilityRole="alert" style={{ color: c.danger }}>
                   {l(
@@ -1272,6 +1328,7 @@ export function Portfolio({
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={l("Öğrenciyi değiştir", "Switch student")}
+                  disabled={demo}
                   onPress={() => present("student")}
                   style={[s.row, { minHeight: 40 }]}
                 >
@@ -1356,23 +1413,25 @@ export function Portfolio({
                             .join(" · ")}
                         </Text>
                       </Pressable>
-                      <EntryActions compact>
-                        <MemoryHeart
-                          key={featured.id}
-                          storageKey={favoriteKey(uid, featured.id)}
-                          tr={tr}
-                        />
-                        <ShareMemory
-                          key={"share-" + featured.id}
-                          videos={videos}
-                          db={db}
-                          item={featured}
-                          tr={tr}
-                          local={localFiles[featured.id]}
-                          cover={photos[featured.id]}
-                          reportError={setShareProblem}
-                        />
-                      </EntryActions>
+                      {!demo && (
+                        <EntryActions compact>
+                          <MemoryHeart
+                            key={featured.id}
+                            storageKey={favoriteKey(uid, featured.id)}
+                            tr={tr}
+                          />
+                          <ShareMemory
+                            key={"share-" + featured.id}
+                            videos={videos}
+                            db={db}
+                            item={featured}
+                            tr={tr}
+                            local={localFiles[featured.id]}
+                            cover={photos[featured.id]}
+                            reportError={setShareProblem}
+                          />
+                        </EntryActions>
+                      )}
                     </View>
                     {shareProblem && (
                       <Text
@@ -1578,12 +1637,14 @@ export function Portfolio({
               {!db && (
                 <Text style={s.meta}>
                   {l(
-                    "Demo · Örnek veriler, yalnızca bu oturumda.",
-                    "Demo · Sample data for this session.",
+                    "Demo · Tüm hikâyeler kurgusaldır.",
+                    "Demo · All stories are fictional.",
                   )}
                 </Text>
               )}
             </>
+          ) : demo && book ? (
+            <DemoReading book={book} tr={tr} close={closeBook} />
           ) : builder ? (
             <>
               <Button
@@ -1623,33 +1684,76 @@ export function Portfolio({
               {tab === 3 && (
                 <View style={s.between}>
                   <Text style={s.title}>{l("Portfolyom", "My Portfolio")}</Text>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={l(
-                      "Portfolyo oluştur",
-                      "Create portfolio",
-                    )}
-                    style={({ pressed }) => ({
-                      width: 46,
-                      height: 46,
-                      borderRadius: 23,
-                      backgroundColor: tokens.coral,
-                      alignItems: "center",
-                      justifyContent: "center",
-                      opacity: pressed ? 0.7 : 1,
-                    })}
-                    onPress={() => {
-                      setBookAction(undefined);
-                      setSavedPortfolio(undefined);
-                      build(true);
-                      top();
-                    }}
-                  >
-                    <Plus size={24} color={tokens.navy} strokeWidth={2} />
-                  </Pressable>
+                  {!demo && (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={l(
+                        "Portfolyo oluştur",
+                        "Create portfolio",
+                      )}
+                      style={({ pressed }) => ({
+                        width: 46,
+                        height: 46,
+                        borderRadius: 23,
+                        backgroundColor: tokens.coral,
+                        alignItems: "center",
+                        justifyContent: "center",
+                        opacity: pressed ? 0.7 : 1,
+                      })}
+                      onPress={() => {
+                        setBookAction(undefined);
+                        setSavedPortfolio(undefined);
+                        build(true);
+                        top();
+                      }}
+                    >
+                      <Plus size={24} color={tokens.navy} strokeWidth={2} />
+                    </Pressable>
+                  )}
                 </View>
               )}
-              {tab === 3 && (
+              {tab === 3 && demo && (
+                <View style={s.stack}>
+                  <PortfolioTabs
+                    tr={tr}
+                    section={portfolioSection}
+                    selectSection={setPortfolioSection}
+                  />
+                  {portfolioSection === "favorites" ? (
+                    samples
+                      .filter((x) => ["bike", "robot", "tennis"].includes(x.id))
+                      .map((row) => (
+                        <View key={row.id} style={s.card}>
+                          <StoryPhoto uri={row.photo} label={row.title} />
+                          <Pressable
+                            accessibilityRole="button"
+                            onPress={() => {
+                              scope("");
+                              view(row);
+                            }}
+                          >
+                            <Text style={s.heading}>{row.title}</Text>
+                            <Text style={s.meta}>
+                              {displayDate(row.event_date, tr)}
+                            </Text>
+                            <Text style={s.body}>{row.description}</Text>
+                          </Pressable>
+                        </View>
+                      ))
+                  ) : (
+                    <DemoBooks
+                      stories={samples}
+                      tr={tr}
+                      shared={portfolioSection === "shared"}
+                      open={(x) => {
+                        readBook(x);
+                        top();
+                      }}
+                    />
+                  )}
+                </View>
+              )}
+              {tab === 3 && !demo && (
                 <PortfolioLibrary
                   openPhotos={openPhotos}
                   studentName={current.display_name}
@@ -1748,7 +1852,12 @@ export function Portfolio({
                           present("student");
                         }}
                       >
-                        {current.photo_jpeg ? (
+                        {demo ? (
+                          <Image
+                            source={require("../assets/demo/exam.png")}
+                            style={{ width: 34, height: 34, borderRadius: 17 }}
+                          />
+                        ) : current.photo_jpeg ? (
                           <Image
                             source={{
                               uri:
@@ -2062,6 +2171,26 @@ export function Portfolio({
           )}
         </Fade>
       </ScrollView>
+      {demoStart && (
+        <View
+          style={{
+            paddingHorizontal: 16,
+            paddingVertical: 5,
+            width: "100%",
+            maxWidth: 600,
+            alignSelf: "center",
+          }}
+        >
+          <Button
+            primary
+            text={l(
+              "Sen de Hemen Çocuğunun Anılarını Ekle",
+              "Start adding your child’s memories",
+            )}
+            press={demoStart}
+          />
+        </View>
+      )}
       {!!id && (
         <View
           style={{
@@ -2090,6 +2219,7 @@ export function Portfolio({
               disabled={i === 2 && !writable}
               onPress={() => {
                 if (i === tab) {
+                  readBook(undefined);
                   if (item) open("");
                   build(false);
                   top();

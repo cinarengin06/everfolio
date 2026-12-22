@@ -146,7 +146,7 @@ export function PortfolioCard({
                 resizeMode="cover"
                 style={{
                   width: "100%",
-                  aspectRatio: 1.09,
+                  height: "100%",
                   borderWidth: 1,
                   borderColor: "#F6D9A4AA",
                   borderRadius: 3,
@@ -612,64 +612,17 @@ export function PortfolioLibrary({
   }
   const tabs =
     !publicOnly && db ? (
-      <View
-        accessibilityRole="tablist"
-        style={{
-          flexDirection: "row",
-          backgroundColor: c.bg,
-          borderBottomWidth: 1,
-          borderColor: c.line,
+      <PortfolioTabs
+        tr={tr}
+        section={section}
+        selectSection={(next) => {
+          choose(undefined);
+          notify("");
+          setDraft(undefined);
+          setRemoving(undefined);
+          selectSection(next);
         }}
-      >
-        {(["mine", "shared", "favorites"] as const).map((next) => {
-          const active = section === next;
-          return (
-            <Pressable
-              key={next}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: active }}
-              onPress={() => {
-                if (!active) {
-                  choose(undefined);
-                  notify("");
-                  setDraft(undefined);
-                  setRemoving(undefined);
-                  selectSection(next);
-                }
-              }}
-              style={({ pressed }) => ({
-                flex: next === "mine" ? 0.75 : next === "shared" ? 1.2 : 1.05,
-                minHeight: 44,
-                alignItems: "center",
-                justifyContent: "center",
-                borderBottomWidth: 3,
-                borderBottomColor: active ? tokens.coral : "transparent",
-                opacity: pressed ? 0.7 : 1,
-              })}
-            >
-              <Text
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.8}
-                style={[
-                  s.label,
-                  {
-                    textAlign: "center",
-                    fontSize: 15,
-                    color: active ? c.accent : c.body,
-                  },
-                ]}
-              >
-                {next === "shared"
-                  ? l("Herkese Açık", "Public")
-                  : next === "favorites"
-                    ? l("Favorilerim", "My Favorites")
-                    : l("Özel", "Private")}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      />
     ) : null;
   if (section === "favorites")
     return (
@@ -1479,6 +1432,76 @@ export function PortfolioLibrary({
           </Text>
         </View>
       )}
+    </View>
+  );
+}
+
+type Section = "mine" | "shared" | "favorites";
+export function PortfolioTabs({
+  tr,
+  section,
+  selectSection,
+}: {
+  tr: boolean;
+  section: Section;
+  selectSection: (next: Section) => void;
+}) {
+  const { s, c } = useDesign();
+  const l = (a: string, b: string) => (tr ? a : b);
+  return (
+    <View
+      accessibilityRole="tablist"
+      style={{
+        flexDirection: "row",
+        backgroundColor: c.bg,
+        borderBottomWidth: 1,
+        borderColor: c.line,
+      }}
+    >
+      {(["mine", "shared", "favorites"] as const).map((next) => {
+        const active = section === next;
+        return (
+          <Pressable
+            key={next}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: active }}
+            onPress={() => {
+              if (!active) {
+                selectSection(next);
+              }
+            }}
+            style={({ pressed }) => ({
+              flex: next === "mine" ? 0.75 : next === "shared" ? 1.2 : 1.05,
+              minHeight: 44,
+              alignItems: "center",
+              justifyContent: "center",
+              borderBottomWidth: 3,
+              borderBottomColor: active ? tokens.coral : "transparent",
+              opacity: pressed ? 0.7 : 1,
+            })}
+          >
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
+              style={[
+                s.label,
+                {
+                  textAlign: "center",
+                  fontSize: 15,
+                  color: active ? c.accent : c.body,
+                },
+              ]}
+            >
+              {next === "shared"
+                ? l("Herkese Açık", "Public")
+                : next === "favorites"
+                  ? l("Favorilerim", "My Favorites")
+                  : l("Özel", "Private")}
+            </Text>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }

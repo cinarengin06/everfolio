@@ -23,7 +23,8 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { client } from "../src/client";
 
-import { Demo, DemoEntry } from "../src/Demo";
+import { Portfolio } from "../src/Portfolio";
+import { DemoEntry } from "../src/Demo";
 
 import { authenticate, logout, signInError } from "../src/auth";
 
@@ -171,7 +172,25 @@ export default function Home() {
       }
       openDemo(false);
     }
-    return <Demo tr={tr} back={() => leave(false)} start={() => leave(true)} />;
+    return (
+      <Portfolio
+        db={null}
+        students={[
+          {
+            id: "sample",
+            family_id: "sample",
+            display_name: "Deniz Kaya",
+            school: "Beştepe",
+            grade: "8",
+            archived_at: null,
+          },
+        ]}
+        writable={false}
+        uid=""
+        exit={() => leave(false)}
+        demoStart={() => leave(true)}
+      />
+    );
   }
   if (signed === null || intro.seen === null)
     return (

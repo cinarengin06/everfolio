@@ -60,6 +60,10 @@ export function PostImage({
   radius?: number;
   video?: boolean;
 }) {
+  const bundled =
+    typeof uri === "number" && Platform.OS !== "web"
+      ? Image.resolveAssetSource(uri)
+      : null;
   const [ratio, change] = useState(1.4);
   useEffect(() => {
     let live = true;
@@ -76,7 +80,14 @@ export function PostImage({
     };
   }, [uri]);
   return (
-    <View>
+    <View
+      style={{
+        width: "100%",
+        aspectRatio: bundled?.height ? bundled.width / bundled.height : ratio,
+        overflow: "hidden",
+        borderRadius: radius,
+      }}
+    >
       <Image
         accessibilityLabel={label}
         source={typeof uri === "number" ? uri : { uri }}
@@ -87,7 +98,7 @@ export function PostImage({
         }}
         style={{
           width: "100%",
-          aspectRatio: ratio,
+          height: "100%",
           borderRadius: radius,
           backgroundColor: "#8794AB10",
         }}
