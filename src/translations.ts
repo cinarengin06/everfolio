@@ -1057,13 +1057,13 @@ export const translations: Record<
     "Посмотреть примеры историй",
   ],
   export: ["Exportieren", "Esporta", "Exportar", "تصدير", "Экспорт"],
-  "export the student name, stories, tags and optional photos as offline html?":
+  "export the student name, stories, tags and portfolio photos as offline html?":
     [
-      "Exportieren Sie den Studentennamen, Geschichten, Tags und optionale Fotos als Offline-HTML?",
-      "Esporta il nome dello studente, le storie, i tag e le foto opzionali come HTML offline?",
-      "Exportar el nombre de estudiante, historias, etiquetas y fotos opcionales como HTML fuera de línea?",
-      "تصدير اسم الطلبة، قصص، بطاقات وصور اختيارية على أنها خارج الخط HTML؟",
-      "Экспортировать имя студента, истории, теги и дополнительные фотографии в качестве автономного HTML?",
+      "Exportieren Sie den Studentennamen, Geschichten, Tags und Portfoliofotos als Offline-HTML?",
+      "Esporta il nome dello studente, le storie, i tag e le foto del portfolio come HTML offline?",
+      "Exportar el nombre de estudiante, historias, etiquetas y fotos del portafolio como HTML fuera de línea?",
+      "تصدير اسم الطلبة، قصص، بطاقات وصور ملف الإنجاز على أنها خارج الخط HTML؟",
+      "Экспортировать имя студента, истории, теги и фотографии из портфолио в качестве автономного HTML?",
     ],
   extracted: ["Extrahiert", "Estratto", "Extraído", "مستخرج", "Извлечено"],
   failed: ["Fehlgeschlagen", "Errore", "Error", "تعذر الإنشاء", "Ошибка"],
@@ -1977,12 +1977,12 @@ export const translations: Record<
     "ملفات الإنجاز",
     "Портфолио",
   ],
-  "portvideo failed. if photos are pending, try turning off photos.": [
-    "PortVideo fehlgeschlagen. Wenn Fotos ausstehen, versuchen Sie, Fotos auszuschalten.",
-    "Se le foto sono in sospeso, prova a spegnere le foto.",
-    "PortVideo falló. Si las fotos están pendientes, intenta apagar las fotos.",
-    "(بورتفيديو) فشل، إذا كانت الصور معلقة، حاول أن تطفئ الصور.",
-    "ПортВидео провалился. Если фотографии ожидают, попробуйте выключить фотографии.",
+  "portvideo failed. try again after photos finish uploading.": [
+    "PortVideo konnte nicht erstellt werden. Versuche es nach dem Hochladen der Fotos erneut.",
+    "Impossibile creare PortVideo. Riprova dopo il caricamento delle foto.",
+    "No se pudo crear PortVideo. Inténtalo de nuevo cuando terminen de subir las fotos.",
+    "تعذر إنشاء PortVideo. حاول مجددًا بعد اكتمال رفع الصور.",
+    "Не удалось создать PortVideo. Повторите попытку после загрузки фотографий.",
   ],
   "possible match": [
     "Mögliche Übereinstimmung",

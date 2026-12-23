@@ -114,7 +114,7 @@ export function Builder({
   );
   const [withVideo, shareVideos] = useState(false);
   const cover = selected[0];
-  const [photos, include] = useState(saved?.settings.photos ?? true);
+  const photos = saved?.settings.photos ?? true;
   const [gallery, setGallery] = useState<Map<string, string[]>>(new Map());
   const [documents, showDocuments] = useState<
     Record<string, { uri: string; mime: string }[]>
@@ -313,7 +313,7 @@ export function Builder({
             )
           : l(
               "PortVideo hazırlanamadı. Fotoğraflar yüklenince tekrar deneyin.",
-              "PortVideo failed. If photos are pending, try turning off photos.",
+              "PortVideo failed. Try again after photos finish uploading.",
             ),
       );
     } finally {
@@ -621,16 +621,6 @@ export function Builder({
               </Pressable>
             ))}
           </View>
-          <Button
-            icon={Images}
-            primary={photos}
-            text={
-              l("Fotoğrafları ekle", "Include photos") +
-              " · " +
-              (photos ? l("Açık", "On") : l("Kapalı", "Off"))
-            }
-            press={() => include(!photos)}
-          />
           <Text style={s.heading}>{l("Kayıtları seç", "Select entries")}</Text>
           <Text style={s.meta}>
             {l(
@@ -1031,8 +1021,8 @@ export function Builder({
             <Text style={s.body}>
               {confirm === "digital"
                 ? l(
-                    "Öğrenci adı, anı metinleri, etiketler ve seçtiysen fotoğraflar çevrimdışı açılan bir HTML dosyasına eklenir. Devam edilsin mi?",
-                    "Export the student name, stories, tags and optional photos as offline HTML?",
+                    "Öğrenci adı, anı metinleri, etiketler ve portfolyodaki fotoğraflar çevrimdışı açılan bir HTML dosyasına eklenir. Devam edilsin mi?",
+                    "Export the student name, stories, tags and portfolio photos as offline HTML?",
                   )
                 : l(
                     "Öğrenci adı ve seçilen kayıtlar PDF olarak cihaz dışına paylaşılabilir. Onaylıyor musunuz?",
