@@ -1,4 +1,118 @@
+const viewerLabels = {
+  tr: [
+    "Sunum açılıyor…",
+    "Portfolyo fotoğrafı",
+    "Fotoğraflar",
+    "Önceki fotoğraf",
+    "Sonraki fotoğraf",
+    "Kapat",
+    "Özel sunum",
+    "Herkese açık portfolyo",
+    "İndir",
+    "Sonraki",
+    "Sunuma erişilemiyor. Bağlantının süresi dolmuş veya paylaşım kaldırılmış olabilir.",
+  ],
+  en: [
+    "Opening presentation…",
+    "Portfolio photo",
+    "Photos",
+    "Previous photo",
+    "Next photo",
+    "Close",
+    "Private presentation",
+    "Public portfolio",
+    "Download",
+    "Next",
+    "Unable to open this presentation. The link may have expired or been revoked.",
+  ],
+  de: [
+    "Präsentation wird geöffnet…",
+    "Portfoliofoto",
+    "Fotos",
+    "Vorheriges Foto",
+    "Nächstes Foto",
+    "Schließen",
+    "Private Präsentation",
+    "Öffentliches Portfolio",
+    "Herunterladen",
+    "Weiter",
+    "Die Präsentation ist nicht verfügbar. Der Link ist möglicherweise abgelaufen oder wurde deaktiviert.",
+  ],
+  it: [
+    "Apertura presentazione…",
+    "Foto del portfolio",
+    "Foto",
+    "Foto precedente",
+    "Foto successiva",
+    "Chiudi",
+    "Presentazione privata",
+    "Portfolio pubblico",
+    "Scarica",
+    "Avanti",
+    "Presentazione non disponibile. Il link potrebbe essere scaduto o revocato.",
+  ],
+  es: [
+    "Abriendo presentación…",
+    "Foto del portafolio",
+    "Fotos",
+    "Foto anterior",
+    "Foto siguiente",
+    "Cerrar",
+    "Presentación privada",
+    "Portafolio público",
+    "Descargar",
+    "Siguiente",
+    "No se puede acceder a la presentación. El enlace puede haber caducado o haberse desactivado.",
+  ],
+  ar: [
+    "جارٍ فتح العرض…",
+    "صورة ملف الإنجاز",
+    "الصور",
+    "الصورة السابقة",
+    "الصورة التالية",
+    "إغلاق",
+    "عرض خاص",
+    "ملف إنجاز عام",
+    "تنزيل",
+    "التالي",
+    "تعذر فتح العرض. ربما انتهت صلاحية الرابط أو أُلغيت المشاركة.",
+  ],
+  ru: [
+    "Открываем презентацию…",
+    "Фото из портфолио",
+    "Фотографии",
+    "Предыдущее фото",
+    "Следующее фото",
+    "Закрыть",
+    "Личная презентация",
+    "Публичное портфолио",
+    "Скачать",
+    "Далее",
+    "Презентация недоступна. Возможно, срок действия ссылки истёк или доступ был закрыт.",
+  ],
+};
+const language =
+  (navigator.languages || [navigator.language])
+    .map((x) => x.split("-")[0])
+    .find((x) => Object.hasOwn(viewerLabels, x)) || "en";
+const [
+  loadingLabel,
+  photoLabel,
+  photosLabel,
+  previousPhoto,
+  nextPhoto,
+  closeLabel,
+  privateLabel,
+  publicLabel,
+  downloadLabel,
+  nextLabel,
+  unavailableLabel,
+] = viewerLabels[language];
+document.documentElement.lang = language;
+document.documentElement.dir = language === "ar" ? "rtl" : "ltr";
+document.title = "Everfolio";
 const root = document.querySelector("main");
+root.textContent = loadingLabel;
 function add(parent, tag, text) {
   const el = document.createElement(tag);
   if (text) el.textContent = String(text);
@@ -8,7 +122,7 @@ function add(parent, tag, text) {
 function image(parent, photo) {
   if (typeof photo !== "string" || !photo.startsWith("/9j/")) return;
   const img = add(parent, "img");
-  img.alt = "Portfolyo fotoğrafı";
+  img.alt = photoLabel;
   img.loading = "lazy";
   img.tabIndex = 0;
   img.setAttribute("role", "button");
@@ -27,7 +141,7 @@ function openPhotos(start) {
   let index = photos.indexOf(start);
   if (index < 0) return;
   const dialog = add(document.body, "dialog");
-  dialog.setAttribute("aria-label", "Fotoğraflar");
+  dialog.setAttribute("aria-label", photosLabel);
   dialog.style.cssText =
     "position:fixed;inset:0;max-width:none;max-height:none;width:100%;height:100%;margin:0;padding:0;border:0;overflow:hidden;background:black;color:white;touch-action:none;overscroll-behavior:contain";
   const photo = add(dialog, "img");
@@ -45,10 +159,10 @@ function openPhotos(start) {
     el.onclick = click;
     return el;
   }
-  const back = button(controls, "‹", "Önceki fotoğraf", () => go(index - 1));
+  const back = button(controls, "‹", previousPhoto, () => go(index - 1));
   const count = add(controls, "span");
-  const next = button(controls, "›", "Sonraki fotoğraf", () => go(index + 1));
-  const close = button(dialog, "×", "Kapat", () => dialog.close());
+  const next = button(controls, "›", nextPhoto, () => go(index + 1));
+  const close = button(dialog, "×", closeLabel, () => dialog.close());
   Object.assign(close.style, {
     position: "absolute",
     right: "15px",
@@ -208,7 +322,7 @@ async function show() {
   root.replaceChildren();
   const hero = add(root, "article");
   hero.style.background = ["#fff", "#e8f4ed", "#ffe4d3"][book.theme] || "white";
-  add(hero, "small", shared ? "Özel sunum" : "Herkese açık portfolyo");
+  add(hero, "small", shared ? privateLabel : publicLabel);
   add(hero, "h1", book.title);
   const student =
     !shared && /^(?:Öğrenci|Student): ([^\r\n]+)\n\n/.exec(book.description);
@@ -273,13 +387,21 @@ async function show() {
         audio.preload = "none";
         audio.style.width = "100%";
       }
-      const a = add(page, "a", ext[file.type].toUpperCase() + " indir");
+      const a = add(
+        page,
+        "a",
+        ext[file.type].toUpperCase() + " · " + downloadLabel,
+      );
       a.href = uri;
       a.download = "Everfolio-" + (i + 1) + "." + ext[file.type];
     }
     add(page, "p", part.text);
     if (i + 1 < sections.length) {
-      const next = add(page, "a", "Sonraki →");
+      const next = add(
+        page,
+        "a",
+        nextLabel + (language === "ar" ? " ←" : " →"),
+      );
       next.href = "#slide" + (i + 1);
       next.onclick = (e) => {
         e.preventDefault();
@@ -290,8 +412,7 @@ async function show() {
 }
 function load() {
   show().catch(() => {
-    root.textContent =
-      "Sunuma erişilemiyor. Bağlantının süresi dolmuş veya paylaşım kaldırılmış olabilir.";
+    root.textContent = unavailableLabel;
   });
 }
 load();
