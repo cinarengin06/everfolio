@@ -571,15 +571,15 @@ export function Tile({
             : tones[index][0],
         borderWidth: 1,
         borderColor: c.isLight ? c.line : "#FFFFFFAA",
-        borderRadius: 18,
+        borderRadius: wide ? 18 : 14,
         flexGrow: 1,
         flexBasis: wide ? "45%" : "29%",
-        minHeight: wide ? 120 : 94,
-        paddingVertical: 12,
+        minHeight: wide ? 120 : 68,
+        paddingVertical: wide ? 12 : 7,
         paddingHorizontal: 4,
         alignItems: "center",
         justifyContent: "center",
-        gap: 8,
+        gap: wide ? 8 : 5,
         transform: [{ scale: pressed ? 0.97 : 1 }],
       })}
     >
@@ -591,7 +591,7 @@ export function Tile({
         style={{
           color: tokens.navy,
           fontFamily: "InterSemi",
-          fontSize: wide ? 16 : 13,
+          fontSize: wide ? 16 : 12,
           textAlign: "center",
         }}
       >

@@ -732,7 +732,7 @@ export function Portfolio({
           key={key}
           index={i}
           label={label}
-          icon={<Icon size={32} strokeWidth={2.1} color={tones[i][2]} />}
+          icon={<Icon size={24} strokeWidth={2.1} color={tones[i][2]} />}
           press={() => {
             go(key === "portfolio" ? 3 : 1);
             if (key !== "portfolio") filter(key);
@@ -1576,19 +1576,19 @@ export function Portfolio({
                                   byYear(year);
                                 }}
                                 style={{
-                                  width: (Math.min(screenWidth, 600) - 56) / 4,
+                                  width: (Math.min(screenWidth, 600) - 48) / 3,
                                   overflow: "hidden",
-                                  borderRadius: 13,
+                                  borderRadius: 16,
                                 }}
                               >
-                                {cover(feature, 82)}
+                                {cover(feature, 112)}
                                 <View
                                   style={{
                                     position: "absolute",
                                     bottom: 0,
                                     left: 0,
                                     right: 0,
-                                    paddingVertical: 5,
+                                    paddingVertical: 6,
                                     backgroundColor: "#09213BAA",
                                   }}
                                 >
@@ -1598,7 +1598,7 @@ export function Portfolio({
                                       {
                                         textAlign: "center",
                                         color: "white",
-                                        fontSize: 15,
+                                        fontSize: 18,
                                       },
                                     ]}
                                   >
