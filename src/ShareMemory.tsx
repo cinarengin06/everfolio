@@ -1,3 +1,4 @@
+import { localize as l } from "./languages";
 import { BookMenu } from "./Distribution";
 import { useState } from "react";
 import { Platform, Share } from "react-native";
@@ -164,8 +165,8 @@ export function ShareMemory({
       icon={ShareIcon}
       tone={5}
       disabled={busy}
-      label={busy ? (tr ? "Bekle" : "Wait") : tr ? "Paylaş" : "Share"}
-      hint={tr ? "Anıyı paylaş" : "Share memory"}
+      label={busy ? l("Bekle", "Wait") : l("Paylaş", "Share")}
+      hint={l("Anıyı paylaş", "Share memory")}
       run={() => void share()}
     />
   );

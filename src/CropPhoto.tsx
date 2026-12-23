@@ -1,3 +1,4 @@
+import { localize as l } from "./languages";
 import RotateCw from "lucide-react-native/icons/rotate-cw";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import { useEffect, useRef, useState } from "react";
@@ -186,7 +187,7 @@ export function CropPhoto({
         if (!busy) close();
       }}
     >
-      <Text style={s.heading}>{tr ? "Fotoğrafı kırp" : "Crop photo"}</Text>
+      <Text style={s.heading}>{l("Fotoğrafı kırp", "Crop photo")}</Text>
       <View onLayout={(event) => setFrame(event.nativeEvent.layout.width)}>
         {!!size && !!original && !!scale && (
           <View
@@ -230,7 +231,7 @@ export function CropPhoto({
       </View>
       <View style={s.wrap}>
         {[
-          [undefined, tr ? "Orijinal" : "Original"],
+          [undefined, l("Orijinal", "Original")],
           [1, "1:1"],
           [0.8, "4:5"],
           [4 / 3, "4:3"],
@@ -249,7 +250,7 @@ export function CropPhoto({
       </View>
       <Button
         icon={RotateCw}
-        text={tr ? "90° döndür" : "Rotate 90°"}
+        text={l("90° döndür", "Rotate 90°")}
         disabled={busy || !size}
         press={() => {
           rotate((current) => (current + 90) % 360);
@@ -258,18 +259,19 @@ export function CropPhoto({
       />
       {error && (
         <Text accessibilityRole="alert" style={{ color: c.danger }}>
-          {tr
-            ? "Fotoğraf kırpılamadı. Tekrar dene."
-            : "Could not crop the photo. Try again."}
+          {l(
+            "Fotoğraf kırpılamadı. Tekrar dene.",
+            "Could not crop the photo. Try again.",
+          )}
         </Text>
       )}
       <Button
         primary
-        text={tr ? "Kırpmayı uygula" : "Apply crop"}
+        text={l("Kırpmayı uygula", "Apply crop")}
         disabled={busy || !size}
         press={() => void apply()}
       />
-      <Button text={tr ? "Vazgeç" : "Cancel"} disabled={busy} press={close} />
+      <Button text={l("Vazgeç", "Cancel")} disabled={busy} press={close} />
     </Sheet>
   );
 }

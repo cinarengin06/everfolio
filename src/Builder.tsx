@@ -81,7 +81,7 @@ export function Builder({
         "Leadership",
         "Yearbook",
         "School application",
-      ];
+      ].map((x) => l(x, x));
   const [title, setTitle] = useState(saved?.title ?? purposes[0]),
     [theme, style] = useState(saved?.settings.theme ?? 0),
     [ids, select] = useState<string[]>(
@@ -182,10 +182,10 @@ export function Builder({
   const layouts = ["story", "album", "compact"] as const;
   const templates = tr
     ? ["Hikâye", "Fotoğraf albümü", "Kompakt"]
-    : ["Story", "Photo album", "Compact"];
+    : ["Story", "Photo album", "Compact"].map((x) => l(x, x));
   const themes = tr
     ? ["Mercan", "Adaçayı", "Şeftali"]
-    : ["Coral", "Sage", "Peach"];
+    : ["Coral", "Sage", "Peach"].map((x) => l(x, x));
   const palette = portfolioPalettes[theme] ?? portfolioPalettes[0];
   async function savePortfolio() {
     if (busy || !title.trim() || (!saved && !selected.length)) return;

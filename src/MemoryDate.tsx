@@ -1,3 +1,5 @@
+import { dateLocale } from "./languages";
+import { localize as l } from "./languages";
 import ChevronDown from "lucide-react-native/icons/chevron-down";
 import CalendarDays from "lucide-react-native/icons/calendar-days";
 import { useState } from "react";
@@ -26,7 +28,7 @@ export function MemoryDate({
   const [month, setMonth] = useState(new Date());
   const [mode, setMode] = useState<"day" | "month" | "year">("day");
   const [start, setStart] = useState(0);
-  const locale = tr ? "tr-TR" : "en-GB";
+  const locale = dateLocale("en-GB");
   const exact = /^\d{4}-\d{2}-\d{2}$/.test(value);
   const year = month.getFullYear();
   const index = month.getMonth();
@@ -49,14 +51,14 @@ export function MemoryDate({
     mode === "year"
       ? tr
         ? ["Önceki yıllar", "Sonraki yıllar"]
-        : ["Previous years", "Next years"]
+        : ["Previous years", "Next years"].map((x) => l(x, x))
       : mode === "month"
         ? tr
           ? ["Önceki yıl", "Sonraki yıl"]
-          : ["Previous year", "Next year"]
+          : ["Previous year", "Next year"].map((x) => l(x, x))
         : tr
           ? ["Önceki ay", "Sonraki ay"]
-          : ["Previous month", "Next month"];
+          : ["Previous month", "Next month"].map((x) => l(x, x));
   function heading(part: "month" | "year", label: string) {
     const expanded = mode === part;
     return (
@@ -67,12 +69,8 @@ export function MemoryDate({
           label +
           ", " +
           (part === "month"
-            ? tr
-              ? "Ay seç"
-              : "Choose month"
-            : tr
-              ? "Yıl seç"
-              : "Choose year")
+            ? l("Ay seç", "Choose month")
+            : l("Yıl seç", "Choose year"))
         }
         onPress={() => {
           if (part === "year") setStart(year - 8);
@@ -109,9 +107,7 @@ export function MemoryDate({
         text={
           exact
             ? format(new Date(value + "T12:00:00"))
-            : tr
-              ? "Takvimden seç"
-              : "Choose from calendar"
+            : l("Takvimden seç", "Choose from calendar")
         }
         press={() => {
           const seed =
@@ -192,7 +188,11 @@ export function MemoryDate({
           <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
             {(tr
               ? ["Pt", "Sa", "Ça", "Pe", "Cu", "Ct", "Pa"]
-              : ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]
+              : Array.from({ length: 7 }, (_, i) =>
+                  new Date(2024, 0, i + 1).toLocaleDateString(locale, {
+                    weekday: "short",
+                  }),
+                )
             ).map((day) => (
               <Text
                 key={day}
@@ -234,10 +234,7 @@ export function MemoryDate({
             })}
           </View>
         )}
-        <Button
-          text={tr ? "Bugün" : "Today"}
-          press={() => select(new Date())}
-        />
+        <Button text={l("Bugün", "Today")} press={() => select(new Date())} />
       </Sheet>
     </>
   );

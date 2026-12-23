@@ -1,3 +1,4 @@
+import { dateLocale } from "./languages";
 import { localize as l } from "./languages";
 import More from "lucide-react-native/icons/ellipsis";
 import Copy from "lucide-react-native/icons/copy";
@@ -482,7 +483,7 @@ export function BookMenu(props: MenuProps) {
                 <Text style={s.meta}>
                   {l("Son erişim ", "Expires ") +
                     new Date(link.expires_at).toLocaleString(
-                      l("tr-TR", "en-US"),
+                      dateLocale("en-US"),
                     )}
                 </Text>
                 <Text selectable style={s.meta}>

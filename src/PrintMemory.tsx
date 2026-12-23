@@ -1,3 +1,4 @@
+import { localize as l } from "./languages";
 import { useState } from "react";
 import { Platform } from "react-native";
 import * as Print from "expo-print";
@@ -75,9 +76,9 @@ export function PrintMemory({
     <EntryAction
       icon={Printer}
       tone={2}
-      label={tr ? "Yazdır" : "Print"}
+      label={l("Yazdır", "Print")}
       disabled={busy}
-      hint={tr ? "Anıyı yazdır" : "Print memory"}
+      hint={l("Anıyı yazdır", "Print memory")}
       run={() => void print()}
     />
   );

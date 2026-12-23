@@ -58,7 +58,7 @@ def submit(files:list[UploadFile],consent:bool=False,retry:bool=False,lang:str='
             if len(jobs)>=24 or len(mine)>=8:raise HTTPException(429)
             k=secrets.token_urlsafe(24)
             jobs[k]=dict(uid=uid,lang=lang,hashes=hashes,until=time.time()+1800,status='queued',progress=5)
-            pool.submit(work,k,root,paths,'Türkçe' if lang=='tr' else 'English')
+            pool.submit(work,k,root,paths,{'tr':'Türkçe','de':'German','it':'Italian','es':'Spanish','ar':'Arabic','ru':'Russian'}.get(lang,'English'))
             timer=threading.Timer(1801,cleanup);timer.daemon=True;timer.start()
             return {'id':k}
     except Exception:

@@ -1,3 +1,5 @@
+import { dateLocale } from "./languages";
+import { localize as l } from "./languages";
 import { normalizeGrade } from "./grade";
 import type { Moment } from "./auth";
 export type Entry = Moment & { created_by?: string; created_at?: string };
@@ -34,11 +36,11 @@ export function filterRows(
     .sort((a, b) => (b.event_date ?? "").localeCompare(a.event_date ?? ""));
 }
 export function displayDate(d: string | null, tr: boolean) {
-  if (!d) return tr ? "Tarihsiz" : "Undated";
+  if (!d) return l("Tarihsiz", "Undated");
   if (d.length === 4) return d;
   const [, m, day] = d.split("-");
   const month = new Date(2000, Number(m) - 1, 1).toLocaleString(
-    tr ? "tr-TR" : "en-US",
+    dateLocale("en-US"),
     { month: "long" },
   );
   return (day ? Number(day) + " " : "") + month + " " + d.slice(0, 4);

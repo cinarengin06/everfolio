@@ -1,3 +1,5 @@
+import { currentLanguage } from "./languages";
+import { localize as l } from "./languages";
 import type { Moment } from "./auth";
 import { displayDate } from "./timeline";
 export const portfolioPalettes = [
@@ -36,7 +38,7 @@ export function exportHtml(
       )
       .join("");
   }
-  return `<!doctype html><html lang="${tr ? "tr" : "en"}"><head><meta charset="utf-8">
+  return `<!doctype html><html lang="${currentLanguage()}" dir="${currentLanguage() === "ar" ? "rtl" : "ltr"}"><head><meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; media-src data:; style-src 'unsafe-inline'">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>${esc(title)}</title><style>
@@ -55,13 +57,13 @@ export function exportHtml(
   ${digital ? `@media screen{html{background:${cover};scroll-snap-type:y proximity}body{max-width:760px;margin:auto}header,section{scroll-snap-align:start;box-sizing:border-box;min-height:100svh;padding:clamp(22px,6vw,56px);display:flex;flex-direction:column;justify-content:center}section{background:white;margin:0}section img,header img{max-height:53vh;width:100%;margin:12px auto}nav{display:flex;gap:14px;justify-content:space-between;margin-top:24px}a{background:${ink};color:white;text-decoration:none;border-radius:24px;padding:12px 20px;font:16px sans-serif}}@media print{nav{display:none}}` : ""}
   </style></head><body><header id="p0"><small>EVERFOLIO</small>
   <h1>${esc(title)}</h1><h2>${esc(name)}</h2>
-  ${entries.length ? photo(entries[0], true) + "<p>" + (tr ? "Kapak" : "Cover") + " · " + esc(entries[0].title) + "</p>" : ""}
-  ${digital ? `<nav><a href="#p1">${tr ? "Sunuma başla" : "Start"} →</a></nav>` : ""}
+  ${entries.length ? photo(entries[0], true) + "<p>" + l("Kapak", "Cover") + " · " + esc(entries[0].title) + "</p>" : ""}
+  ${digital ? `<nav><a href="#p1">${l("Sunuma başla", "Start")} →</a></nav>` : ""}
   </header>${entries
     .map(
       (r, i) => `<section id="p${i + 1}">
   <small>${i + 1} / ${entries.length} · ${esc(displayDate(r.event_date, tr))}</small>
-  <h2>${esc(r.title)}</h2>${photo(r)}${digital ? (videos.get(r.id) ?? []).map((url) => `<video controls playsinline preload="metadata" style="width:100%;max-height:68vh;border-radius:14px" src="${esc(url)}"></video>`).join("") : ""}<p>${esc(r.description)}</p>${digital ? `<small>${r.tags.map((t) => "#" + esc(t)).join(" ")}</small><nav><a href="#p${i}">← ${tr ? "Geri" : "Back"}</a><a href="#p${i + 1 === entries.length ? 0 : i + 2}">${i + 1 === entries.length ? (tr ? "Kapak" : "Cover") : tr ? "İleri" : "Next"} →</a></nav>` : ""}</section>`,
+  <h2>${esc(r.title)}</h2>${photo(r)}${digital ? (videos.get(r.id) ?? []).map((url) => `<video controls playsinline preload="metadata" style="width:100%;max-height:68vh;border-radius:14px" src="${esc(url)}"></video>`).join("") : ""}<p>${esc(r.description)}</p>${digital ? `<small>${r.tags.map((t) => "#" + esc(t)).join(" ")}</small><nav><a href="#p${i}">← ${l("Geri", "Back")}</a><a href="#p${i + 1 === entries.length ? 0 : i + 2}">${i + 1 === entries.length ? l("Kapak", "Cover") : l("İleri", "Next")} →</a></nav>` : ""}</section>`,
     )
     .join("")}</body></html>`;
 }

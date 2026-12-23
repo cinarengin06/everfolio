@@ -1,0 +1,7 @@
+{
+  "ios": {
+    "NSPhotoLibraryUsageDescription": "Allow access to add selected photos and videos to your memories.",
+    "NSCameraUsageDescription": "Allow camera access to take photos of documents and events.",
+    "NSMicrophoneUsageDescription": "Allow microphone access to record sound with your videos."
+  }
+}

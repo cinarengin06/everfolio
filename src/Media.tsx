@@ -1,3 +1,4 @@
+import { localize as l } from "./languages";
 import { PhotoViewer } from "./PhotoViewer";
 import { videoFrame } from "./useVideoPosters";
 import { SlideVisible } from "./AttachmentGallery";
@@ -31,9 +32,7 @@ export function StoryPhoto({
     <>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={
-          (tr ? "Tam ekran aç: " : "Open full screen: ") + label
-        }
+        accessibilityLabel={l("Tam ekran aç: ", "Open full screen: ") + label}
         onPress={() => show(true)}
       >
         {children ?? <PostImage uri={uri} label={label} />}
@@ -164,12 +163,8 @@ export function Clip({ db, source }: { db: DB | null; source: string }) {
         {waiting
           ? "…"
           : error
-            ? tr
-              ? "Tekrar dene"
-              : "Retry"
-            : tr
-              ? "Videoyu aç"
-              : "Open video"}
+            ? l("Tekrar dene", "Retry")
+            : l("Videoyu aç", "Open video")}
       </Text>
     </Pressable>
   );
@@ -227,9 +222,7 @@ function Player({
       {poster && !started && (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={
-            i18n.language === "tr" ? "Videoyu oynat" : "Play video"
-          }
+          accessibilityLabel={l("Videoyu oynat", "Play video")}
           onPress={() => {
             start(true);
             player.play();
@@ -334,9 +327,7 @@ export function Cover({
     return (
       <Image
         fadeDuration={180}
-        accessibilityLabel={
-          i18n.language === "tr" ? "Kayıt görseli" : "Entry image"
-        }
+        accessibilityLabel={l("Kayıt görseli", "Entry image")}
         style={{ width: "100%", height, borderRadius: 18 }}
         source={typeof uri === "string" ? { uri } : uri}
       />

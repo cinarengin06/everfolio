@@ -1,3 +1,4 @@
+import { word } from "../src/languages";
 import { useTranslation } from "react-i18next";
 import { restoreLanguage } from "../src/i18n";
 import { useLaunching } from "../src/launch";
@@ -6,7 +7,7 @@ import { ThemeProvider, useTheme } from "../src/theme";
 import * as SplashScreen from "expo-splash-screen";
 import { Stack } from "expo-router";
 import { useFonts } from "expo-font";
-import { Platform, Image, View } from "react-native";
+import { Platform, Image, View, Text } from "react-native";
 import { StatusBar } from "expo-status-bar";
 // Keep the native launch screen visible until the initial route is ready.
 if (Platform.OS !== "web")
@@ -69,22 +70,50 @@ function Root() {
             justifyContent: "center",
           }}
         >
-          <Image
-            fadeDuration={0}
-            accessibilityLabel={
-              language !== "tr"
-                ? "Everfolio. Moments that last forever."
-                : "Everfolio. Küçük anlar, sonsuz hatıralar."
-            }
-            source={
-              language !== "tr"
-                ? require("../assets/brand/splash-en.png")
-                : require("../assets/brand/splash-tr.png")
-            }
-            style={{ width: 320, height: 320 }}
-            resizeMode="contain"
-            onLoadEnd={() => paint(true)}
-          />
+          {language === "en" || language === "tr" ? (
+            <Image
+              fadeDuration={0}
+              accessibilityLabel={
+                language !== "tr"
+                  ? "Everfolio. Moments that last forever."
+                  : "Everfolio. Küçük anlar, sonsuz hatıralar."
+              }
+              source={
+                language !== "tr"
+                  ? require("../assets/brand/splash-en.png")
+                  : require("../assets/brand/splash-tr.png")
+              }
+              style={{ width: 320, height: 320 }}
+              resizeMode="contain"
+              onLoadEnd={() => paint(true)}
+            />
+          ) : (
+            <View
+              style={{ alignItems: "center", gap: 12, paddingHorizontal: 24 }}
+            >
+              <Image
+                fadeDuration={0}
+                source={require("../assets/brand/mark.png")}
+                style={{ width: 116, height: 116 }}
+                resizeMode="contain"
+                onLoadEnd={() => paint(true)}
+              />
+              <Text
+                style={{ fontSize: 36, color: "#17283D", fontWeight: "700" }}
+              >
+                Everfolio
+              </Text>
+              <Text
+                style={{ textAlign: "center", fontSize: 17, color: "#46556B" }}
+              >
+                {word(
+                  language,
+                  "Küçük anlar, sonsuz hatıralar.",
+                  "Moments that last forever.",
+                )}
+              </Text>
+            </View>
+          )}
         </View>
       )}
     </>

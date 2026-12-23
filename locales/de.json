@@ -1,0 +1,7 @@
+{
+  "ios": {
+    "NSPhotoLibraryUsageDescription": "Erlaube den Zugriff, um ausgewählte Fotos und Videos zu deinen Erinnerungen hinzuzufügen.",
+    "NSCameraUsageDescription": "Erlaube den Kamerazugriff, um Dokumente und Veranstaltungen zu fotografieren.",
+    "NSMicrophoneUsageDescription": "Erlaube den Mikrofonzugriff, um Videos mit Ton aufzunehmen."
+  }
+}

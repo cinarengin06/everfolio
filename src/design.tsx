@@ -246,7 +246,10 @@ export function Button({
     }
   }
   if (pending) return <Loading label={l("İşlem yapılıyor…", "Working…")} />;
-  const Icon = icon ?? actionIcons.get(text);
+  const Icon =
+    icon ??
+    actionIcons.get(text) ??
+    Array.from(actionIcons).find(([label]) => l(label, label) === text)?.[1];
   const color = primary ? tokens.navy : c.ink;
   if (detail)
     return (

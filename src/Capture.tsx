@@ -1,3 +1,4 @@
+import { currentLanguage } from "./languages";
 import { localize as l } from "./languages";
 import type { IncomingFiles } from "./incomingFiles";
 import { createVideoPlayer } from "expo-video";
@@ -836,7 +837,7 @@ export function Capture({
         const req = await fetch(
           endpoint +
             "?consent=true&lang=" +
-            l("tr", "en") +
+            currentLanguage() +
             "&retry=" +
             !!analysis,
           { method: "POST", headers: await headers(), body, signal },
@@ -966,9 +967,15 @@ export function Capture({
           school_year: v("year") || rawDate.slice(0, 4),
           tags: [
             ...new Set([
-              types.find(([key]) => key === category)?.[tr ? 1 : 2] ?? category,
+              l(
+                types.find(([key]) => key === category)?.[1] ?? category,
+                types.find(([key]) => key === category)?.[2] ?? category,
+              ),
               ...chunks("tags").filter(
-                (t) => !types.some(([, a, b]) => a === t || b === t),
+                (t) =>
+                  !types.some(
+                    ([, a, b]) => a === t || b === t || l(a, b) === t,
+                  ),
               ),
             ]),
           ].slice(0, 20),
@@ -1258,9 +1265,12 @@ export function Capture({
       )}
       {!db && analysis && (
         <View style={s.card}>
-          <Text style={s.label}>ROBOTICS WORKSHOP</Text>
+          <Text style={s.label}>
+            {l("Robotik atölyesi", "Robotics workshop")}
+          </Text>
           <Text style={s.meta}>
-            Certificate of Participation · Deniz · 2026-05-15 · STEM Club
+            {l("Katılım belgesi", "Certificate of Participation")} · Deniz ·
+            2026-05-15 · {l("STEM Kulübü", "STEM Club")}
           </Text>
         </View>
       )}

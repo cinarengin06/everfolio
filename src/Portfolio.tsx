@@ -572,7 +572,7 @@ export function Portfolio({
             {displayDate(x.event_date, tr)}
           </Text>
           <Text style={s.meta} numberOfLines={2}>
-            {x.description || kind(x)[tr ? 0 : 1]}
+            {x.description || typeName(x.category)}
           </Text>
         </View>
       </Pressable>
@@ -617,7 +617,12 @@ export function Portfolio({
     }
   }
   const typeName = (value: string) =>
-    kinds[value as keyof typeof kinds]?.[tr ? 0 : 1] ?? value;
+    kinds[value as keyof typeof kinds]
+      ? l(
+          kinds[value as keyof typeof kinds][0],
+          kinds[value as keyof typeof kinds][1],
+        )
+      : value;
   const storyFilters = [
     { key: "view", label: l("Görünüm", "View"), value: "" },
     {
@@ -1103,7 +1108,9 @@ export function Portfolio({
                             const label = (
                               tr
                                 ? ["Açık", "Koyu", "Sistem"]
-                                : ["Light", "Dark", "System"]
+                                : ["Light", "Dark", "System"].map((x) =>
+                                    l(x, x),
+                                  )
                             )[i];
                             return (
                               <Pressable
@@ -1262,7 +1269,7 @@ export function Portfolio({
                       },
                     ]}
                   >
-                    {kind(item)[tr ? 0 : 1]}
+                    {typeName(item.category)}
                   </Text>
                 </View>
                 <Text style={s.meta}>
@@ -1300,7 +1307,9 @@ export function Portfolio({
                       <Text style={s.label}>
                         {k === "skills"
                           ? l("Önerilen beceriler", "Suggested skills")
-                          : (extra[k]?.[tr ? 0 : 1] ?? k)}
+                          : extra[k]
+                            ? l(extra[k][0], extra[k][1])
+                            : k}
                       </Text>
                       <Text style={s.body}>{v}</Text>
                     </View>
@@ -1436,7 +1445,12 @@ export function Portfolio({
                     >
                       {tr
                         ? possessive(firstName) + " Hikâyesi"
-                        : firstName + "’s Story"}
+                        : i18n.language === "en"
+                          ? firstName + "’s Story"
+                          : l("Hikâye", "Story of {name}").replace(
+                              "{name}",
+                              firstName,
+                            )}
                     </Text>
                     {students.length > 1 && (
                       <ChevronDown size={17} color={c.sub} />
@@ -1500,7 +1514,7 @@ export function Portfolio({
                           <Text style={s.meta}>
                             {[
                               displayDate(featured.event_date, tr),
-                              kind(featured)[tr ? 0 : 1],
+                              typeName(featured.category),
                             ]
                               .filter(Boolean)
                               .join(" · ")}

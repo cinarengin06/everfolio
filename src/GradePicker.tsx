@@ -1,3 +1,4 @@
+import { localize as l } from "./languages";
 import { useState } from "react";
 import { Text, View } from "react-native";
 import GraduationCap from "lucide-react-native/icons/graduation-cap";
@@ -20,17 +21,17 @@ export function GradePicker({
   const { s } = useDesign();
   const [open, show] = useState(false);
   const current = normalizeGrade(value);
-  const title = tr ? "Yaş veya sınıf" : "Age or grade";
+  const title = l("Yaş veya sınıf", "Age or grade");
   const standard = [...ages, ...preschool, ...grades];
   const available = new Set(
     (filterOptions ?? [current]).map(normalizeGrade).filter(Boolean),
   );
   const sections = [
-    { title: tr ? "Yaş" : "Age", options: ages },
-    { title: tr ? "Okul öncesi" : "Preschool", options: preschool },
-    { title: tr ? "Sınıf" : "Grade", options: grades },
+    { title: l("Yaş", "Age"), options: ages },
+    { title: l("Okul öncesi", "Preschool"), options: preschool },
+    { title: l("Sınıf", "Grade"), options: grades },
     {
-      title: tr ? "Diğer" : "Other",
+      title: l("Diğer", "Other"),
       options: [...available].filter((item) => !standard.includes(item)),
     },
   ];
@@ -76,12 +77,8 @@ export function GradePicker({
         <Button
           text={
             filterOptions
-              ? tr
-                ? "Tümü"
-                : "All"
-              : tr
-                ? "Seçimi kaldır"
-                : "Clear selection"
+              ? l("Tümü", "All")
+              : l("Seçimi kaldır", "Clear selection")
           }
           press={() => select("")}
         />

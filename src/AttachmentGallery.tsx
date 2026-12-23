@@ -1,3 +1,4 @@
+import { localize as l } from "./languages";
 import {
   Children,
   createContext,
@@ -134,7 +135,7 @@ export function AttachmentGallery({
         >
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={tr ? "Önceki ek" : "Previous attachment"}
+            accessibilityLabel={l("Önceki ek", "Previous attachment")}
             disabled={!index}
             onPress={() => move(index - 1)}
             style={{ padding: 11, opacity: index ? 1 : 0.25 }}
@@ -161,7 +162,7 @@ export function AttachmentGallery({
 
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={tr ? "Sonraki ek" : "Next attachment"}
+            accessibilityLabel={l("Sonraki ek", "Next attachment")}
             disabled={index === count - 1}
             onPress={() => move(index + 1)}
             style={{ padding: 11, opacity: index === count - 1 ? 0.25 : 1 }}

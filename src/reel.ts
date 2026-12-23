@@ -1,3 +1,4 @@
+import { localize as l } from "./languages";
 import { decode } from "jpeg-js";
 import { GIFEncoder, applyPalette, quantize } from "gifenc";
 import type { Moment } from "./auth";
@@ -116,7 +117,7 @@ export async function createReel(
       caption(rgba, title, 14, 25, 1, palette.ink);
       if (pic) photo(rgba, pic);
       const y = pic ? 368 : 86;
-      const category = tr ? (categories[m.category] ?? m.category) : m.category;
+      const category = l(categories[m.category] ?? m.category, m.category);
       caption(
         rgba,
         [m.event_date && displayDate(m.event_date, tr), category, m.school_year]

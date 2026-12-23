@@ -1,3 +1,4 @@
+import { localize as l } from "./languages";
 import { useEffect, useRef, useState } from "react";
 import {
   Animated,
@@ -80,7 +81,7 @@ export function PhotoViewer({ uri, photos, label, close }: Props) {
           >
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={tr ? "Kapat" : "Close"}
+              accessibilityLabel={l("Kapat", "Close")}
               onPress={close}
               style={{
                 margin: 12,

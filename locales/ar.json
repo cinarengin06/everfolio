@@ -1,0 +1,7 @@
+{
+  "ios": {
+    "NSPhotoLibraryUsageDescription": "اسمح بالوصول لإضافة الصور ومقاطع الفيديو المحددة إلى ذكرياتك.",
+    "NSCameraUsageDescription": "اسمح بالوصول إلى الكاميرا لتصوير المستندات والفعاليات.",
+    "NSMicrophoneUsageDescription": "اسمح بالوصول إلى الميكروفون لتسجيل الفيديو مع الصوت."
+  }
+}

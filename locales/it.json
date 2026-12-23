@@ -1,0 +1,7 @@
+{
+  "ios": {
+    "NSPhotoLibraryUsageDescription": "Consenti l’accesso per aggiungere foto e video selezionati ai ricordi.",
+    "NSCameraUsageDescription": "Consenti l’uso della fotocamera per fotografare documenti ed eventi.",
+    "NSMicrophoneUsageDescription": "Consenti l’uso del microfono per registrare video con audio."
+  }
+}

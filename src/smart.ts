@@ -1,3 +1,4 @@
+import { localize as l } from "./languages";
 import { requireOptionalNativeModule } from "expo";
 import type { Moment } from "./auth";
 import { dateValue } from "./captureRules";
@@ -43,7 +44,7 @@ export function suggest(raw: string, tr: boolean) {
       ),
     ) ??
     lines[0] ??
-    (tr ? "Anı" : "Memory");
+    l("Anı", "Memory");
   return {
     title: title.slice(0, 160),
     description: lines
@@ -165,15 +166,15 @@ export function visualDraft(labels: string[], tr: boolean) {
     new Set(
       labels
         .filter((x) => Object.hasOwn(subjects, x))
-        .map((x) => (tr ? subjects[x] : x.replaceAll("_", " "))),
+        .map((x) => l(subjects[x], x.replaceAll("_", " "))),
     ),
   ).slice(0, 4);
   return tags.length
     ? {
         tags: tags.join(", "),
-        title: tags[0] + (tr ? " anısı" : " memory"),
+        title: tr ? tags[0] + " anısı" : l("Anı", "Memory") + " · " + tags[0],
         description:
-          (tr ? "Fotoğrafta öne çıkanlar: " : "Photo highlights: ") +
+          l("Fotoğrafta öne çıkanlar: ", "Photo highlights: ") +
           tags.join(", "),
       }
     : null;

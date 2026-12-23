@@ -1,3 +1,4 @@
+import { localize as l } from "./languages";
 import type { Moment } from "./auth";
 
 export type DemoStory = Moment & {
@@ -7,7 +8,6 @@ export type DemoStory = Moment & {
   quote: string;
 };
 export function demoStories(tr: boolean): DemoStory[] {
-  const l = (a: string, b: string) => (tr ? a : b);
   const common = { student_id: "sample", status: "published", link: null };
   return [
     {

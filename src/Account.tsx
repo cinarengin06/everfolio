@@ -30,7 +30,11 @@ export function LegalLinks() {
             )
           }
         >
-          {(tr ? ["Gizlilik", "Kullanım Koşulları"] : ["Privacy", "Terms"])[i]}
+          {
+            (tr
+              ? ["Gizlilik", "Kullanım Koşulları"]
+              : ["Privacy", "Terms"].map((x) => l(x, x)))[i]
+          }
         </Text>
       ))}
     </View>

@@ -1,3 +1,4 @@
+import { dateLocale } from "./languages";
 import { localize as l } from "./languages";
 import Plus from "lucide-react-native/icons/plus";
 
@@ -238,7 +239,7 @@ export function PortfolioLibrary({
     .join(" · ");
   const [byline, writeByline] = useState("");
   const line = byline.replace(/[\r\n]+/g, " ").trim();
-  const prefix = line ? l("Öğrenci: ", "Student: ") + line + "\n\n" : "";
+  const prefix = line ? (tr ? "Öğrenci: " : "Student: ") + line + "\n\n" : "";
   const [draft, setDraft] =
     useState<Omit<PublishedPortfolio, "published_at">>();
   const publicDescription = prefix + (draft?.description.trim() ?? "");
@@ -1074,11 +1075,10 @@ export function PortfolioLibrary({
                   )}
                   {excess > 0 && (
                     <Text accessibilityRole="alert" style={{ color: c.danger }}>
-                      {tr
-                        ? "Tanıtım metnini " + excess + " karakter kısalt."
-                        : "Shorten the introduction by " +
-                          excess +
-                          " characters."}
+                      {l(
+                        "Tanıtım metnini {n} karakter kısalt.",
+                        "Shorten the introduction by {n} characters.",
+                      ).replace("{n}", String(excess))}
                     </Text>
                   )}
                   {exceedsLimit && (
@@ -1183,7 +1183,7 @@ export function PortfolioLibrary({
                   ? l("Portfolyom", "My portfolio")
                   : l("Herkese açık", "Public"),
                 new Date(p.published_at).toLocaleDateString(
-                  l("tr-TR", "en-US"),
+                  dateLocale("en-US"),
                 ),
               ].join(" · ")}
 
@@ -1241,7 +1241,7 @@ export function PortfolioLibrary({
                 <Text style={[s.meta, { color: palette.accent }]}>
                   EVERFOLIO ·{" "}
                   {new Date(reading.published_at).toLocaleDateString(
-                    l("tr-TR", "en-US"),
+                    dateLocale("en-US"),
                   )}
                 </Text>
                 <Text style={[s.title, { color: palette.ink }]}>

@@ -1,3 +1,4 @@
+import { localize as l } from "./languages";
 // Multi-label nearest-prototype classifier. Character n-grams allow inflected
 // Turkish words to match the examples without sending children's text off device.
 const examples = [
@@ -88,5 +89,5 @@ export function inferSkills(input: string, tr: boolean) {
         }),
       ),
     )
-    .map((x) => (tr ? x.tr : x.en));
+    .map((x) => l(x.tr, x.en));
 }

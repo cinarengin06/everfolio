@@ -1,3 +1,4 @@
+import { currentLanguage } from "./languages";
 import { localize as l } from "./languages";
 import ThumbsUp from "lucide-react-native/icons/thumbs-up";
 import ThumbsDown from "lucide-react-native/icons/thumbs-down";
@@ -147,7 +148,11 @@ export function Evidence({ entry, tr }: { entry: DemoStory; tr: boolean }) {
               }}
             >
               <Text style={s.meta}>
-                {i === 2 ? "Tie-break" : l(i + 1 + ". set", "Set " + (i + 1))}
+                {i === 2
+                  ? l("Tie-break", "Tie-break")
+                  : tr
+                    ? i + 1 + ". set"
+                    : l("Set", "Set") + " " + (i + 1)}
               </Text>
               <Text style={s.heading}>{score}</Text>
             </View>
@@ -288,8 +293,8 @@ export function DemoBooks({
     (x) =>
       !shared ||
       (x.title + " " + x.author)
-        .toLocaleLowerCase(l("tr", "en"))
-        .includes(query.trim().toLocaleLowerCase(l("tr", "en"))),
+        .toLocaleLowerCase(currentLanguage())
+        .includes(query.trim().toLocaleLowerCase(currentLanguage())),
   );
   return (
     <View style={s.stack}>
@@ -316,7 +321,7 @@ export function DemoBooks({
             meta={book.rows.length + l(" anı", " memories")}
             description={
               (shared
-                ? l("Öğrenci: ", "Student: ") + book.author + "\n\n"
+                ? (tr ? "Öğrenci: " : "Student: ") + book.author + "\n\n"
                 : "") + book.description
             }
             image={book.rows[0].photo}

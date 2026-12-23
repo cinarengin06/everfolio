@@ -1,3 +1,5 @@
+import { dateLocale } from "./languages";
+import { localize as l } from "./languages";
 import { useState } from "react";
 import { View, Text, Pressable, Image } from "react-native";
 import { useDesign } from "./design";
@@ -31,7 +33,7 @@ export function Mosaic({
         ? ""
         : date.slice(0, mode === "year" ? 4 : 7) ||
           row.school_year ||
-          (tr ? "Tarihsiz" : "Undated");
+          l("Tarihsiz", "Undated");
     groups.set(key, [...(groups.get(key) ?? []), row]);
   }
   const cols = mode === "all" ? 3 : 2;
@@ -42,7 +44,7 @@ export function Mosaic({
         .map(([key, items]) => {
           const month = /^\d{4}-\d{2}$/.test(key)
             ? new Date(key + "-01T12:00:00").toLocaleDateString(
-                tr ? "tr-TR" : "en-US",
+                dateLocale("en-US"),
                 { year: "numeric", month: "long" },
               )
             : key;
@@ -67,13 +69,7 @@ export function Mosaic({
                     <Text style={s.heading}>{month}</Text>
                     <Text style={s.meta}>
                       {items.length} ·{" "}
-                      {expanded
-                        ? tr
-                          ? "Daralt"
-                          : "Collapse"
-                        : tr
-                          ? "Tümü"
-                          : "All"}
+                      {expanded ? l("Daralt", "Collapse") : l("Tümü", "All")}
                     </Text>
                   </Pressable>
                 ))}
@@ -151,7 +147,7 @@ export function Mosaic({
                         <Pressable
                           accessibilityRole="button"
                           accessibilityLabel={
-                            (tr ? "Anıyı aç: " : "Open memory: ") + x.title
+                            l("Anıyı aç: ", "Open memory: ") + x.title
                           }
                           onPress={() => view(x)}
                           style={{

@@ -1,0 +1,7 @@
+{
+  "ios": {
+    "NSPhotoLibraryUsageDescription": "Seçtiğin fotoğrafları ve videoları anılarına eklemek için galeri erişimi gerekir.",
+    "NSCameraUsageDescription": "Belge ve etkinlik fotoğrafları çekmek için kamera erişimi gerekir.",
+    "NSMicrophoneUsageDescription": "Videoları sesli kaydetmek için mikrofon erişimi gerekir."
+  }
+}

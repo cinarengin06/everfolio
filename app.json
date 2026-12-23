@@ -4,6 +4,15 @@
     "slug": "everfolio",
     "scheme": "everfolio",
     "version": "0.1.0",
+    "locales": {
+      "tr": "./locales/tr.json",
+      "en": "./locales/en.json",
+      "de": "./locales/de.json",
+      "it": "./locales/it.json",
+      "es": "./locales/es.json",
+      "ar": "./locales/ar.json",
+      "ru": "./locales/ru.json"
+    },
     "plugins": [
       "./scripts/withMetro.cjs",
       "expo-router",
