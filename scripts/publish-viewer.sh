@@ -11,6 +11,7 @@ console.log("const config="+JSON.stringify({url,key})+";")' >"$dir/config.js"
 parent=$(git ls-remote origin refs/heads/gh-pages|cut -f1)
 if [ -n "$parent" ];then git fetch origin gh-pages; fi
 # Keep the shared app website when refreshing the portfolio reader.
-tree=$({ for f in index.html viewer.js config.js privacy.html terms.html delete.html account.js legal.css; do printf '100644 blob %s\t%s\n' "$(git hash-object -w "$dir/$f")" "$f"; done; if [ -n "$parent" ]; then git ls-tree "$parent" -- apps; fi; } | git mktree)
+music=$(for f in assets/music/*.mp3; do printf '100644 blob %s\t%s\n' "$(git hash-object -w "$f")" "${f##*/}"; done | git mktree)
+tree=$({ printf '040000 tree %s\tmusic\n' "$music"; for f in index.html viewer.js config.js privacy.html terms.html delete.html account.js legal.css; do printf '100644 blob %s\t%s\n' "$(git hash-object -w "$dir/$f")" "$f"; done; if [ -n "$parent" ]; then git ls-tree "$parent" -- apps; fi; } | git mktree)
 commit=$(git commit-tree "$tree" ${parent:+-p "$parent"} -m 'Publish standalone portfolio reader [skip ci]')
 git -c core.hooksPath=/dev/null push origin "$commit:refs/heads/gh-pages"

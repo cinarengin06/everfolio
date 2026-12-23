@@ -304,6 +304,7 @@ export function BookMenu(props: MenuProps) {
     const snapshot = {
       title,
       theme: book?.settings.theme ?? 0,
+      theme_music: book?.settings.music === "theme",
       sections: entries.map((r) => ({
         title: memory ? "" : r.title,
         date: r.event_date,

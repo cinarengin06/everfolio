@@ -1,3 +1,4 @@
+import { portfolioPalettes } from "./palettes";
 import {
   createContext,
   useContext,
@@ -8,10 +9,13 @@ import {
 import { Appearance, Platform, useColorScheme } from "react-native";
 import * as SecureStore from "expo-secure-store";
 
+const paletteKey = "everfolio.palette";
 const key = "everfolio.theme";
 export const modes = ["light", "dark", "system"] as const;
 type Mode = (typeof modes)[number];
 const Theme = createContext<{
+  palette: number;
+  setPalette: (index: number) => void;
   mode: Mode;
   dark: boolean;
   ready: boolean;
@@ -19,6 +23,8 @@ const Theme = createContext<{
   failed: boolean;
   choose: (value: Mode) => void;
 }>({
+  palette: 0,
+  setPalette: () => {},
   mode: "light",
   dark: false,
   ready: false,
@@ -29,6 +35,7 @@ const Theme = createContext<{
 export const useTheme = () => useContext(Theme);
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
+  const [palette, select] = useState(0);
   const [mode, setMode] = useState<Mode>("light");
   const [ready, setReady] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -47,6 +54,12 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
           (value === "light" || value === "dark" || value === "system")
         )
           setMode(value);
+        const index = Number(
+          Platform.OS === "web"
+            ? localStorage.getItem(paletteKey)
+            : await SecureStore.getItemAsync(paletteKey),
+        );
+        if (live && portfolioPalettes[index]) select(index);
       } catch {
         if (live) setFailed(true);
       } finally {
@@ -62,6 +75,21 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     if (ready && Platform.OS !== "web")
       Appearance.setColorScheme(mode === "system" ? "auto" : mode);
   }, [mode, ready]);
+  async function setPalette(index: number) {
+    if (saving || !ready || !portfolioPalettes[index]) return;
+    select(index);
+    setSaving(true);
+    setFailed(false);
+    try {
+      if (Platform.OS === "web")
+        localStorage.setItem(paletteKey, String(index));
+      else await SecureStore.setItemAsync(paletteKey, String(index));
+    } catch {
+      setFailed(true);
+    } finally {
+      setSaving(false);
+    }
+  }
   async function choose(value: Mode) {
     if (saving || !ready) return;
     setMode(value);
@@ -78,7 +106,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }
   const dark = mode === "system" ? system === "dark" : mode === "dark";
   return (
-    <Theme.Provider value={{ mode, dark, ready, saving, failed, choose }}>
+    <Theme.Provider
+      value={{ palette, setPalette, mode, dark, ready, saving, failed, choose }}
+    >
       {children}
     </Theme.Provider>
   );

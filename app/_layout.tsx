@@ -1,3 +1,4 @@
+import { useDesign } from "../src/design";
 import { word } from "../src/languages";
 import { useTranslation } from "react-i18next";
 import { restoreLanguage } from "../src/i18n";
@@ -44,7 +45,7 @@ function Root() {
   }, [painted]);
   const splash = Platform.OS !== "web" && (launching || !minimum);
   const { dark, ready } = useTheme();
-  const backgroundColor = dark ? "#101C2B" : "#FAFAF9";
+  const backgroundColor = useDesign().c.bg;
   if (Platform.OS !== "web" && (!language || !ready || (!loaded && !error)))
     return null;
   return (

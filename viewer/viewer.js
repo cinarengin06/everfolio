@@ -304,9 +304,7 @@ async function show() {
       "/rest/v1/" +
       (shared
         ? "rpc/read_presentation"
-        : "published_portfolios?id=eq." +
-          id +
-          "&select=title,description,theme,gallery"),
+        : "published_portfolios?id=eq." + id + "&select=*"),
     {
       method: shared ? "POST" : "GET",
       cache: "no-store",
@@ -321,7 +319,35 @@ async function show() {
   if (!book?.title) throw Error();
   root.replaceChildren();
   const hero = add(root, "article");
-  hero.style.background = ["#fff", "#e8f4ed", "#ffe4d3"][book.theme] || "white";
+  const covers = [
+    "#F5F6F8",
+    "#E8F4ED",
+    "#FFE4D3",
+    "#DBEDFF",
+    "#FAE5F4",
+    "#FFE1EB",
+    "#CFF5F5",
+    "#FFE6B2",
+    "#EEE6FA",
+    "#E2F7CE",
+    "#FFE0D9",
+  ];
+  const theme =
+    Number.isInteger(book.theme) &&
+    book.theme >= 0 &&
+    book.theme < covers.length
+      ? book.theme
+      : 0;
+  hero.style.background = covers[theme];
+  if (book.theme_music === true) {
+    const track = add(hero, "audio");
+    track.src = "./music/" + theme + ".mp3";
+    track.controls = true;
+    track.loop = true;
+    track.preload = "none";
+    track.volume = 0.45;
+    track.style.maxWidth = "100%";
+  }
   add(hero, "small", shared ? privateLabel : publicLabel);
   add(hero, "h1", book.title);
   const student =

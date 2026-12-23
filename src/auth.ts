@@ -24,6 +24,7 @@ export type Student = {
 export type PortfolioSettings = {
   ids: string[];
   theme: number;
+  music?: string;
   layout: import("./exportHtml").PdfLayout;
   photos: boolean;
   edits: Record<string, Partial<Pick<Moment, "title" | "description">>>;
@@ -39,6 +40,7 @@ export type PublishedPortfolio = {
   gallery?: string[];
   thumbnail?: string | null;
   theme?: number;
+  theme_music?: boolean;
   id: string;
   title: string;
   description: string;
@@ -118,7 +120,12 @@ export type Database = {
         Partial<
           Pick<
             PublishedPortfolio,
-            "title" | "description" | "gallery" | "thumbnail" | "theme"
+            | "title"
+            | "description"
+            | "gallery"
+            | "thumbnail"
+            | "theme"
+            | "theme_music"
           >
         >
       >;

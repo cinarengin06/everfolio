@@ -38,6 +38,41 @@ public class EverfolioMediaModule: Module {
       }
       return try scan(VNImageRequestHandler(url:url,options:[:]))
     }
+    AsyncFunction("addSoundtrack") { (movie: String, song: String, destination: String) async throws -> Void in
+      guard let videoURL = URL(string: movie), videoURL.isFileURL,
+            let audioURL = URL(string: song), audioURL.isFileURL,
+            let target = URL(string: destination), target.isFileURL else { throw CocoaError(.fileReadUnknown) }
+      let video = AVURLAsset(url: videoURL)
+      let music = AVURLAsset(url: audioURL)
+      let composition = AVMutableComposition()
+      guard let source = try await video.loadTracks(withMediaType: .video).first,
+            let audio = try await music.loadTracks(withMediaType: .audio).first,
+            let picture = composition.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid),
+            let sound = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)
+      else { throw CocoaError(.fileReadCorruptFile) }
+      let duration = try await video.load(.duration)
+      let range = try await audio.load(.timeRange)
+      guard duration.isNumeric, range.duration.isNumeric, range.duration.seconds >= 0.25 else { throw CocoaError(.fileReadCorruptFile) }
+      try picture.insertTimeRange(CMTimeRange(start: .zero, duration: duration), of: source, at: .zero)
+      var start = CMTime.zero
+      while start < duration {
+        let length = CMTimeMinimum(range.duration, CMTimeSubtract(duration, start))
+        try sound.insertTimeRange(CMTimeRange(start: range.start, duration: length), of: audio, at: start)
+        start = CMTimeAdd(start, length)
+      }
+      let mix = AVMutableAudioMix()
+      let volume = AVMutableAudioMixInputParameters(track: sound)
+      let fade = CMTime(seconds: min(0.8, duration.seconds / 3), preferredTimescale: 600)
+      volume.setVolumeRamp(fromStartVolume: 0, toEndVolume: 0.55, timeRange: CMTimeRange(start: .zero, duration: fade))
+      volume.setVolumeRamp(fromStartVolume: 0.55, toEndVolume: 0, timeRange: CMTimeRange(start: CMTimeSubtract(duration, fade), duration: fade))
+      mix.inputParameters = [volume]
+      guard let exporter = AVAssetExportSession(asset: composition, presetName: AVAssetExportPresetHighestQuality) else { throw CocoaError(.fileWriteUnknown) }
+      exporter.audioMix = mix
+      exporter.outputURL = target
+      exporter.outputFileType = .mp4
+      await exporter.export()
+      guard exporter.status == .completed else { throw CocoaError(.fileWriteUnknown) }
+    }
     AsyncFunction("renderReel") { (pages: [[String:String]], dest: String) async throws -> Void in
       guard let url = URL(string:dest), url.isFileURL, !pages.isEmpty else {throw CocoaError(.fileReadUnknown)}
       let writer = try AVAssetWriter(outputURL:url,fileType:.mp4)

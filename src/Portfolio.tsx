@@ -1,3 +1,4 @@
+import { ThemePicker } from "./ThemePicker";
 import { localize as l } from "./languages";
 import { LanguagePicker } from "./LanguagePicker";
 import { useIncomingFiles } from "./incomingFiles";
@@ -1150,6 +1151,12 @@ export function Portfolio({
                             );
                           })}
                         </View>
+                        <ThemePicker
+                          active={theme.palette}
+                          select={theme.setPalette}
+                          disabled={theme.saving || !theme.ready}
+                          app
+                        />
                         {theme.failed && (
                           <Text
                             accessibilityRole="alert"
@@ -2286,11 +2293,11 @@ export function Portfolio({
                     borderRadius: 17,
                     alignItems: "center",
                     justifyContent: "center",
-                    backgroundColor: i === 2 ? tokens.coral : "transparent",
+                    backgroundColor: i === 2 ? c.action : "transparent",
                   }}
                 >
                   <Icon
-                    color={i === 2 ? tokens.navy : i === tab ? c.accent : c.ink}
+                    color={i === 2 ? c.onAction : i === tab ? c.accent : c.ink}
                     size={23}
                     strokeWidth={i === tab ? 2.5 : 1.6}
                   />

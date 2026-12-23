@@ -2,11 +2,8 @@ import { currentLanguage } from "./languages";
 import { localize as l } from "./languages";
 import type { Moment } from "./auth";
 import { displayDate } from "./timeline";
-export const portfolioPalettes = [
-  { ink: "#0F2B4C", accent: "#A5372F", cover: "#F5F6F8" },
-  { ink: "#193C33", accent: "#267D78", cover: "#E8F4ED" },
-  { ink: "#563D29", accent: "#A86D43", cover: "#FFE4D3" },
-] as const;
+import { portfolioPalettes, ornaments } from "./palettes";
+export { portfolioPalettes };
 export type PdfLayout = "story" | "album" | "compact";
 const esc = (s: string) =>
   s
@@ -24,6 +21,7 @@ export function exportHtml(
   layout: PdfLayout = "story",
   digital = false,
   videos: ReadonlyMap<string, string[]> = new Map(),
+  music = "",
 ) {
   const { ink, accent, cover } =
     portfolioPalettes[theme] ?? portfolioPalettes[0];
@@ -55,7 +53,8 @@ export function exportHtml(
   ${layout === "album" ? "section{text-align:center}section img{display:inline-block;width:46%;margin:2%;max-height:85mm}section p{text-align:left}" : ""}
   ${layout === "compact" ? "section{break-before:auto;margin-top:5mm;padding-top:3mm}section img{display:inline-block;width:30%;margin:1%;max-height:52mm}h2{font-size:16pt;margin:2mm 0}" : ""}
   ${digital ? `@media screen{html{background:${cover};scroll-snap-type:y proximity}body{max-width:760px;margin:auto}header,section{scroll-snap-align:start;box-sizing:border-box;min-height:100svh;padding:clamp(22px,6vw,56px);display:flex;flex-direction:column;justify-content:center}section{background:white;margin:0}section img,header img{max-height:53vh;width:100%;margin:12px auto}nav{display:flex;gap:14px;justify-content:space-between;margin-top:24px}a{background:${ink};color:white;text-decoration:none;border-radius:24px;padding:12px 20px;font:16px sans-serif}}@media print{nav{display:none}}` : ""}
-  </style></head><body><header id="p0"><small>EVERFOLIO</small>
+  </style></head><body><header id="p0"><small style="color:${accent}">${ornaments[theme] ?? ""}　EVERFOLIO</small>
+  ${digital && /^data:audio\/(mpeg|mp4|wav|aac);base64,/.test(music) ? `<audio controls loop style="max-width:100%" src="${esc(music)}"></audio>` : ""}
   <h1>${esc(title)}</h1><h2>${esc(name)}</h2>
   ${entries.length ? photo(entries[0], true) + "<p>" + l("Kapak", "Cover") + " · " + esc(entries[0].title) + "</p>" : ""}
   ${digital ? `<nav><a href="#p1">${l("Sunuma başla", "Start")} →</a></nav>` : ""}

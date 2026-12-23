@@ -1,3 +1,4 @@
+import { portfolioPalettes, tint } from "./palettes";
 import { localize as l } from "./languages";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
 import ArrowLeft from "lucide-react-native/icons/arrow-left";
@@ -89,7 +90,33 @@ const night = {
   danger: "#FFB3A9",
 };
 export function useDesign() {
-  const c = useTheme().dark ? night : light;
+  const { dark, palette } = useTheme();
+  const base = dark ? night : light;
+  const p = portfolioPalettes[palette] ?? portfolioPalettes[0];
+  const highlight = tint(p.accent, p.cover, 0.57);
+  const c =
+    palette === 0
+      ? base
+      : {
+          ...base,
+          bg: dark
+            ? tint("#0B1019", p.ink, 0.38)
+            : tint(p.cover, "#FFFFFF", 0.55),
+          card: dark
+            ? tint("#171E29", p.ink, 0.46)
+            : tint("#FFFFFF", p.cover, 0.11),
+          ink: dark ? tint(p.cover, "#FFFFFF", 0.6) : p.ink,
+          body: dark
+            ? tint(p.cover, "#FFFFFF", 0.16)
+            : tint(p.ink, "#333333", 0.18),
+          soft: dark ? tint("#1B1D26", p.accent, 0.26) : p.cover,
+          line: dark
+            ? tint("#313543", p.accent, 0.37)
+            : tint(p.cover, p.ink, 0.12),
+          action: dark ? highlight : p.accent,
+          onAction: dark ? "#091220" : "#FFFFFF",
+          accent: dark ? highlight : p.accent,
+        };
   const s = StyleSheet.create({
     title: {
       fontFamily: headingFont,
@@ -250,7 +277,7 @@ export function Button({
     icon ??
     actionIcons.get(text) ??
     Array.from(actionIcons).find(([label]) => l(label, label) === text)?.[1];
-  const color = primary ? tokens.navy : c.ink;
+  const color = primary ? c.onAction : c.ink;
   if (detail)
     return (
       <Pressable
@@ -301,8 +328,8 @@ export function Button({
         paddingVertical: 10,
         borderRadius: 13,
         borderWidth: 1,
-        borderColor: primary ? tokens.coral : c.isLight ? c.soft : c.line,
-        backgroundColor: primary ? tokens.coral : c.isLight ? c.soft : c.card,
+        borderColor: primary ? c.action : c.isLight ? c.soft : c.line,
+        backgroundColor: primary ? c.action : c.isLight ? c.soft : c.card,
         opacity: disabled ? 0.45 : pressed ? 0.72 : 1,
       })}
     >

@@ -1,3 +1,7 @@
+import { ornaments } from "./palettes";
+import { ThemePicker, themeIcons } from "./ThemePicker";
+import { MusicPicker } from "./MusicPicker";
+import { songChoice, soundtrack } from "./music";
 import { localize as l } from "./languages";
 import ArrowUp from "lucide-react-native/icons/arrow-up";
 import X from "lucide-react-native/icons/x";
@@ -183,9 +187,16 @@ export function Builder({
   const templates = tr
     ? ["Hikâye", "Fotoğraf albümü", "Kompakt"]
     : ["Story", "Photo album", "Compact"].map((x) => l(x, x));
-  const themes = tr
-    ? ["Mercan", "Adaçayı", "Şeftali"]
-    : ["Coral", "Sage", "Peach"].map((x) => l(x, x));
+  const [musicPreference, setMusic] = useState<string | undefined>(
+    saved?.settings.music,
+  );
+  const music =
+    musicPreference === undefined
+      ? !saved || theme !== saved.settings.theme
+        ? "theme"
+        : "off"
+      : songChoice(musicPreference);
+  const Motif = themeIcons[theme] ?? themeIcons[0];
   const palette = portfolioPalettes[theme] ?? portfolioPalettes[0];
   async function savePortfolio() {
     if (busy || !title.trim() || (!saved && !selected.length)) return;
@@ -197,6 +208,7 @@ export function Builder({
         settings: {
           ids: selected.map((r) => r.id),
           theme,
+          music,
           layout,
           photos,
           edits: Object.fromEntries(
@@ -248,7 +260,13 @@ export function Builder({
           )
         : new Map<string, string[]>();
       if (mp4) {
-        if (!media?.renderReel) throw Error("native");
+        if (!media?.renderReel || (music !== "off" && !media.addSoundtrack))
+          throw Error("native");
+        const song = await soundtrack(theme, music);
+        const mixed = new File(
+          Paths.cache,
+          "Everfolio-" + randomUUID() + ".mp4",
+        );
         const output = new File(
           Paths.cache,
           "Everfolio-" + randomUUID() + ".mp4",
@@ -258,7 +276,7 @@ export function Builder({
             (images.get(r.id)?.length ? images.get(r.id)! : [""]).map(
               (photo) => ({
                 ...palette,
-                album: title,
+                album: (ornaments[theme] ?? "") + "   " + title,
                 photo,
                 title: r.title,
                 date: displayDate(r.event_date, tr),
@@ -268,12 +286,19 @@ export function Builder({
             ),
           );
           await media.renderReel(pages, output.uri);
-          await Sharing.shareAsync(output.uri, {
+          if (song)
+            await media.addSoundtrack!(output.uri, song, mixed.uri).catch(
+              () => {
+                throw Error("music");
+              },
+            );
+          await Sharing.shareAsync(song ? mixed.uri : output.uri, {
             mimeType: "video/mp4",
             UTI: "public.mpeg-4",
           });
         } finally {
           if (output.exists) output.delete();
+          if (mixed.exists) mixed.delete();
         }
         return;
       }
@@ -306,15 +331,17 @@ export function Builder({
       }
     } catch (e) {
       fail(
-        e instanceof Error && e.message === "native"
-          ? l(
-              "HD video için uygulamayı güncelle.",
-              "Update the app for HD video.",
-            )
-          : l(
-              "PortVideo hazırlanamadı. Fotoğraflar yüklenince tekrar deneyin.",
-              "PortVideo failed. Try again after photos finish uploading.",
-            ),
+        e instanceof Error && e.message === "music"
+          ? l("Şarkı açılamadı.", "Cannot open song.")
+          : e instanceof Error && e.message === "native"
+            ? l(
+                "HD video için uygulamayı güncelle.",
+                "Update the app for HD video.",
+              )
+            : l(
+                "PortVideo hazırlanamadı. Fotoğraflar yüklenince tekrar deneyin.",
+                "PortVideo failed. Try again after photos finish uploading.",
+              ),
       );
     } finally {
       setBusy(false);
@@ -369,6 +396,7 @@ export function Builder({
         digital && withVideo
           ? await videoCopies(db, selectedIds, videos)
           : undefined,
+        digital ? await soundtrack(theme, music, true) : "",
       );
       if (digital) {
         if (Platform.OS === "web") {
@@ -451,6 +479,7 @@ export function Builder({
     !saved ||
     saved.title !== title.trim() ||
     saved.settings.theme !== theme ||
+    songChoice(saved.settings.music) !== music ||
     saved.settings.layout !== layout ||
     saved.settings.photos !== photos ||
     saved.settings.ids.join(",") !== imageIds ||
@@ -466,6 +495,7 @@ export function Builder({
           borderRadius: 21,
         }}
       >
+        <Motif size={28} color={palette.accent} />
         {cover && (!preview || photos) && covers[cover.id] && (
           <StoryPhoto
             uri={slides[0] ?? covers[cover.id]}
@@ -488,6 +518,7 @@ export function Builder({
           {title}
         </Text>
       </View>
+      {preview && !busy && <MusicPicker theme={theme} choice={music} />}
       {!preview ? (
         <>
           {chips(purposes, title, (i) => setTitle(purposes[i]))}
@@ -586,41 +617,10 @@ export function Builder({
               </Pressable>
             ))}
           </View>
-          <Text style={s.label}>{l("Renk teması", "Color theme")}</Text>
-          <View style={s.wrap}>
-            {themes.map((label, i) => (
-              <Pressable
-                key={label}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: i === theme }}
-                onPress={() => style(i)}
-                style={[
-                  s.row,
-                  {
-                    backgroundColor: portfolioPalettes[i].cover,
-                    minHeight: 48,
-                    borderRadius: 16,
-                    paddingHorizontal: 12,
-                    borderColor:
-                      i === theme ? portfolioPalettes[i].accent : "transparent",
-                    borderWidth: 2,
-                  },
-                ]}
-              >
-                <View
-                  style={{
-                    height: 14,
-                    width: 14,
-                    borderRadius: 7,
-                    backgroundColor: portfolioPalettes[i].accent,
-                  }}
-                />
-                <Text style={[s.label, { color: portfolioPalettes[i].ink }]}>
-                  {label}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
+          <ThemePicker active={theme} disabled={busy} select={style} />
+          {!busy && (
+            <MusicPicker theme={theme} choice={music} change={setMusic} />
+          )}
           <Text style={s.heading}>{l("Kayıtları seç", "Select entries")}</Text>
           <Text style={s.meta}>
             {l(
@@ -840,7 +840,7 @@ export function Builder({
               <EntryAction
                 icon={Film}
                 tone={3}
-                label="Video"
+                label={l("Video", "Video")}
                 disabled={busy || !selected.length}
                 run={() => void outputReel(true)}
               />
@@ -903,7 +903,7 @@ export function Builder({
           <EntryAction
             icon={Film}
             tone={3}
-            label="Video"
+            label={l("Video", "Video")}
             hint={l("Video paylaş", "Share video")}
             disabled={busy || !selected.length}
             run={() => void outputReel(true)}

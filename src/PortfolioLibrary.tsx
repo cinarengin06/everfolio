@@ -1,3 +1,5 @@
+import { MusicPicker } from "./MusicPicker";
+import { themeIcons } from "./ThemePicker";
 import { dateLocale } from "./languages";
 import { localize as l } from "./languages";
 import Plus from "lucide-react-native/icons/plus";
@@ -27,7 +29,7 @@ import EyeOff from "lucide-react-native/icons/eye-off";
 import Medal from "lucide-react-native/icons/medal";
 import Orbit from "lucide-react-native/icons/orbit";
 import Album from "lucide-react-native/icons/book-open";
-import { tones, tokens } from "./design";
+import { tones } from "./design";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AlbumArt } from "./AlbumArt";
 import { Cover, StoryPhoto } from "./Media";
@@ -80,7 +82,14 @@ export function PortfolioCard({
         ? 1
         : 3;
   const warm = tile === 2 || (tile === 3 && theme === 2);
-  const Motif = tile === 1 ? Orbit : tile === 2 ? Medal : Album;
+  const custom = theme > 2 ? portfolioPalettes[theme] : undefined;
+  const Motif = custom
+    ? themeIcons[theme]
+    : tile === 1
+      ? Orbit
+      : tile === 2
+        ? Medal
+        : Album;
   return (
     <Pressable
       accessibilityRole="button"
@@ -101,7 +110,7 @@ export function PortfolioCard({
             overflow: "hidden",
             borderRadius: 8,
             minHeight: 164,
-            backgroundColor: warm ? "#A14931" : "#102A48",
+            backgroundColor: custom ? custom.ink : warm ? "#A14931" : "#102A48",
             flexDirection: "row",
             alignItems: "center",
             gap: 12,
@@ -116,6 +125,7 @@ export function PortfolioCard({
             resizeMode="stretch"
             style={{
               position: "absolute",
+              opacity: custom?.ink ? 0.13 : 1,
               top: warm ? "-100%" : 0,
               left: 0,
               width: "100%",
@@ -134,7 +144,11 @@ export function PortfolioCard({
             <Text style={[s.meta, { color: "#FFF8E9", fontSize: 13 }]}>
               {meta}
             </Text>
-            <Motif size={27} color="#FFDC97" strokeWidth={1.3} />
+            <Motif
+              size={27}
+              color={custom?.cover ?? "#FFDC97"}
+              strokeWidth={1.3}
+            />
           </View>
           {image != null && (
             <Pressable
@@ -1144,14 +1158,32 @@ export function PortfolioLibrary({
                           title: draft.title.trim(),
                           description: publicDescription,
                         };
-                        await (
-                          page
-                            ? table.update(values).eq("id", p.id)
-                            : table.insert({ id: p.id, ...values })
-                        )
-                          .select("id")
-                          .single()
-                          .throwOnError();
+                        const publish = (
+                          fields: typeof values & { theme_music?: boolean },
+                        ) =>
+                          (page
+                            ? table.update(fields).eq("id", p.id)
+                            : table.insert({ id: p.id, ...fields })
+                          )
+                            .select("id")
+                            .single();
+                        const result = await publish({
+                          ...values,
+                          theme_music: p.settings.music === "theme",
+                        });
+                        if (result.error) {
+                          // Older servers only know the three original cover colours.
+                          if (
+                            result.error.code !== "PGRST204" ||
+                            !result.error.message.includes("theme_music")
+                          )
+                            throw result.error;
+                          const legacy = await publish({
+                            ...values,
+                            theme: values.theme > 2 ? 0 : values.theme,
+                          });
+                          if (legacy.error) throw legacy.error;
+                        }
                       }, p.id)
                     }
                   />
@@ -1253,6 +1285,9 @@ export function PortfolioLibrary({
                   </Text>
                 )}
               </View>
+              {reading.theme_music && (
+                <MusicPicker theme={reading.theme ?? 0} choice="theme" />
+              )}
               {!!reading.gallery?.length && (
                 <ScrollView
                   horizontal
@@ -1364,7 +1399,7 @@ export function PortfolioTabs({
               alignItems: "center",
               justifyContent: "center",
               borderBottomWidth: 3,
-              borderBottomColor: active ? tokens.coral : "transparent",
+              borderBottomColor: active ? c.action : "transparent",
               opacity: pressed ? 0.7 : 1,
             })}
           >

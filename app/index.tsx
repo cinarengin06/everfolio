@@ -36,6 +36,8 @@ export default function Home() {
   const { s: ds, c } = useDesign();
   const s = {
     ...shared,
+    action: [shared.action, { backgroundColor: c.action }],
+    white: [shared.white, { color: c.onAction }],
     page: [shared.page, { backgroundColor: c.bg }],
     input: ds.input,
     title: ds.title,
@@ -279,7 +281,7 @@ export default function Home() {
                   minHeight: 55,
                   borderRadius: 14,
                   justifyContent: "center",
-                  backgroundColor: x === familyMode ? tokens.coral : c.card,
+                  backgroundColor: x === familyMode ? c.action : c.card,
                 }}
               >
                 <Text
@@ -287,7 +289,7 @@ export default function Home() {
                     s.label,
                     {
                       textAlign: "center",
-                      color: x === familyMode ? tokens.navy : c.ink,
+                      color: x === familyMode ? c.onAction : c.ink,
                     },
                   ]}
                 >
@@ -404,9 +406,9 @@ export default function Home() {
             {!signed &&
               !busy &&
               (waiting ? (
-                <Check color={tokens.navy} size={19} />
+                <Check color={c.onAction} size={19} />
               ) : (
-                <Mail color={tokens.navy} size={19} />
+                <Mail color={c.onAction} size={19} />
               ))}
             <Text style={signed ? s.link : s.white}>
               {busy
