@@ -1,3 +1,4 @@
+import { localize as l } from "./languages";
 import ArrowUp from "lucide-react-native/icons/arrow-up";
 import X from "lucide-react-native/icons/x";
 import { GradePicker } from "./GradePicker";
@@ -26,7 +27,7 @@ import type { Moment, SavedPortfolio } from "./auth";
 import { File, Paths } from "expo-file-system";
 import { randomUUID } from "expo-crypto";
 import { displayDate, entryYear } from "./timeline";
-import { Cover, Clip, StoryPhoto } from "./Media";
+import { Cover, Clip, StoryPhoto, Preview } from "./Media";
 import { exportHtml, portfolioPalettes, type PdfLayout } from "./exportHtml";
 export function Builder({
   rows,
@@ -96,7 +97,7 @@ export function Builder({
     [error, fail] = useState("");
   const [entryFilter, setEntryFilter] = useState("");
   const entryFilters = [
-    { key: "", label: tr ? "Tümü" : "All" },
+    { key: "", label: l("Tümü", "All") },
     ...Array.from(new Set(rows.map(entryYear).filter(Boolean)))
       .sort()
       .reverse()
@@ -115,7 +116,41 @@ export function Builder({
   const cover = selected[0];
   const [photos, include] = useState(saved?.settings.photos ?? true);
   const [gallery, setGallery] = useState<Map<string, string[]>>(new Map());
+  const [documents, showDocuments] = useState<
+    Record<string, { uri: string; mime: string }[]>
+  >({});
   const imageIds = selected.map((r) => r.id).join(",");
+  useEffect(() => {
+    if (!db || !preview || !imageIds) return;
+    let live = true;
+    async function loadFiles(client: NonNullable<typeof db>) {
+      const { data } = await client
+        .from("assets")
+        .select("moment_id,storage_key,mime")
+        .eq("status", "ready")
+        .in("moment_id", imageIds.split(","))
+        .throwOnError();
+      const result: Record<string, { uri: string; mime: string }[]> = {};
+      for (const asset of data) {
+        if (/^(image|video)\//.test(asset.mime)) continue;
+        const file = await client.storage
+          .from("everfolio")
+          .createSignedUrl(asset.storage_key, 3600);
+        if (file.data)
+          (result[asset.moment_id] ??= []).push({
+            uri: file.data.signedUrl,
+            mime: asset.mime,
+          });
+      }
+      if (live) showDocuments(result);
+    }
+    void loadFiles(db).catch(() => {
+      if (live) fail(l("Ekler açılamadı.", "Unable to open attachments."));
+    });
+    return () => {
+      live = false;
+    };
+  }, [db, preview, imageIds, tr]);
   useEffect(() => {
     if (!preview || !photos || !db || !imageIds) return;
     let active = true;
@@ -189,7 +224,7 @@ export function Builder({
         .throwOnError();
       onSaved(data);
     } catch {
-      fail(tr ? "Portfolyo kaydedilemedi." : "Could not save portfolio.");
+      fail(l("Portfolyo kaydedilemedi.", "Could not save portfolio."));
     } finally {
       setBusy(false);
     }
@@ -203,8 +238,45 @@ export function Builder({
       const sources =
         db && photos ? await loadPdfPhotoSources(db, selectedIds) : undefined;
       const images = photos
-        ? await pdfPhotos(selectedIds, covers, sources, 10)
+        ? await pdfPhotos(
+            selectedIds,
+            covers,
+            sources,
+            mp4 ? Infinity : 10,
+            mp4 ? 1920 : 1440,
+            mp4 ? 0.93 : 0.8,
+          )
         : new Map<string, string[]>();
+      if (mp4) {
+        if (!media?.renderReel) throw Error("native");
+        const output = new File(
+          Paths.cache,
+          "Everfolio-" + randomUUID() + ".mp4",
+        );
+        try {
+          const pages = selected.flatMap((r) =>
+            (images.get(r.id)?.length ? images.get(r.id)! : [""]).map(
+              (photo) => ({
+                ...palette,
+                album: title,
+                photo,
+                title: r.title,
+                date: displayDate(r.event_date, tr),
+                body: r.description,
+                tags: r.tags.map((t) => "#" + t).join("  "),
+              }),
+            ),
+          );
+          await media.renderReel(pages, output.uri);
+          await Sharing.shareAsync(output.uri, {
+            mimeType: "video/mp4",
+            UTI: "public.mpeg-4",
+          });
+        } finally {
+          if (output.exists) output.delete();
+        }
+        return;
+      }
       const { createReel } = await import("./reel");
       const bytes = await createReel(selected, images, title, palette, tr);
       if (Platform.OS === "web") {
@@ -222,35 +294,27 @@ export function Builder({
           "Everfolio-" + randomUUID() + ".gif",
         );
         file.create();
-        const output = new File(
-          Paths.cache,
-          "Everfolio-" + randomUUID() + ".mp4",
-        );
         try {
           await file.write(bytes);
-          if (mp4) {
-            if (!media) throw Error();
-            await media.movie(file.uri, output.uri);
-            await Sharing.shareAsync(output.uri, {
-              mimeType: "video/mp4",
-              UTI: "public.mpeg-4",
-            });
-            return;
-          }
           await Sharing.shareAsync(file.uri, {
             mimeType: "image/gif",
             UTI: "com.compuserve.gif",
           });
         } finally {
-          if (output.exists) output.delete();
           file.delete();
         }
       }
-    } catch {
+    } catch (e) {
       fail(
-        tr
-          ? "PortVideo hazırlanamadı. Fotoğraflar yüklenince tekrar deneyin."
-          : "PortVideo failed. If photos are pending, try turning off photos.",
+        e instanceof Error && e.message === "native"
+          ? l(
+              "HD video için uygulamayı güncelle.",
+              "Update the app for HD video.",
+            )
+          : l(
+              "PortVideo hazırlanamadı. Fotoğraflar yüklenince tekrar deneyin.",
+              "PortVideo failed. If photos are pending, try turning off photos.",
+            ),
       );
     } finally {
       setBusy(false);
@@ -360,23 +424,26 @@ export function Builder({
       w?.close();
       fail(
         cause instanceof Error && cause.message === "video size"
-          ? tr
-            ? "Videolar 24 MB sınırını aşıyor. Daha az video seç veya videoları kapat."
-            : "Videos exceed 24 MB. Select fewer clips or turn videos off."
+          ? l(
+              "Videolar 24 MB sınırını aşıyor. Daha az video seç veya videoları kapat.",
+              "Videos exceed 24 MB. Select fewer clips or turn videos off.",
+            )
           : cause instanceof Error && cause.message === "pending photos"
-            ? tr
-              ? "Seçili anılardan birinin fotoğrafı hâlâ yükleniyor. Fotoğraf hazır olduğunda tekrar dene."
-              : "A selected photo is still uploading. Try again once it is ready."
-            : tr
-              ? "Portfolyo hazırlanamadı veya paylaşılamadı. Tekrar dene."
-              : "The portfolio could not be created or shared. Try again.",
+            ? l(
+                "Seçili anılardan birinin fotoğrafı hâlâ yükleniyor. Fotoğraf hazır olduğunda tekrar dene.",
+                "A selected photo is still uploading. Try again once it is ready.",
+              )
+            : l(
+                "Portfolyo hazırlanamadı veya paylaşılamadı. Tekrar dene.",
+                "The portfolio could not be created or shared. Try again.",
+              ),
       );
     } finally {
       setBusy(false);
     }
   }
   const canSave = !busy && !!title.trim() && (!!saved || !!selected.length);
-  const saveLabel = tr ? "Kaydet" : "Save";
+  const saveLabel = l("Kaydet", "Save");
   const imagesFor = (id: string): (string | number)[] =>
     gallery.get(id) ?? localImages?.[id] ?? (covers[id] ? [covers[id]] : []);
   const slides = selected.flatMap((r) => imagesFor(r.id));
@@ -425,12 +492,12 @@ export function Builder({
         <>
           {chips(purposes, title, (i) => setTitle(purposes[i]))}
           <Field
-            label={tr ? "Kapak başlığı" : "Cover title"}
+            label={l("Kapak başlığı", "Cover title")}
             value={title}
             onChangeText={setTitle}
             maxLength={120}
           />
-          <Text style={s.label}>{tr ? "PDF yerleşimi" : "PDF layout"}</Text>
+          <Text style={s.label}>{l("PDF yerleşimi", "PDF layout")}</Text>
           <View style={[s.row, { alignItems: "flex-start", gap: 8 }]}>
             {layouts.map((kind, i) => (
               <Pressable
@@ -519,7 +586,7 @@ export function Builder({
               </Pressable>
             ))}
           </View>
-          <Text style={s.label}>{tr ? "Renk teması" : "Color theme"}</Text>
+          <Text style={s.label}>{l("Renk teması", "Color theme")}</Text>
           <View style={s.wrap}>
             {themes.map((label, i) => (
               <Pressable
@@ -558,25 +625,24 @@ export function Builder({
             icon={Images}
             primary={photos}
             text={
-              (tr ? "Fotoğrafları ekle" : "Include photos") +
+              l("Fotoğrafları ekle", "Include photos") +
               " · " +
-              (photos ? (tr ? "Açık" : "On") : tr ? "Kapalı" : "Off")
+              (photos ? l("Açık", "On") : l("Kapalı", "Off"))
             }
             press={() => include(!photos)}
           />
-          <Text style={s.heading}>
-            {tr ? "Kayıtları seç" : "Select entries"}
-          </Text>
+          <Text style={s.heading}>{l("Kayıtları seç", "Select entries")}</Text>
           <Text style={s.meta}>
-            {tr
-              ? "İlk kayıt kapak olur. Metin değişiklikleri yalnızca bu çıktıyı etkiler."
-              : "First entry is the cover. Edits apply to this export only."}
+            {l(
+              "İlk kayıt kapak olur. Metin değişiklikleri yalnızca bu çıktıyı etkiler.",
+              "First entry is the cover. Edits apply to this export only.",
+            )}
           </Text>
           {entryFilters.length > 1 && (
             <View
               style={s.wrap}
               accessibilityRole="radiogroup"
-              accessibilityLabel={tr ? "Kayıt filtresi" : "Entry filter"}
+              accessibilityLabel={l("Kayıt filtresi", "Entry filter")}
             >
               {entryFilters.map(({ key, label }) => (
                 <Pressable
@@ -664,12 +730,11 @@ export function Builder({
           {!visibleRows.length && (
             <Text style={s.body}>
               {rows.length
-                ? tr
-                  ? "Bu filtreye uyan kayıt yok."
-                  : "No entries match this filter."
-                : tr
-                  ? "Önce bir kayıt ekleyin."
-                  : "Add an entry first."}
+                ? l(
+                    "Bu filtreye uyan kayıt yok.",
+                    "No entries match this filter.",
+                  )
+                : l("Önce bir kayıt ekleyin.", "Add an entry first.")}
             </Text>
           )}
         </>
@@ -694,6 +759,9 @@ export function Builder({
               {videos[r.id]?.map((source) => (
                 <Clip key={source} db={db} source={source} />
               ))}
+              {documents[r.id]?.map((f) => (
+                <Preview key={f.uri} {...f} name={r.title} />
+              ))}
               <Text style={s.body}>{r.description}</Text>
               {!!r.tags.length && (
                 <Text style={s.meta}>
@@ -709,7 +777,7 @@ export function Builder({
                   <Button
                     icon={ArrowUp}
                     iconAbove
-                    text={tr ? "Yukarı" : "Up"}
+                    text={l("Yukarı", "Up")}
                     press={() => {
                       const next = [...ids];
                       next.splice(i, 1);
@@ -722,7 +790,7 @@ export function Builder({
                   <Button
                     icon={Images}
                     iconAbove
-                    text={tr ? "Kapak yap" : "Use as cover"}
+                    text={l("Kapak yap", "Use as cover")}
                     press={() =>
                       select([r.id, ...ids.filter((k) => k !== r.id)])
                     }
@@ -734,12 +802,8 @@ export function Builder({
                   key={k}
                   label={
                     k === "title"
-                      ? tr
-                        ? "Başlık"
-                        : "Title"
-                      : tr
-                        ? "Açıklama"
-                        : "Description"
+                      ? l("Başlık", "Title")
+                      : l("Açıklama", "Description")
                   }
                   multiline
                   value={r[k]}
@@ -755,19 +819,16 @@ export function Builder({
       {preview && (
         <Text style={s.meta}>
           {photos
-            ? tr
-              ? "A4 · Renkli, fotoğraflı PDF"
-              : "A4 · Color PDF with photos"
-            : tr
-              ? "A4 · Fotoğrafsız PDF"
-              : "A4 · PDF without photos"}
+            ? l("A4 · Renkli, fotoğraflı PDF", "A4 · Color PDF with photos")
+            : l("A4 · Fotoğrafsız PDF", "A4 · PDF without photos")}
         </Text>
       )}
       {saved?.settings.ids.some((id) => !ids.includes(id)) && (
         <Text style={s.meta}>
-          {tr
-            ? "Anı çıkardığında mevcut yayın ve bağlantılar kapanır. Kaydettikten sonra yeniden paylaşabilirsin."
-            : "Removing an entry closes existing shares. You can share again after saving."}
+          {l(
+            "Anı çıkardığında mevcut yayın ve bağlantılar kapanır. Kaydettikten sonra yeniden paylaşabilirsin.",
+            "Removing an entry closes existing shares. You can share again after saving.",
+          )}
         </Text>
       )}
       <EntryActions>
@@ -800,12 +861,8 @@ export function Builder({
               label="PDF"
               hint={
                 Platform.OS === "web"
-                  ? tr
-                    ? "PDF kaydet"
-                    : "Save PDF"
-                  : tr
-                    ? "PDF paylaş"
-                    : "Share PDF"
+                  ? l("PDF kaydet", "Save PDF")
+                  : l("PDF paylaş", "Share PDF")
               }
               disabled={busy || !selected.length}
               run={() => ask("pdf")}
@@ -813,14 +870,14 @@ export function Builder({
             <EntryAction
               icon={Printer}
               tone={2}
-              label={tr ? "Yazdır" : "Print"}
+              label={l("Yazdır", "Print")}
               disabled={busy || !selected.length}
               run={() => void output(false)}
             />
             <EntryAction
               icon={Pencil}
               tone={4}
-              label={tr ? "Düzenle" : "Edit"}
+              label={l("Düzenle", "Edit")}
               disabled={busy}
               run={() => show(false)}
             />
@@ -828,7 +885,7 @@ export function Builder({
               <EntryAction
                 icon={Trash}
                 danger
-                label={tr ? "Sil" : "Delete"}
+                label={l("Sil", "Delete")}
                 disabled={busy}
                 run={() => remove(true)}
               />
@@ -838,7 +895,7 @@ export function Builder({
           <EntryAction
             icon={Eye}
             tone={0}
-            label={tr ? "Önizle" : "Preview"}
+            label={l("Önizle", "Preview")}
             disabled={!canSave || !selected.length}
             run={() => show(true)}
           />
@@ -857,7 +914,7 @@ export function Builder({
             icon={Film}
             tone={3}
             label="Video"
-            hint={tr ? "Video paylaş" : "Share video"}
+            hint={l("Video paylaş", "Share video")}
             disabled={busy || !selected.length}
             run={() => void outputReel(true)}
           />
@@ -867,7 +924,7 @@ export function Builder({
             icon={Images}
             tone={4}
             label="GIF"
-            hint={tr ? "GIF oluştur" : "Create GIF"}
+            hint={l("GIF oluştur", "Create GIF")}
             disabled={busy || !selected.length}
             run={() => void outputReel()}
           />
@@ -875,16 +932,18 @@ export function Builder({
       </EntryActions>
       {!preview && !selected.length && (
         <Text style={s.meta}>
-          {tr
-            ? "Kaydetmek için en az bir anı seçin."
-            : "Select at least one entry to save."}
+          {l(
+            "Kaydetmek için en az bir anı seçin.",
+            "Select at least one entry to save.",
+          )}
         </Text>
       )}
       {!preview && !db && (
         <Text style={s.meta}>
-          {tr
-            ? "Demo · Bu oturum için kaydedilir."
-            : "Demo · Saved for this session."}
+          {l(
+            "Demo · Bu oturum için kaydedilir.",
+            "Demo · Saved for this session.",
+          )}
         </Text>
       )}
       {!!error && (
@@ -892,7 +951,7 @@ export function Builder({
           {error}
         </Text>
       )}
-      {busy && <Loading label={tr ? "İşlem yapılıyor…" : "Working…"} />}
+      {busy && <Loading label={l("İşlem yapılıyor…", "Working…")} />}
       <Sheet
         open={deleting}
         close={() => {
@@ -900,20 +959,21 @@ export function Builder({
         }}
       >
         <Text style={s.heading}>
-          {tr ? "Portfolyo silinsin mi?" : "Delete portfolio?"}
+          {l("Portfolyo silinsin mi?", "Delete portfolio?")}
         </Text>
         <Text style={s.body}>
-          {tr
-            ? "Portfolyo, yayını ve paylaşım bağlantıları silinir. Anıların ve dosyaların Eklediklerim’de kalır."
-            : "The portfolio and its shares will be deleted. All memories and files remain in My Entries."}
+          {l(
+            "Portfolyo, yayını ve paylaşım bağlantıları silinir. Anıların ve dosyaların Eklediklerim’de kalır.",
+            "The portfolio and its shares will be deleted. All memories and files remain in My Entries.",
+          )}
         </Text>
         {busy ? (
-          <Loading label={tr ? "İşlem yapılıyor…" : "Working…"} />
+          <Loading label={l("İşlem yapılıyor…", "Working…")} />
         ) : (
           <>
             <Button
               primary
-              text={tr ? "Portfolyoyu sil" : "Delete portfolio"}
+              text={l("Portfolyoyu sil", "Delete portfolio")}
               press={async () => {
                 if (!db || !saved || busy) return;
                 setBusy(true);
@@ -928,9 +988,7 @@ export function Builder({
                   onRemoved();
                 } catch {
                   fail(
-                    tr
-                      ? "Portfolyo silinemedi."
-                      : "Could not delete portfolio.",
+                    l("Portfolyo silinemedi.", "Could not delete portfolio."),
                   );
                 } finally {
                   remove(false);
@@ -938,21 +996,18 @@ export function Builder({
                 }
               }}
             />
-            <Button
-              text={tr ? "Vazgeç" : "Cancel"}
-              press={() => remove(false)}
-            />
+            <Button text={l("Vazgeç", "Cancel")} press={() => remove(false)} />
           </>
         )}
       </Sheet>
       <Sheet open={!!confirm} close={() => ask(false)}>
         {confirm === "choose" ? (
           <>
-            <Text style={s.heading}>{tr ? "Dışa aktar" : "Export"}</Text>
+            <Text style={s.heading}>{l("Dışa aktar", "Export")}</Text>
             <Button
               icon={MonitorUp}
               disabled={busy || !selected.length}
-              text={tr ? "Dijital sunum" : "Digital presentation"}
+              text={l("Dijital sunum", "Digital presentation")}
               press={() => ask("digital")}
             />
             <Button
@@ -964,7 +1019,7 @@ export function Builder({
             <Button
               icon={Printer}
               disabled={busy || !selected.length}
-              text={tr ? "Yazdır" : "Print"}
+              text={l("Yazdır", "Print")}
               press={() => {
                 ask(false);
                 void output(false);
@@ -975,37 +1030,36 @@ export function Builder({
           <>
             <Text style={s.body}>
               {confirm === "digital"
-                ? tr
-                  ? "Öğrenci adı, anı metinleri, etiketler ve seçtiysen fotoğraflar çevrimdışı açılan bir HTML dosyasına eklenir. Devam edilsin mi?"
-                  : "Export the student name, stories, tags and optional photos as offline HTML?"
-                : tr
-                  ? "Öğrenci adı ve seçilen kayıtlar PDF olarak cihaz dışına paylaşılabilir. Onaylıyor musunuz?"
-                  : "Share the student name and selected entries outside this device?"}
+                ? l(
+                    "Öğrenci adı, anı metinleri, etiketler ve seçtiysen fotoğraflar çevrimdışı açılan bir HTML dosyasına eklenir. Devam edilsin mi?",
+                    "Export the student name, stories, tags and optional photos as offline HTML?",
+                  )
+                : l(
+                    "Öğrenci adı ve seçilen kayıtlar PDF olarak cihaz dışına paylaşılabilir. Onaylıyor musunuz?",
+                    "Share the student name and selected entries outside this device?",
+                  )}
             </Text>
             {confirm === "digital" &&
               selected.some((r) => videos[r.id]?.length) && (
                 <Button
                   text={
                     (withVideo ? "☑ " : "☐ ") +
-                    (tr
-                      ? "Orijinal videoları da ekle · 24 MB"
-                      : "Include original videos · 24 MB")
+                    l(
+                      "Orijinal videoları da ekle · 24 MB",
+                      "Include original videos · 24 MB",
+                    )
                   }
                   press={() => shareVideos(!withVideo)}
                 />
               )}
             <Button
               icon={Check}
-              text={tr ? "Onayla" : "Confirm"}
+              text={l("Onayla", "Confirm")}
               press={() => output(confirm === "digital" ? "digital" : true)}
             />
           </>
         )}
-        <Button
-          icon={X}
-          text={tr ? "İptal" : "Cancel"}
-          press={() => ask(false)}
-        />
+        <Button icon={X} text={l("İptal", "Cancel")} press={() => ask(false)} />
       </Sheet>
     </View>
   );

@@ -40,6 +40,7 @@ export async function pdfPhotos(
   sources?: ReadonlyMap<string, string[]>,
   maxPhotos = Infinity,
   dimension = 1440,
+  quality = 0.8,
 ) {
   const photos = new Map<string, string[]>();
   let size = 0;
@@ -64,7 +65,7 @@ export async function pdfPhotos(
         try {
           const result = await image.saveAsync({
             format: SaveFormat.JPEG,
-            compress: 0.8,
+            compress: quality,
             base64: true,
           });
           if (Platform.OS === "web") URL.revokeObjectURL(result.uri);

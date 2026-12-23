@@ -1,8 +1,11 @@
+import { localize as l } from "./languages";
+import { createContext, useContext, type ReactNode } from "react";
+import { Growth } from "./Growth";
 import { inferSkills } from "./skills";
 import { ProfileRow } from "./ProfileMenu";
 import Download from "lucide-react-native/icons/download";
 import Chart from "lucide-react-native/icons/chart-no-axes-column";
-import Messages from "lucide-react-native/icons/messages-square";
+
 import Heart from "lucide-react-native/icons/heart";
 import Undo2 from "lucide-react-native/icons/undo-2";
 import { favoriteKey, isFavorite, setFavorite } from "./favoriteStore";
@@ -29,18 +32,16 @@ export function ArchiveButton({
   tr: boolean;
   name: string;
 }) {
-  const [open, show] = useState(false),
-    [n, progress] = useState(-1),
-    [failed, fail] = useState(false);
+  const [open, show] = useState(false);
   const { s } = useDesign();
-  const busy = n >= 0;
+  const { busy, start } = useContext(ArchiveContext);
   return (
     <>
       {!!rows.length && (
         <ProfileRow
           tone={5}
           icon={Download}
-          label={tr ? "Arşivi indir" : "Download archive"}
+          label={l("Arşivi indir", "Download archive")}
           value="ZIP"
           press={() => show(true)}
         />
@@ -48,47 +49,27 @@ export function ArchiveButton({
       <Sheet
         open={open}
         close={() => {
-          if (!busy) show(false);
+          show(false);
         }}
       >
         <Text style={s.heading}>
           {name} · {rows.length}
         </Text>
         <Text style={s.body}>
-          {tr
-            ? "Tüm yıllardaki erişilebilir anılar, taslaklar ve hazır orijinal ekler bu cihazda ZIP olarak hazırlanır. Arşiv özel bilgiler içerir."
-            : "All accessible years, drafts and available original files will be archived locally. This archive contains private information."}
+          {l(
+            "Tüm yıllardaki erişilebilir anılar, taslaklar ve hazır orijinal ekler bu cihazda ZIP olarak hazırlanır. Arşiv özel bilgiler içerir.",
+            "All accessible years, drafts and available original files will be archived locally. This archive contains private information.",
+          )}
         </Text>
-        {failed && (
-          <Text style={s.body}>
-            {tr
-              ? "Arşiv hazırlanamadı. Depolama alanını ve bağlantıyı kontrol et."
-              : "Check free space and connection."}
-          </Text>
-        )}
         <Button
           disabled={busy}
-          text={
-            busy ? n + " / " + rows.length : tr ? "ZIP oluştur" : "Create ZIP"
-          }
-          press={async () => {
-            progress(0);
-            fail(false);
-            try {
-              await archive(db, rows, progress);
-              show(false);
-            } catch {
-              fail(true);
-            } finally {
-              progress(-1);
-            }
+          text={l("ZIP oluştur", "Create ZIP")}
+          press={() => {
+            show(false);
+            start(db, rows, name);
           }}
         />
-        <Button
-          disabled={busy}
-          text={tr ? "Kapat" : "Close"}
-          press={() => show(false)}
-        />
+        <Button text={l("Kapat", "Close")} press={() => show(false)} />
       </Sheet>
     </>
   );
@@ -114,7 +95,6 @@ export function Collections({
   view: (r: Moment) => void;
 }) {
   const { s, c } = useDesign();
-  const l = (a: string, b: string) => (tr ? a : b);
   const [loading, wait] = useState(false);
   const [panel, open] = useState(""),
     [favorites, set] = useState<Moment[]>([]),
@@ -157,15 +137,12 @@ export function Collections({
       String(now.getMonth() + 1).padStart(2, "0") +
       "-" +
       String(now.getDate()).padStart(2, "0");
-  const [skill, chooseSkill] = useState("");
+
   const active = rows.filter((r) => r.status === "published");
   const past = active.filter(
     (r) =>
       r.event_date?.slice(5) === monthDay &&
       Number(r.event_date.slice(0, 4)) < now.getFullYear(),
-  );
-  const family = active.filter(
-    (r) => db && "created_by" in r && r.created_by !== uid,
   );
   useEffect(() => {
     if (!db || placement !== "bell") return;
@@ -299,9 +276,8 @@ export function Collections({
     like: l("Portfolyon beğenildi", "Portfolio liked"),
     dislike: l("Portfolyona olumsuz oy geldi", "Portfolio downvoted"),
   };
-  const list = panel === "family" ? family : past;
+  const list = past;
   const titles: Record<string, string> = {
-    family: l("Aileden", "Family"),
     past: l("Geçmişten bugün", "On this day"),
     summary: l("Gelişim özeti", "Growth summary"),
     inbox: l("Bildirimler", "Notifications"),
@@ -367,14 +343,6 @@ export function Collections({
             label={titles.summary}
             press={() => open("summary")}
           />
-          {db && (
-            <ProfileRow
-              tone={3}
-              icon={Messages}
-              label={titles.family}
-              press={() => open("family")}
-            />
-          )}
         </>
       )}
       <Sheet open={!!panel} close={() => open("")}>
@@ -476,53 +444,14 @@ export function Collections({
             ))}
           </>
         ) : panel === "summary" ? (
-          <>
-            <Text style={s.body}>
-              {[
-                ["project", "proje", "projects"],
-                ["memory", "anı", "memories"],
-                ["certificate", "sertifika", "certificates"],
-                ["activity", "etkinlik", "activities"],
-                ["achievement", "başarı", "achievements"],
-              ]
-                .flatMap(([key, a, b]) => {
-                  const n = active.filter((r) => r.category === key).length;
-                  return n ? [n + " " + l(a, b)] : [];
-                })
-                .join(" · ") || l("Henüz kayıt yok.", "No entries yet.")}
-            </Text>
-            <Text style={s.heading}>
-              {l("Beceriler ve ilgi alanları", "Skills and interests")}
-            </Text>
-            <View style={s.wrap}>
-              <Text style={s.meta}>
-                {l(
-                  "Anılardan önerilen bir alana dokunarak ilgili kayıtları açabilirsin.",
-                  "Tap a suggested topic to see related memories.",
-                )}
-              </Text>
-              {Array.from(groups)
-                .sort((a, b) => b[1].length - a[1].length)
-                .map(([name, items]) => (
-                  <Button
-                    key={name}
-                    primary={skill === name}
-                    text={name + " · " + items.length}
-                    press={() => chooseSkill(name === skill ? "" : name)}
-                  />
-                ))}
-            </View>
-            {(groups.get(skill) ?? active).map((r) => (
-              <Button
-                key={r.id}
-                text={r.title}
-                press={() => {
-                  open("");
-                  view(r);
-                }}
-              />
-            ))}
-          </>
+          <Growth
+            rows={active}
+            groups={groups}
+            view={(r) => {
+              open("");
+              view(r);
+            }}
+          />
         ) : (
           <>
             {loading && (
@@ -548,5 +477,126 @@ export function Collections({
         <Button text={l("Kapat", "Close")} press={() => open("")} />
       </Sheet>
     </>
+  );
+}
+
+const ArchiveContext = createContext<{
+  busy: boolean;
+  start: (db: DB, rows: Moment[], name: string) => void;
+}>({ busy: false, start: () => {} });
+export function ArchiveProvider({ children }: { children: ReactNode }) {
+  const { s, c } = useDesign();
+  const [job, setJob] = useState<{
+    name: string;
+    total: number;
+    n: number;
+    state: "running" | "ready" | "failed" | "sharing";
+  }>();
+  const file = useRef<Awaited<ReturnType<typeof archive>> | null>(null);
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+      file.current?.dispose();
+    };
+  }, []);
+  function clear() {
+    file.current?.dispose();
+    file.current = null;
+    setJob(undefined);
+  }
+  async function start(db: DB, rows: Moment[], name: string) {
+    if (job) return;
+    const base = { name, total: rows.length, n: 0 };
+    setJob({ ...base, state: "running" });
+    try {
+      const result = await archive(db, rows, (n) => {
+        if (!alive.current) throw Error();
+        setJob({ ...base, n, state: "running" });
+      });
+      if (!alive.current) {
+        result.dispose();
+        return;
+      }
+      file.current = result;
+      setJob({ ...base, n: rows.length, state: "ready" });
+    } catch {
+      if (alive.current) setJob({ ...base, state: "failed" });
+    }
+  }
+  async function share() {
+    if (!file.current || job?.state !== "ready") return;
+    setJob({ ...job, state: "sharing" });
+    try {
+      await file.current.share();
+      clear();
+    } catch {
+      setJob(job);
+    }
+  }
+  const percent = job
+    ? Math.max(1, Math.min(99, Math.round((job.n * 100) / job.total)))
+    : 0;
+  return (
+    <ArchiveContext.Provider value={{ busy: !!job, start }}>
+      {job && (
+        <View
+          style={{
+            marginHorizontal: 16,
+            padding: 12,
+            gap: 8,
+            backgroundColor: c.card,
+            borderRadius: 16,
+          }}
+        >
+          <View style={s.between}>
+            <Text numberOfLines={1} style={[s.label, { flex: 1 }]}>
+              ZIP · {job.name}{" "}
+              {job.state === "running"
+                ? percent + "%"
+                : job.state === "failed"
+                  ? l("Hazırlanamadı", "Failed")
+                  : "✓"}
+            </Text>
+            {job.state === "ready" && (
+              <Pressable onPress={share} hitSlop={8}>
+                <Text style={s.label}>{l("Paylaş", "Share")}</Text>
+              </Pressable>
+            )}
+            {(job.state === "ready" || job.state === "failed") && (
+              <Pressable
+                accessibilityLabel={l("Kapat", "Close")}
+                onPress={clear}
+                style={{ paddingHorizontal: 12 }}
+              >
+                <Text style={s.heading}>×</Text>
+              </Pressable>
+            )}
+          </View>
+          {job.state === "running" && (
+            <View
+              accessibilityRole="progressbar"
+              accessibilityValue={{ min: 0, max: 100, now: percent }}
+              style={{
+                height: 6,
+                borderRadius: 4,
+                backgroundColor: "#F4764233",
+              }}
+            >
+              <View
+                style={{
+                  width: `${percent}%`,
+                  height: 6,
+                  borderRadius: 4,
+                  backgroundColor: "#F47642",
+                }}
+              />
+            </View>
+          )}
+        </View>
+      )}
+      {children}
+    </ArchiveContext.Provider>
   );
 }

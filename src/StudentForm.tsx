@@ -1,3 +1,4 @@
+import { localize as l } from "./languages";
 import Camera from "lucide-react-native/icons/camera";
 import { GradePicker } from "./GradePicker";
 import { useRef, useState } from "react";
@@ -23,7 +24,6 @@ export function StudentForm({
   first?: boolean;
 }) {
   const { s, c } = useDesign();
-  const l = (a: string, b: string) => (tr ? a : b);
   const [name, rename] = useState(student?.display_name ?? "");
   const [school, setSchool] = useState(student?.school ?? "");
   const [grade, setGrade] = useState(student?.grade ?? "");

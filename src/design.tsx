@@ -1,3 +1,4 @@
+import { localize as l } from "./languages";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
 import ArrowLeft from "lucide-react-native/icons/arrow-left";
 import Check from "lucide-react-native/icons/check";
@@ -25,6 +26,7 @@ import {
   View,
   TextInput,
   Modal,
+  PanResponder,
   type TextInputProps,
 } from "react-native";
 import type { ReactNode } from "react";
@@ -229,7 +231,8 @@ export function Button({
   const { c } = useDesign();
   const [pending, work] = useState(false);
   const running = useRef(false);
-  const tr = useTranslation().i18n.language === "tr";
+  const { i18n } = useTranslation();
+  const tr = i18n.language === "tr";
   function activate() {
     if (running.current || disabled) return;
     const result: unknown = press();
@@ -242,7 +245,7 @@ export function Button({
       });
     }
   }
-  if (pending) return <Loading label={tr ? "İşlem yapılıyor…" : "Working…"} />;
+  if (pending) return <Loading label={l("İşlem yapılıyor…", "Working…")} />;
   const Icon = icon ?? actionIcons.get(text);
   const color = primary ? tokens.navy : c.ink;
   if (detail)
@@ -342,7 +345,28 @@ export function Sheet({
   children: ReactNode;
 }) {
   const { s } = useDesign();
-  const tr = useTranslation().i18n.language === "tr";
+  const { i18n } = useTranslation();
+  const tr = i18n.language === "tr";
+  const offset = useRef(new Animated.Value(0)).current;
+  const snap = () =>
+    Animated.spring(offset, {
+      toValue: 0,
+      useNativeDriver: true,
+      overshootClamping: true,
+    }).start();
+  const drag = PanResponder.create({
+    onStartShouldSetPanResponder: () => true,
+    onMoveShouldSetPanResponder: (_, g) => g.dy > 4,
+    onPanResponderMove: (_, g) => offset.setValue(Math.max(0, g.dy)),
+    onPanResponderRelease: (_, g) => {
+      if (g.dy > 55 || (g.dy > 12 && g.vy > 0.6)) close();
+      snap();
+    },
+    onPanResponderTerminate: snap,
+  });
+  useEffect(() => {
+    if (open) offset.setValue(0);
+  }, [open, offset]);
   return (
     <Modal
       transparent
@@ -359,33 +383,55 @@ export function Sheet({
       >
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={tr ? "Menüyü kapat" : "Close menu"}
+          accessibilityLabel={l("Menüyü kapat", "Close menu")}
           onPress={close}
           style={StyleSheet.absoluteFill}
         />
-        <ScrollView
-          keyboardShouldPersistTaps="handled"
-          automaticallyAdjustKeyboardInsets
+        <Animated.View
           style={{
-            flexGrow: 0,
+            direction: i18n.language === "ar" ? "rtl" : "ltr",
             maxHeight: "88%",
+            flexShrink: 1,
             backgroundColor: s.card.backgroundColor,
             borderTopLeftRadius: 28,
             borderTopRightRadius: 28,
+            transform: [{ translateY: offset }],
           }}
-          contentContainerStyle={{ padding: 24, paddingBottom: 44, gap: 16 }}
         >
           <View
+            {...drag.panHandlers}
+            accessibilityRole="button"
+            accessibilityLabel={l("Kapat", "Close")}
+            accessibilityActions={[{ name: "activate" }]}
+            onAccessibilityAction={close}
             style={{
-              alignSelf: "center",
-              width: 44,
-              height: 5,
-              borderRadius: 5,
-              backgroundColor: s.card.borderColor,
+              height: 40,
+              alignItems: "center",
+              justifyContent: "center",
             }}
-          />
-          {children}
-        </ScrollView>
+          >
+            <View
+              style={{
+                width: 46,
+                height: 5,
+                borderRadius: 5,
+                backgroundColor: s.card.borderColor,
+              }}
+            />
+          </View>
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            automaticallyAdjustKeyboardInsets
+            style={{ flexShrink: 1 }}
+            contentContainerStyle={{
+              paddingHorizontal: 20,
+              paddingBottom: 42,
+              gap: 14,
+            }}
+          >
+            {children}
+          </ScrollView>
+        </Animated.View>
       </View>
     </Modal>
   );

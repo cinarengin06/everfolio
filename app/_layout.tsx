@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { restoreLanguage } from "../src/i18n";
 import { useLaunching } from "../src/launch";
 import { useState, useEffect } from "react";
@@ -23,6 +24,7 @@ function Root() {
     InterRegular: require("@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf"),
     InterSemi: require("@expo-google-fonts/inter/600SemiBold/Inter_600SemiBold.ttf"),
   });
+  const { i18n } = useTranslation();
   const [language, setLanguage] = useState("");
   const launching = useLaunching();
   const [painted, paint] = useState(false);
@@ -50,7 +52,10 @@ function Root() {
       <Stack
         screenOptions={{
           headerShown: false,
-          contentStyle: { backgroundColor },
+          contentStyle: {
+            backgroundColor,
+            direction: i18n.language === "ar" ? "rtl" : "ltr",
+          },
         }}
       />
       {splash && (
@@ -67,12 +72,12 @@ function Root() {
           <Image
             fadeDuration={0}
             accessibilityLabel={
-              language === "en"
+              language !== "tr"
                 ? "Everfolio. Moments that last forever."
                 : "Everfolio. Küçük anlar, sonsuz hatıralar."
             }
             source={
-              language === "en"
+              language !== "tr"
                 ? require("../assets/brand/splash-en.png")
                 : require("../assets/brand/splash-tr.png")
             }

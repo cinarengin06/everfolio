@@ -42,7 +42,8 @@ export async function archive(
           .order("id")
           .throwOnError();
         const files = [];
-        for (const asset of data) {
+        for (const [j, asset] of data.entries()) {
+          progress(i + (j + 0.05) / data.length);
           const path =
             row.id +
             "/" +
@@ -74,6 +75,11 @@ export async function archive(
                 left -= bytes.length;
                 entry.push(bytes, left === 0);
                 await flush();
+                if (left === 0 || left % 1048576 < 262144)
+                  progress(
+                    i +
+                      (j + 0.05 + 0.95 * (1 - left / file.size)) / data.length,
+                  );
               }
             } finally {
               reader.close();
@@ -100,21 +106,29 @@ export async function archive(
     } finally {
       handle?.close();
     }
-    if (out)
-      await Sharing.shareAsync(out.uri, {
-        mimeType: "application/zip",
-        UTI: "public.zip-archive",
-      });
-    else {
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(
-        new Blob(blobs, { type: "application/zip" }),
-      );
-      a.download = "Everfolio.zip";
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-    }
-  } finally {
+    return {
+      dispose: () => {
+        if (dir?.exists) dir.delete();
+      },
+      share: async () => {
+        if (out)
+          await Sharing.shareAsync(out.uri, {
+            mimeType: "application/zip",
+            UTI: "public.zip-archive",
+          });
+        else {
+          const a = document.createElement("a");
+          a.href = URL.createObjectURL(
+            new Blob(blobs, { type: "application/zip" }),
+          );
+          a.download = "Everfolio.zip";
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+        }
+      },
+    };
+  } catch (error) {
     if (dir?.exists) dir.delete();
+    throw error;
   }
 }

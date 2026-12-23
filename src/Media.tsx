@@ -128,7 +128,7 @@ export function Clip({ db, source }: { db: DB | null; source: string }) {
   const { i18n } = useTranslation(),
     tr = i18n.language === "tr";
   return url ? (
-    <Player uri={url} />
+    <Player uri={url} autoPlay />
   ) : (
     <Pressable
       accessibilityRole="button"
@@ -176,15 +176,19 @@ export function Clip({ db, source }: { db: DB | null; source: string }) {
 }
 function Player({
   uri,
+  autoPlay = false,
   showPoster = false,
 }: {
   uri: string;
+  autoPlay?: boolean;
   showPoster?: boolean;
 }) {
   const [poster, setPoster] = useState("");
   const [started, start] = useState(false);
   const { i18n } = useTranslation();
-  const player = useVideoPlayer(uri);
+  const player = useVideoPlayer(uri, (p) => {
+    if (autoPlay) p.play();
+  });
   const visible = useContext(SlideVisible);
   useEffect(() => {
     if (!visible) player.pause();

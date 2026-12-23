@@ -1,3 +1,4 @@
+import { localize as l } from "./languages";
 import type { IncomingFiles } from "./incomingFiles";
 import { createVideoPlayer } from "expo-video";
 import Plus from "lucide-react-native/icons/plus";
@@ -208,7 +209,6 @@ export function Capture({
   localPhotos?: { uri: string; name: string; mime: string }[];
 }) {
   const { i18n } = useTranslation();
-  const l = (a: string, b: string) => (i18n.language === "tr" ? a : b);
   const [error, fail] = useState("");
   const family = students[0].family_id;
   const [slot, setSlot] = useState("");
@@ -836,7 +836,7 @@ export function Capture({
         const req = await fetch(
           endpoint +
             "?consent=true&lang=" +
-            (tr ? "tr" : "en") +
+            l("tr", "en") +
             "&retry=" +
             !!analysis,
           { method: "POST", headers: await headers(), body, signal },

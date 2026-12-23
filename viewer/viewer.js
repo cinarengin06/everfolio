@@ -247,6 +247,36 @@ async function show() {
       video.style.maxHeight = "70vh";
       video.src = uri;
     }
+    for (const file of part.files || []) {
+      const ext = {
+        "application/pdf": "pdf",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document":
+          "docx",
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation":
+          "pptx",
+        "audio/mpeg": "mp3",
+        "audio/wav": "wav",
+        "audio/x-wav": "wav",
+        "audio/mp4": "m4a",
+        "audio/x-m4a": "m4a",
+        "audio/ogg": "ogg",
+        "audio/flac": "flac",
+        "audio/webm": "webm",
+      };
+      if (!Object.hasOwn(ext, file.type) || typeof file.data !== "string")
+        continue;
+      const uri = "data:" + file.type + ";base64," + file.data;
+      if (file.type.startsWith("audio/")) {
+        const audio = add(page, "audio");
+        audio.src = uri;
+        audio.controls = true;
+        audio.preload = "none";
+        audio.style.width = "100%";
+      }
+      const a = add(page, "a", ext[file.type].toUpperCase() + " indir");
+      a.href = uri;
+      a.download = "Everfolio-" + (i + 1) + "." + ext[file.type];
+    }
     add(page, "p", part.text);
     if (i + 1 < sections.length) {
       const next = add(page, "a", "Sonraki →");

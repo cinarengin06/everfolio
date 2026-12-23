@@ -1,3 +1,4 @@
+import { localize as l } from "./languages";
 import ThumbsUp from "lucide-react-native/icons/thumbs-up";
 import ThumbsDown from "lucide-react-native/icons/thumbs-down";
 import { useState } from "react";
@@ -44,10 +45,10 @@ export function DemoEntry({
       />
       <View style={{ flex: 1 }}>
         <Text style={s.label}>
-          {tr ? "Örnek Kullanım Senaryoları" : "Explore sample stories"}
+          {l("Örnek Kullanım Senaryoları", "Explore sample stories")}
         </Text>
         <Text style={s.meta}>
-          {tr ? "E-posta girmeden dene" : "Try without an email"}
+          {l("E-posta girmeden dene", "Try without an email")}
         </Text>
       </View>
       <ChevronRight size={20} color={c.accent} />
@@ -57,7 +58,6 @@ export function DemoEntry({
 
 export function Evidence({ entry, tr }: { entry: DemoStory; tr: boolean }) {
   const { s, c } = useDesign();
-  const l = (a: string, b: string) => (tr ? a : b);
   if (entry.id === "robot")
     return (
       <View
@@ -181,7 +181,6 @@ export function DemoBooks({
 }) {
   const { s, c } = useDesign();
   const [query, setQuery] = useState("");
-  const l = (a: string, b: string) => (tr ? a : b);
   const own = (title: string, description: string, ids: string[]) => ({
     title,
     description,
@@ -289,8 +288,8 @@ export function DemoBooks({
     (x) =>
       !shared ||
       (x.title + " " + x.author)
-        .toLocaleLowerCase(tr ? "tr" : "en")
-        .includes(query.trim().toLocaleLowerCase(tr ? "tr" : "en")),
+        .toLocaleLowerCase(l("tr", "en"))
+        .includes(query.trim().toLocaleLowerCase(l("tr", "en"))),
   );
   return (
     <View style={s.stack}>
@@ -353,7 +352,7 @@ export function DemoReading({
     <View style={s.stack}>
       <Button
         icon={ArrowLeft}
-        text={tr ? "Portfolyom" : "My Portfolio"}
+        text={l("Portfolyom", "My Portfolio")}
         press={close}
       />
       <Text style={s.title}>{book.title}</Text>

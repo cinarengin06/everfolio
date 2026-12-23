@@ -1,3 +1,5 @@
+import { localize as l } from "./languages";
+import { LanguagePicker } from "./LanguagePicker";
 import { DemoEntry } from "./Demo";
 import { useEffect, useState } from "react";
 import {
@@ -111,7 +113,7 @@ export function Welcome({
           "Start with a picture or a few words.",
         ],
       ];
-  const [title, text, hint] = pages[step];
+  const [title, text, hint] = pages[step].map((value) => l(value, value));
   const last = step === pages.length - 1;
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
@@ -129,20 +131,14 @@ export function Welcome({
       >
         <View style={s.between}>
           <View style={s.row}>
-            <Pressable
-              accessibilityRole="button"
-              style={{ padding: 10 }}
-              onPress={() => void i18n.changeLanguage(tr ? "en" : "tr")}
-            >
-              <Text style={s.label}>{tr ? "EN" : "TR"}</Text>
-            </Pressable>
+            <LanguagePicker />
             <Pressable
               accessibilityRole="button"
               style={{ paddingVertical: 13 }}
               onPress={finish}
             >
               <Text style={s.meta}>
-                {demo ? (tr ? "Atla" : "Skip") : tr ? "Kapat" : "Close"}
+                {demo ? l("Atla", "Skip") : l("Kapat", "Close")}
               </Text>
             </Pressable>
           </View>
@@ -219,16 +215,10 @@ export function Welcome({
           >
             <Text style={[s.label, { color: c.onAction }]}>
               {last && !demo
-                ? tr
-                  ? "Bitir"
-                  : "Finish"
+                ? l("Bitir", "Finish")
                 : last
-                  ? tr
-                    ? "E-posta ile başla"
-                    : "Continue with email"
-                  : tr
-                    ? "Devam"
-                    : "Continue"}
+                  ? l("E-posta ile başla", "Continue with email")
+                  : l("Devam", "Continue")}
             </Text>
             <ArrowRight color={c.onAction} size={20} />
           </Pressable>
@@ -258,12 +248,8 @@ export function Welcome({
                           ]}
                         >
                           {i
-                            ? tr
-                              ? "Aile koduyla giriş yap"
-                              : "Family code"
-                            : tr
-                              ? "E-posta ile giriş yap"
-                              : "Email"}
+                            ? l("Aile koduyla giriş yap", "Family code")
+                            : l("E-posta ile giriş yap", "Email")}
                         </Text>
                       </Pressable>
                     ),
@@ -279,7 +265,7 @@ export function Welcome({
                 style={{ paddingVertical: 14 }}
                 onPress={() => go(step - 1)}
               >
-                <Text style={s.meta}>{tr ? "Geri" : "Back"}</Text>
+                <Text style={s.meta}>{l("Geri", "Back")}</Text>
               </Pressable>
             ) : (
               <View />

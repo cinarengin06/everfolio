@@ -1,3 +1,4 @@
+import { localize as l } from "./languages";
 import { ProfileGroup, ProfileSection } from "./ProfileMenu";
 import Users from "lucide-react-native/icons/users";
 
@@ -35,7 +36,6 @@ export function Family({
   const { c, s } = useDesign();
 
   const { i18n } = useTranslation();
-  const l = (tr: string, en: string) => (i18n.language === "tr" ? tr : en);
   const pendingFamily = useRef("");
   const [initialized, initialize] = useState(false);
   const [groups, set] = useState<Group[]>([]);

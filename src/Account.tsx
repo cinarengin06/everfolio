@@ -1,3 +1,4 @@
+import { localize as l } from "./languages";
 import { ProfileRow } from "./ProfileMenu";
 
 import Trash from "lucide-react-native/icons/trash-2";
@@ -25,7 +26,7 @@ export function LegalLinks() {
               "https://cinarengin06.github.io/everfolio/" +
                 page +
                 ".html" +
-                (tr ? "" : "?lang=en"),
+                l("", "?lang=en"),
             )
           }
         >
@@ -51,7 +52,6 @@ export function Account({
 }) {
   const { c, s } = useDesign();
   const tr = useTranslation().i18n.language === "tr";
-  const l = (a: string, b: string) => (tr ? a : b);
   const [open, show] = useState(false);
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");

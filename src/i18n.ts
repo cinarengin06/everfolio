@@ -1,3 +1,4 @@
+import { languages, word } from "./languages";
 import * as secure from "expo-secure-store";
 import { Platform } from "react-native";
 import { use as registerPlugin } from "i18next";
@@ -52,7 +53,19 @@ const i18n = registerPlugin(initReactI18next);
 const initialized = i18n.init({
   lng: "tr",
   fallbackLng: "en",
-  resources: { tr: { translation: tr }, en: { translation: en } },
+  resources: Object.fromEntries(
+    Object.keys(languages).map((lang) => [
+      lang,
+      {
+        translation: Object.fromEntries(
+          Object.entries(en).map(([k, v]) => [
+            k,
+            word(lang, tr[k as keyof typeof tr], v),
+          ]),
+        ),
+      },
+    ]),
+  ),
   interpolation: { escapeValue: false },
 });
 
@@ -63,7 +76,8 @@ export const restoreLanguage = initialized.then(async () => {
       Platform.OS === "web"
         ? localStorage.getItem(languageKey)
         : await secure.getItemAsync(languageKey);
-    if (saved === "en" || saved === "tr") await i18n.changeLanguage(saved);
+    if (saved && Object.prototype.hasOwnProperty.call(languages, saved))
+      await i18n.changeLanguage(saved);
   } catch {
     /* Default to Turkish when local preferences are unavailable. */
   }

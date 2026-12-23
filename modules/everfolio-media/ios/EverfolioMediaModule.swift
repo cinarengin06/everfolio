@@ -1,3 +1,4 @@
+import UIKit
 import ExpoModulesCore
 import AVFoundation
 import Vision
@@ -37,45 +38,74 @@ public class EverfolioMediaModule: Module {
       }
       return try scan(VNImageRequestHandler(url:url,options:[:]))
     }
-    AsyncFunction("movie") { (uri: String, dest: String) async throws -> Void in
-      guard let input = URL(string:uri), input.isFileURL, let url = URL(string:dest), url.isFileURL,
-        let src = CGImageSourceCreateWithURL(input as CFURL,nil), CGImageSourceGetCount(src)>0 else {throw CocoaError(.fileReadUnknown)}
+    AsyncFunction("renderReel") { (pages: [[String:String]], dest: String) async throws -> Void in
+      guard let url = URL(string:dest), url.isFileURL, !pages.isEmpty else {throw CocoaError(.fileReadUnknown)}
       let writer = try AVAssetWriter(outputURL:url,fileType:.mp4)
       let track = AVAssetWriterInput(mediaType:.video,outputSettings:[
-        AVVideoCodecKey:AVVideoCodecType.h264,AVVideoWidthKey:360,AVVideoHeightKey:640])
+        AVVideoCodecKey:AVVideoCodecType.h264,AVVideoWidthKey:1080,AVVideoHeightKey:1920,AVVideoCompressionPropertiesKey:[AVVideoAverageBitRateKey:8_000_000, AVVideoProfileLevelKey:AVVideoProfileLevelH264HighAutoLevel, AVVideoMaxKeyFrameIntervalKey:30]])
       let adapter = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput:track,sourcePixelBufferAttributes:[
         kCVPixelBufferPixelFormatTypeKey as String:kCVPixelFormatType_32BGRA,
-        kCVPixelBufferWidthKey as String:360,kCVPixelBufferHeightKey as String:640])
+        kCVPixelBufferWidthKey as String:1080,kCVPixelBufferHeightKey as String:1920])
       guard writer.canAdd(track) else {throw CocoaError(.fileWriteUnknown)}
       writer.add(track)
       guard writer.startWriting() else {throw CocoaError(.fileWriteUnknown)}
       writer.startSession(atSourceTime:.zero)
       defer { if writer.status == .writing {writer.cancelWriting()} }
       var frame:Int64 = 0
-      for i in 0..<CGImageSourceGetCount(src) {
-        guard let image = CGImageSourceCreateImageAtIndex(src,i,nil), let pool = adapter.pixelBufferPool else {throw CocoaError(.fileReadUnknown)}
-        var buffer:CVPixelBuffer?
-        CVPixelBufferPoolCreatePixelBuffer(nil,pool,&buffer)
-        guard let pixel = buffer else {throw CocoaError(.fileWriteUnknown)}
-        CVPixelBufferLockBaseAddress(pixel,[])
-        let ctx = CGContext(data:CVPixelBufferGetBaseAddress(pixel),width:360,height:640,bitsPerComponent:8,bytesPerRow:CVPixelBufferGetBytesPerRow(pixel),space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue)
-        ctx?.draw(image,in:CGRect(x:0,y:0,width:360,height:640))
-        CVPixelBufferUnlockBaseAddress(pixel,[])
-        guard ctx != nil else {throw CocoaError(.fileWriteUnknown)}
-        let props = CGImageSourceCopyPropertiesAtIndex(src,i,nil) as? [String:Any]
-        let gif = props?[kCGImagePropertyGIFDictionary as String] as? [String:Any]
-        let seconds = gif?[kCGImagePropertyGIFDelayTime as String] as? Double ?? 3
-        for _ in 0..<max(1,Int(seconds*12)) {
+      for page in pages {
+        guard let pool = adapter.pixelBufferPool else {throw CocoaError(.fileWriteUnknown)}
+        let pixel = try autoreleasepool { () throws -> CVPixelBuffer in
+          var buffer:CVPixelBuffer?
+          CVPixelBufferPoolCreatePixelBuffer(nil,pool,&buffer)
+          guard let pixel = buffer else {throw CocoaError(.fileWriteUnknown)}
+          CVPixelBufferLockBaseAddress(pixel,[])
+          defer {CVPixelBufferUnlockBaseAddress(pixel,[])}
+          guard let ctx = CGContext(data:CVPixelBufferGetBaseAddress(pixel),width:1080,height:1920,bitsPerComponent:8,bytesPerRow:CVPixelBufferGetBytesPerRow(pixel),space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue) else {throw CocoaError(.fileWriteUnknown)}
+          ctx.translateBy(x:0,y:1920)
+          ctx.scaleBy(x:1,y:-1)
+          ctx.interpolationQuality = .high
+          UIGraphicsPushContext(ctx)
+          defer {UIGraphicsPopContext()}
+          func color(_ key:String)->UIColor {
+            let n = Int((page[key] ?? "").dropFirst(),radix:16) ?? 0
+            return UIColor(red:CGFloat((n>>16)&255)/255, green:CGFloat((n>>8)&255)/255, blue:CGFloat(n&255)/255, alpha:1)
+          }
+          color("cover").setFill()
+          UIRectFill(CGRect(x:0,y:0,width:1080,height:1920))
+          func label(_ key:String,_ y:CGFloat,_ size:CGFloat,_ height:CGFloat,_ bold:Bool=false,_ tint:String="ink"){
+            let style = NSMutableParagraphStyle()
+            style.lineBreakMode = .byWordWrapping
+            style.lineSpacing = 6
+            let attrs:[NSAttributedString.Key:Any] = [.foregroundColor:color(tint),.font:UIFont.systemFont(ofSize:size,weight:bold ? .bold : .regular),.paragraphStyle:style]
+            ((page[key] ?? "") as NSString).draw(with:CGRect(x:66,y:y,width:948,height:height),options:[.usesLineFragmentOrigin,.truncatesLastVisibleLine],attributes:attrs,context:nil)
+          }
+          label("album",80,42,108,true,"accent")
+          var top:CGFloat=410
+          if let raw=page["photo"], !raw.isEmpty {
+            guard let data=Data(base64Encoded:raw),let image=UIImage(data:data) else {throw CocoaError(.fileReadCorruptFile)}
+            let ratio=min(1080/image.size.width,960/image.size.height)
+            let w=image.size.width*ratio, h=image.size.height*ratio
+            image.draw(in:CGRect(x:(1080-w)/2,y:196+(960-h)/2,width:w,height:h))
+            top=1200
+          }
+          label("date",top,35,54,true,"accent")
+          label("title",top+70,62,165,true)
+          label("body",top+245,42,1700-top-245)
+          label("tags",1732,34,92,true,"accent")
+          return pixel
+        }
+        let seconds = (page["photo"] ?? "").isEmpty ? 5 : 4
+        for _ in 0..<(seconds*30) {
           let deadline = Date().addingTimeInterval(15)
           while !track.isReadyForMoreMediaData {
             guard writer.status == .writing, Date()<deadline else {throw CocoaError(.fileWriteUnknown)}
             try await Task.sleep(nanoseconds:5_000_000)
           }
-          guard adapter.append(pixel,withPresentationTime:CMTime(value:frame,timescale:12)) else {throw CocoaError(.fileWriteUnknown)}
+          guard adapter.append(pixel,withPresentationTime:CMTime(value:frame,timescale:30)) else {throw CocoaError(.fileWriteUnknown)}
           frame += 1
         }
       }
-      writer.endSession(atSourceTime:CMTime(value:frame,timescale:12))
+      writer.endSession(atSourceTime:CMTime(value:frame,timescale:30))
       track.markAsFinished()
       await writer.finishWriting()
       guard writer.status == .completed else {throw CocoaError(.fileWriteUnknown)}

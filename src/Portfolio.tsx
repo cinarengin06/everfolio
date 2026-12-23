@@ -1,3 +1,5 @@
+import { localize as l } from "./languages";
+import { LanguagePicker } from "./LanguagePicker";
 import { useIncomingFiles } from "./incomingFiles";
 import { DemoBooks, DemoReading, Evidence, type DemoBook } from "./Demo";
 import { demoStories } from "./demoStories";
@@ -6,7 +8,7 @@ import { PortfolioTabs } from "./PortfolioLibrary";
 import { PhotoViewer } from "./PhotoViewer";
 import { ProfileGroup, ProfileRow } from "./ProfileMenu";
 import LogOut from "lucide-react-native/icons/log-out";
-import Languages from "lucide-react-native/icons/languages";
+
 import Play from "lucide-react-native/icons/circle-play";
 import Sun from "lucide-react-native/icons/sun";
 import Moon from "lucide-react-native/icons/moon";
@@ -23,7 +25,7 @@ import { useEdgeBack } from "./edgeBack";
 import { Welcome } from "./Welcome";
 import { Mosaic } from "./Mosaic";
 import { PostImage, StoryPhoto } from "./Media";
-import { ArchiveButton, Collections } from "./Collections";
+import { ArchiveProvider, ArchiveButton, Collections } from "./Collections";
 import { favoriteKey, isFavorite, setFavorite } from "./favoriteStore";
 import { useLaunchReady } from "./launch";
 import Heart from "lucide-react-native/icons/heart";
@@ -139,17 +141,11 @@ function MemoryHeart({ storageKey, tr }: { storageKey: string; tr: boolean }) {
     <EntryAction
       icon={Heart}
       tone={3}
-      label={
-        failed ? (tr ? "Tekrar dene" : "Retry") : tr ? "Favori" : "Favorite"
-      }
+      label={failed ? l("Tekrar dene", "Retry") : l("Favori", "Favorite")}
       hint={
         liked
-          ? tr
-            ? "Favoriden çıkar"
-            : "Remove from favorites"
-          : tr
-            ? "Favoriye ekle"
-            : "Add to favorites"
+          ? l("Favoriden çıkar", "Remove from favorites")
+          : l("Favoriye ekle", "Add to favorites")
       }
       selected={liked}
       disabled={busy}
@@ -198,7 +194,6 @@ export function Portfolio({
 }: Props) {
   const { i18n, t } = useTranslation(),
     tr = i18n.language === "tr";
-  const l = (a: string, b: string) => (tr ? a : b);
   const demo = !!demoStart;
   const writable = allowWrite && !demo;
   const samples = demo ? demoStories(tr).reverse() : [];
@@ -258,7 +253,9 @@ export function Portfolio({
   const [captureActive, retain] = useState(false);
   const labels = tr
     ? ["Sayfam", "Eklediklerim", "Ekle", "Portfolyolarım", "Ayarlar"]
-    : ["My Page", "My Entries", "Add", "Portfolios", "Settings"];
+    : ["My Page", "My Entries", "Add", "Portfolios", "Settings"].map((label) =>
+        l(label, label),
+      );
   const { width: screenWidth } = useWindowDimensions();
   const icons = [House, BookOpen, Plus, Layers, CircleUserRound];
   const all = demo ? samples : data;
@@ -767,1558 +764,1596 @@ export function Portfolio({
   });
   return (
     <SafeAreaView {...edgeBack} style={{ flex: 1, backgroundColor: c.bg }}>
-      {tab === 2 && !!progressLabel && <Loading label={progressLabel} />}
-      {tab === 2 && !!notice && (
-        <Pressable
-          accessibilityRole="alert"
-          onPress={() => setNotice("")}
-          style={{
-            backgroundColor: "#952F2B",
-            padding: 14,
-            marginHorizontal: 12,
-            borderRadius: 12,
+      <ArchiveProvider>
+        {tab === 2 && !!progressLabel && <Loading label={progressLabel} />}
+        {tab === 2 && !!notice && (
+          <Pressable
+            accessibilityRole="alert"
+            onPress={() => setNotice("")}
+            style={{
+              backgroundColor: "#952F2B",
+              padding: 14,
+              marginHorizontal: 12,
+              borderRadius: 12,
+            }}
+          >
+            <Text style={[s.label, { color: "white" }]}>{notice} ×</Text>
+          </Pressable>
+        )}
+        <ScrollView
+          ref={ref}
+          automaticallyAdjustKeyboardInsets
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{
+            gap: 10,
+            paddingHorizontal: 16,
+            paddingTop: 8,
+            paddingBottom: 12,
+            maxWidth: 600,
+            width: "100%",
+            alignSelf: "center",
           }}
         >
-          <Text style={[s.label, { color: "white" }]}>{notice} ×</Text>
-        </Pressable>
-      )}
-      <ScrollView
-        ref={ref}
-        automaticallyAdjustKeyboardInsets
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{
-          gap: 10,
-          paddingHorizontal: 16,
-          paddingTop: 8,
-          paddingBottom: 12,
-          maxWidth: 600,
-          width: "100%",
-          alignSelf: "center",
-        }}
-      >
-        {tab === 0 && !item && (
-          <View style={[s.between, { justifyContent: "flex-end", gap: 8 }]}>
-            <View style={[s.row, { flex: 1 }]}>
-              <Brand home />
-            </View>
-            <View style={s.row}>
-              {db && id && collection("bell")}
-              {!db && (
+          {tab === 0 && !item && (
+            <View style={[s.between, { justifyContent: "flex-end", gap: 8 }]}>
+              <View style={[s.row, { flex: 1 }]}>
+                <Brand home />
+              </View>
+              <View style={s.row}>
+                {db && id && collection("bell")}
+                {!db && (
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={exit}
+                    style={{ paddingVertical: 14 }}
+                  >
+                    <Text style={s.meta}>{l("Demo · Çık", "Exit demo")}</Text>
+                  </Pressable>
+                )}
                 <Pressable
                   accessibilityRole="button"
-                  onPress={exit}
-                  style={{ paddingVertical: 14 }}
+                  accessibilityLabel={labels[4]}
+                  style={{
+                    minWidth: 48,
+                    minHeight: 48,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                  onPress={() => go(4)}
                 >
-                  <Text style={s.meta}>{l("Demo · Çık", "Exit demo")}</Text>
+                  {demo ? (
+                    <Image
+                      source={require("../assets/demo/exam.png")}
+                      style={{ width: 36, height: 36, borderRadius: 18 }}
+                    />
+                  ) : current?.photo_jpeg ? (
+                    <Image
+                      source={{
+                        uri: "data:image/jpeg;base64," + current.photo_jpeg,
+                      }}
+                      style={{ width: 36, height: 36, borderRadius: 18 }}
+                    />
+                  ) : (
+                    <CircleUserRound
+                      color={c.ink}
+                      strokeWidth={1.5}
+                      size={26}
+                    />
+                  )}
                 </Pressable>
-              )}
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={labels[4]}
-                style={{
-                  minWidth: 48,
-                  minHeight: 48,
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-                onPress={() => go(4)}
-              >
-                {demo ? (
-                  <Image
-                    source={require("../assets/demo/exam.png")}
-                    style={{ width: 36, height: 36, borderRadius: 18 }}
-                  />
-                ) : current?.photo_jpeg ? (
-                  <Image
-                    source={{
-                      uri: "data:image/jpeg;base64," + current.photo_jpeg,
-                    }}
-                    style={{ width: 36, height: 36, borderRadius: 18 }}
-                  />
-                ) : (
-                  <CircleUserRound color={c.ink} strokeWidth={1.5} size={26} />
-                )}
-              </Pressable>
+              </View>
             </View>
-          </View>
-        )}
-        <Fade page={[tab, focus, builder, !!profile].join("-")}>
-          {(captureActive || tab === 2) && writable && id && (
-            <View style={{ display: tab === 2 ? "flex" : "none" }}>
-              <Capture
-                defaultCategory={category}
-                activeTab={tab === 2}
-                incoming={incoming}
-                onNotice={setNotice}
-                onProgress={progress}
-                key={edit?.id ?? id}
-                db={db}
-                students={[current, ...students.filter((x) => x.id !== id)]}
-                first={!!db && !edit && !state && !complete.length}
-                initial={edit}
-                localPhotos={!db && edit ? localFiles[edit.id] : undefined}
-                records={
-                  db ? complete : all.filter((x) => !removed.includes(x.id))
-                }
-                done={done}
-                cancel={() => {
-                  retain(false);
+          )}
+          <Fade page={[tab, focus, builder, !!profile].join("-")}>
+            {(captureActive || tab === 2) && writable && id && (
+              <View style={{ display: tab === 2 ? "flex" : "none" }}>
+                <Capture
+                  defaultCategory={category}
+                  activeTab={tab === 2}
+                  incoming={incoming}
+                  onNotice={setNotice}
+                  onProgress={progress}
+                  key={edit?.id ?? id}
+                  db={db}
+                  students={[current, ...students.filter((x) => x.id !== id)]}
+                  first={!!db && !edit && !state && !complete.length}
+                  initial={edit}
+                  localPhotos={!db && edit ? localFiles[edit.id] : undefined}
+                  records={
+                    db ? complete : all.filter((x) => !removed.includes(x.id))
+                  }
+                  done={done}
+                  cancel={() => {
+                    retain(false);
+                    go(0);
+                  }}
+                />
+              </View>
+            )}
+            {tab === 4 && writable && profile ? (
+              <StudentForm
+                tr={tr}
+                student={profile === "new" ? undefined : profile}
+                cancel={() => setProfile(null)}
+                save={async (values) => {
+                  const existing = profile === "new" ? undefined : profile;
+                  let row: Student;
+                  if (db) {
+                    if (!saveProfile) throw Error();
+                    row = await saveProfile(values, existing);
+                  } else {
+                    row = {
+                      ...values,
+                      id: existing?.id ?? "demo-" + students.length,
+                      family_id: "demo",
+                      archived_at: null,
+                    };
+                    setLocal((old) => withProfile(old, row));
+                  }
+                  selectStudent(row);
                   go(0);
                 }}
               />
-            </View>
-          )}
-          {tab === 4 && writable && profile ? (
-            <StudentForm
-              tr={tr}
-              student={profile === "new" ? undefined : profile}
-              cancel={() => setProfile(null)}
-              save={async (values) => {
-                const existing = profile === "new" ? undefined : profile;
-                let row: Student;
-                if (db) {
-                  if (!saveProfile) throw Error();
-                  row = await saveProfile(values, existing);
-                } else {
-                  row = {
-                    ...values,
-                    id: existing?.id ?? "demo-" + students.length,
-                    family_id: "demo",
-                    archived_at: null,
-                  };
-                  setLocal((old) => withProfile(old, row));
-                }
-                selectStudent(row);
-                go(0);
-              }}
-            />
-          ) : tab === 4 ? (
-            <>
-              {id && (
-                <View style={s.between}>
-                  <Text style={s.title}>{labels[4]}</Text>
-                  {db && collection("bell")}
-                </View>
-              )}
-              {!db && (
-                <Text style={s.body}>
-                  {l(
-                    "Örnek profil · Bu hesabı yalnızca görüntüleyebilirsin.",
-                    "Sample profile · Read only.",
-                  )}
-                </Text>
-              )}
-              {(!!students.length || writable) && (
-                <ProfileGroup>
-                  {[...students]
-                    .sort((a, b) => Number(b.id === id) - Number(a.id === id))
-                    .map((x) => {
-                      const active = x.id === id;
-                      return (
-                        <View
-                          key={x.id}
-                          style={[
-                            s.row,
-                            {
-                              padding: 10,
-                              borderRadius: 16,
-                              marginHorizontal: 3,
-                              backgroundColor: active ? c.soft : "transparent",
-                            },
-                          ]}
-                        >
-                          <Pressable
-                            accessibilityRole="button"
-                            accessibilityState={{ selected: active }}
-                            accessibilityLabel={
-                              x.display_name +
-                              ", " +
-                              l("Hikâyeyi aç", "Open story")
-                            }
-                            style={[s.row, { flex: 1 }]}
-                            onPress={() => {
-                              selectStudent(x);
-                              go(0);
-                            }}
-                          >
-                            {demo ? (
-                              <Image
-                                source={require("../assets/demo/exam.png")}
-                                style={{
-                                  width: 54,
-                                  height: 54,
-                                  borderRadius: 27,
-                                }}
-                              />
-                            ) : x.photo_jpeg ? (
-                              <Image
-                                source={{
-                                  uri: "data:image/jpeg;base64," + x.photo_jpeg,
-                                }}
-                                style={{
-                                  width: 54,
-                                  height: 54,
-                                  borderRadius: 27,
-                                }}
-                              />
-                            ) : (
-                              <View
-                                style={{
-                                  width: 54,
-                                  height: 54,
-                                  borderRadius: 27,
-                                  backgroundColor: active ? c.card : c.soft,
-                                  alignItems: "center",
-                                  justifyContent: "center",
-                                }}
-                              >
-                                <Text style={[s.heading, { color: c.accent }]}>
-                                  {x.display_name.slice(0, 1)}
-                                </Text>
-                              </View>
-                            )}
-                            <View style={{ flex: 1, gap: 2 }}>
-                              <Text
-                                style={
-                                  active
-                                    ? [s.heading, { fontSize: 19 }]
-                                    : s.label
-                                }
-                              >
-                                {x.display_name}
-                              </Text>
-                              {!!(x.grade || x.school) && (
-                                <Text style={s.meta}>
-                                  {[
-                                    x.grade && displayGrade(x.grade, tr),
-                                    x.school,
-                                  ]
-                                    .filter(Boolean)
-                                    .join(" · ")}
-                                </Text>
-                              )}
-                              <View style={[s.row, { gap: 4 }]}>
-                                <BookOpen size={14} color={tones[0][2]} />
-                                <Text
-                                  style={[
-                                    s.meta,
-                                    { color: c.accent, flexShrink: 1 },
-                                  ]}
-                                >
-                                  {l("Hikâyeyi aç", "Open story")}
-                                </Text>
-                              </View>
-                            </View>
-                          </Pressable>
-                          {writable && (
-                            <Pressable
-                              accessibilityRole="button"
-                              accessibilityLabel={
-                                x.display_name +
-                                ", " +
-                                l("Profili düzenle", "Edit profile")
-                              }
-                              onPress={() => {
-                                setProfile(x);
-                                top();
-                              }}
-                              style={{
-                                width: 44,
-                                height: 44,
-                                justifyContent: "center",
-                                alignItems: "center",
-                                borderRadius: 22,
-                                backgroundColor: active ? c.card : c.soft,
-                              }}
-                            >
-                              <Pencil size={18} color={tones[4][2]} />
-                            </Pressable>
-                          )}
-                        </View>
-                      );
-                    })}
-                  {writable && (
-                    <ProfileRow
-                      tone={1}
-                      icon={UserPlus}
-                      label={l("Öğrenci ekle", "Add student")}
-                      press={() => {
-                        setProfile("new");
-                        top();
-                      }}
-                    />
-                  )}
-                </ProfileGroup>
-              )}
-              {children}
-              {!demo && current && (
-                <ProfileGroup>
-                  {collection("profile")}
-                  {db && current && !!complete.length && !state && (
-                    <ArchiveButton
-                      key={current.id}
-                      db={db}
-                      rows={complete}
-                      tr={tr}
-                      name={current.display_name}
-                    />
-                  )}
-                </ProfileGroup>
-              )}
-
-              {tour && (
-                <Modal
-                  visible
-                  animationType="slide"
-                  onRequestClose={() => showTour(false)}
-                >
-                  <Welcome finish={() => showTour(false)} />
-                </Modal>
-              )}
-
-              {!demo && current && (
-                <>
-                  <ProfileGroup>
-                    <View
-                      style={{ paddingHorizontal: 12, paddingTop: 10, gap: 10 }}
-                    >
-                      <Text style={s.label}>{l("Görünüm", "Appearance")}</Text>
-                      <View accessibilityRole="radiogroup" style={s.wrap}>
-                        {modes.map((mode, i) => {
-                          const active = theme.mode === mode;
-                          const Icon = [Sun, Moon, Monitor][i];
-                          const label = (
-                            tr
-                              ? ["Açık", "Koyu", "Sistem"]
-                              : ["Light", "Dark", "System"]
-                          )[i];
-                          return (
-                            <Pressable
-                              key={mode}
-                              accessibilityRole="radio"
-                              accessibilityLabel={label}
-                              accessibilityState={{ checked: active }}
-                              disabled={theme.saving || !theme.ready}
-                              onPress={() => theme.choose(mode)}
-                              style={{
-                                flexGrow: 1,
-                                minHeight: 46,
-                                justifyContent: "center",
-                                alignItems: "center",
-                                paddingHorizontal: 10,
-                                borderRadius: 16,
-                                backgroundColor: active ? c.action : c.soft,
-                                flexDirection: "row",
-                                gap: 5,
-                              }}
-                            >
-                              <Icon
-                                size={16}
-                                color={
-                                  active ? c.onAction : tones[[2, 4, 5][i]][2]
-                                }
-                              />
-                              <Text
-                                style={[
-                                  s.label,
-                                  { color: active ? c.onAction : c.ink },
-                                ]}
-                              >
-                                {label}
-                              </Text>
-                            </Pressable>
-                          );
-                        })}
-                      </View>
-                      {theme.failed && (
-                        <Text
-                          accessibilityRole="alert"
-                          style={{ color: c.danger }}
-                        >
-                          {l(
-                            "Tema tercihine erişilemedi. Tekrar seçin.",
-                            "Unable to access your theme preference. Select it again.",
-                          )}
-                        </Text>
-                      )}
-                    </View>
-                    <ProfileRow
-                      tone={4}
-                      icon={Languages}
-                      label={l("Dil", "Language")}
-                      value={tr ? "Türkçe" : "English"}
-                      press={() => void i18n.changeLanguage(tr ? "en" : "tr")}
-                    />
-                    <ProfileRow
-                      tone={3}
-                      icon={Play}
-                      label={l("Tanıtımı tekrar izle", "Replay introduction")}
-                      press={() => showTour(true)}
-                    />
-                  </ProfileGroup>
-                </>
-              )}
-              {!!authError && <Text style={s.body}>{t(authError)}</Text>}
-              <ProfileGroup>
-                <ProfileRow
-                  danger
-                  icon={LogOut}
-                  label={db ? t("exit") : l("Girişe dön", "Sign in")}
-                  press={exit}
-                />
-                {account}
-              </ProfileGroup>
-            </>
-          ) : tab === 2 ? null : state === "error" ? (
-            <>
-              <Text style={s.body}>{t("error")}</Text>
-              <Button
-                text={l("Tekrar dene", "Retry")}
-                press={() => {
-                  resolveStudent(undefined);
-                  reload((x) => x + 1);
-                }}
-              />
-            </>
-          ) : state === "loading" ? (
-            <Loading label={l("Yükleniyor…", "Loading…")} />
-          ) : item ? (
-            <>
-              <View style={s.between}>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => open("")}
-                  style={[s.row, { minHeight: 48 }]}
-                >
-                  <ArrowLeft size={19} color={c.ink} />
-                  <Text style={s.label}>
-                    {tab === 3 && portfolioSection === "favorites"
-                      ? l("Favorilerim", "My Favorites")
-                      : labels[tab]}
-                  </Text>
-                </Pressable>
-              </View>
-              {db ? (
-                <Attachments
-                  key={item.id}
-                  db={db}
-                  students={[current]}
-                  moment={item}
-                  fallback={
-                    covers[item.id] ? (
-                      <StoryPhoto uri={covers[item.id]} label={item.title} />
-                    ) : videos[item.id]?.length ? null : (
-                      cover(item, 270)
-                    )
-                  }
-                />
-              ) : localFiles[item.id]?.length ? (
-                <AttachmentGallery key={item.id}>
-                  {localFiles[item.id].map((f) =>
-                    f.mime.startsWith("image/") ? (
-                      <StoryPhoto
-                        photos={localFiles[item.id]
-                          .filter((file) => file.mime.startsWith("image/"))
-                          .map((file) => file.uri)}
-                        key={f.uri}
-                        uri={f.uri}
-                        label={item.title}
-                      />
-                    ) : (
-                      <Preview key={f.uri} {...f} />
-                    ),
-                  )}
-                </AttachmentGallery>
-              ) : (
-                <View style={{ ...lift, borderRadius: 22, overflow: "hidden" }}>
-                  {covers[item.id] ? (
-                    <StoryPhoto uri={covers[item.id]} label={item.title} />
-                  ) : (
-                    cover(item, 270)
-                  )}
-                </View>
-              )}
-              <Text style={s.title}>{item.title}</Text>
-              <View style={s.wrap}>
-                <Text
-                  style={[
-                    s.label,
-                    {
-                      backgroundColor: kind(item)[3],
-                      color: kind(item)[4],
-                      borderRadius: 12,
-                      overflow: "hidden",
-                      paddingHorizontal: 12,
-                      paddingVertical: 6,
-                    },
-                  ]}
-                >
-                  {kind(item)[tr ? 0 : 1]}
-                </Text>
-              </View>
-              <Text style={s.meta}>
-                {displayDate(item.event_date, tr)} · {chapter(item)}
-              </Text>
-              <Text style={s.body}>{item.description}</Text>
-
-              {!!item.tags.length && (
-                <View style={s.wrap}>
-                  {item.tags.map((x, i) => (
-                    <Text
-                      key={i}
-                      style={[
-                        s.meta,
-                        {
-                          paddingVertical: 6,
-                          paddingHorizontal: 12,
-                          borderRadius: 14,
-                          overflow: "hidden",
-                          backgroundColor: c.isLight ? c.soft : tones[i % 6][0],
-                          color: c.isLight ? c.body : tones[i % 6][1],
-                        },
-                      ]}
-                    >
-                      {x}
-                    </Text>
-                  ))}
-                </View>
-              )}
-              {Object.entries(item.intelligence?.facts ?? {}).map(([k, v]) => (
-                <View key={k}>
-                  <Text style={s.label}>
-                    {k === "skills"
-                      ? l("Önerilen beceriler", "Suggested skills")
-                      : (extra[k]?.[tr ? 0 : 1] ?? k)}
-                  </Text>
-                  <Text style={s.body}>{v}</Text>
-                </View>
-              ))}
-              {item.link?.startsWith("https://") && (
-                <Pressable
-                  accessibilityRole="link"
-                  style={s.row}
-                  onPress={() => Linking.openURL(item.link!)}
-                >
-                  <ArrowUpRight color={c.ink} />
-                  <Text style={[s.meta, { flex: 1 }]}>{item.link}</Text>
-                </Pressable>
-              )}
-              {demo ? (
-                samples
-                  .filter((x) => x.id === item.id)
-                  .map((row) => (
-                    <View key={row.id} style={s.stack}>
-                      <Text style={s.heading}>“{row.quote}”</Text>
-                      <Evidence entry={row} tr={tr} />
-                    </View>
-                  ))
-              ) : (
-                <EntryActions>
-                  <MemoryHeart
-                    key={item.id}
-                    storageKey={favoriteKey(uid, item.id)}
-                    tr={tr}
-                  />
-                  {writable && (
-                    <EntryAction
-                      icon={Pencil}
-                      tone={4}
-                      label={l("Düzenle", "Edit")}
-                      run={() => {
-                        editing(item);
-                        setPage(2);
-                        top();
-                      }}
-                    />
-                  )}
-                  <PrintMemory
-                    key={"print-" + item.id}
-                    item={item}
-                    name={current.display_name}
-                    db={db}
-                    cover={photos[item.id]}
-                    tr={tr}
-                    localPhotos={localFiles[item.id]
-                      ?.filter((file) => file.mime.startsWith("image/"))
-                      .map((file) => file.uri)}
-                    reportError={setPrintProblem}
-                  />
-                  <ShareMemory
-                    videos={videos}
-                    key={"share-" + item.id}
-                    db={db}
-                    item={item}
-                    tr={tr}
-                    local={localFiles[item.id]}
-                    cover={photos[item.id]}
-                    reportError={setShareProblem}
-                  />
-                  {writable && (owner || uid === item.created_by) && (
-                    <EntryAction
-                      icon={Trash2}
-                      danger
-                      label={l("Sil", "Delete")}
-                      hint={l("Anıyı sil", "Delete memory")}
-                      run={() => present("remove")}
-                    />
-                  )}
-                </EntryActions>
-              )}
-              {printProblem && (
-                <Text accessibilityRole="alert" style={{ color: c.danger }}>
-                  {l(
-                    "Anı yazdırılamadı. Fotoğraflar hazır olduğunda tekrar dene.",
-                    "Could not print. Try again when the photos are ready.",
-                  )}
-                </Text>
-              )}
-              {shareProblem && (
-                <Text accessibilityRole="alert" style={{ color: c.danger }}>
-                  {l(
-                    "Anı paylaşılamadı. Ekleri kontrol edip tekrar dene.",
-                    "Could not share. Check the attachments and try again.",
-                  )}
-                </Text>
-              )}
-              {!!blocked.length && (
-                <View style={s.card}>
-                  <Text style={s.body}>
-                    {l(
-                      "Önce anıyı şu portfolyolardan çıkarıp kaydet, sonra Eklediklerim’den sil: ",
-                      "Remove this memory from these portfolios first: ",
-                    )}
-                    {blocked.join(", ")}
-                  </Text>
-                  <Button
-                    text={labels[3]}
-                    press={() => {
-                      setPortfolioSection("mine");
-                      go(3);
-                    }}
-                  />
-                </View>
-              )}
-              {problem && <Text style={{ color: c.danger }}>{t("error")}</Text>}
-            </>
-          ) : tab === 0 ? (
-            <>
-              {tab === 0 && !!firstName && (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={l("Öğrenciyi değiştir", "Switch student")}
-                  disabled={demo}
-                  onPress={() => present("student")}
-                  style={[s.row, { minHeight: 40 }]}
-                >
-                  <Text
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                    minimumFontScale={0.72}
-                    style={[s.title, { flexShrink: 1, fontSize: 32 }]}
-                  >
-                    {tr
-                      ? possessive(firstName) + " Hikâyesi"
-                      : firstName + "’s Story"}
-                  </Text>
-                  {students.length > 1 && (
-                    <ChevronDown size={17} color={c.sub} />
-                  )}
-                </Pressable>
-              )}
-              <Text style={[s.meta, { marginTop: -8, fontSize: 16 }]}>
-                {[
-                  current.grade && displayGrade(current.grade, tr),
-                  complete.filter((x) => x.status === "published").length +
-                    " " +
-                    l("anı", "memories"),
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </Text>
-
-              {featured ? (
-                <>
-                  <View
-                    style={{
-                      borderBottomWidth: 1,
-                      borderColor: c.line,
-                      paddingBottom: 14,
-                    }}
-                  >
-                    <AttachmentGallery compact key={featured.id}>
-                      {photos[featured.id] != null ? (
-                        [photos[featured.id], ...morePhotos].map((uri, i) => (
-                          <Pressable
-                            key={i}
-                            accessibilityRole="button"
-                            onPress={() => view(featured)}
-                          >
-                            <PostImage
-                              uri={uri}
-                              label={featured.title}
-                              video={i === 0 && !!videos[featured.id]?.length}
-                            />
-                          </Pressable>
-                        ))
-                      ) : (
-                        <Pressable
-                          accessibilityRole="button"
-                          accessibilityLabel={featured.title}
-                          onPress={() => view(featured)}
-                        >
-                          {cover(featured, 210)}
-                        </Pressable>
-                      )}
-                    </AttachmentGallery>
-                    <View style={[s.row, { paddingTop: 9 }]}>
-                      <Pressable
-                        accessibilityRole="button"
-                        onPress={() => view(featured)}
-                        style={{ flex: 1, gap: 3 }}
-                      >
-                        <Text style={[s.heading, { fontSize: 24 }]}>
-                          {featured.title}
-                        </Text>
-                        <Text style={s.meta}>
-                          {[
-                            displayDate(featured.event_date, tr),
-                            kind(featured)[tr ? 0 : 1],
-                          ]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </Text>
-                      </Pressable>
-                      {!demo && (
-                        <EntryActions compact>
-                          <MemoryHeart
-                            key={featured.id}
-                            storageKey={favoriteKey(uid, featured.id)}
-                            tr={tr}
-                          />
-                          <ShareMemory
-                            key={"share-" + featured.id}
-                            videos={videos}
-                            db={db}
-                            item={featured}
-                            tr={tr}
-                            local={localFiles[featured.id]}
-                            cover={photos[featured.id]}
-                            reportError={setShareProblem}
-                          />
-                        </EntryActions>
-                      )}
-                    </View>
-                    {shareProblem && (
-                      <Text
-                        accessibilityRole="alert"
-                        style={{ color: c.danger }}
-                      >
-                        {l("Anı paylaşılamadı.", "Could not share memory.")}
-                      </Text>
-                    )}
+            ) : tab === 4 ? (
+              <>
+                {id && (
+                  <View style={s.between}>
+                    <Text style={s.title}>{labels[4]}</Text>
+                    {db && collection("bell")}
                   </View>
-                  {!!homeYears.size && heading(l("Yıllara göre", "By year"), 1)}
-                  {!!homeYears.size && (
-                    <View
-                      style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}
-                    >
-                      {Array.from(homeYears.keys())
-                        .sort()
-                        .reverse()
-                        .map((year) => {
-                          const entries = homeYears.get(year)!;
-                          const feature =
-                            entries.find((x) => covers[x.id]) ?? entries[0];
-                          return (
-                            <Pressable
-                              key={year}
-                              accessibilityRole="button"
-                              onPress={() => {
-                                go(1);
-                                scope("");
-                                byYear(year);
-                              }}
-                              style={{
-                                width: (Math.min(screenWidth, 600) - 56) / 4,
-                                overflow: "hidden",
-                                borderRadius: 13,
-                              }}
-                            >
-                              {cover(feature, 82)}
-                              <View
-                                style={{
-                                  position: "absolute",
-                                  bottom: 0,
-                                  left: 0,
-                                  right: 0,
-                                  paddingVertical: 5,
-                                  backgroundColor: "#09213BAA",
-                                }}
-                              >
-                                <Text
-                                  style={[
-                                    s.label,
-                                    {
-                                      textAlign: "center",
-                                      color: "white",
-                                      fontSize: 15,
-                                    },
-                                  ]}
-                                >
-                                  {year}
-                                </Text>
-                              </View>
-                            </Pressable>
-                          );
-                        })}
-                    </View>
-                  )}
-                  {shortcuts}
-                </>
-              ) : !complete.length && writable ? (
-                <View style={s.card}>
-                  <Text style={[s.label, { color: c.accent }]}>
-                    {l("İlk anı", "First memory")}
-                  </Text>
-                  <Text style={s.heading}>
-                    {l("İlk hikâyeniz ne olsun?", "Begin with a memory")}
-                  </Text>
+                )}
+                {!db && (
                   <Text style={s.body}>
                     {l(
-                      "Bir fotoğraf, sertifika veya proje seç. İstersen sadece birkaç cümle yaz.",
-                      "Choose a photo, certificate or project. Review your draft before saving.",
+                      "Örnek profil · Bu hesabı yalnızca görüntüleyebilirsin.",
+                      "Sample profile · Read only.",
                     )}
                   </Text>
-                </View>
-              ) : (
-                <Text style={s.body}>
-                  {l(
-                    "Bu dönem için henüz kayıt yok.",
-                    "No entries for this period.",
-                  )}
-                </Text>
-              )}
-              {writable && !complete.length && (
-                <Button
-                  primary
-                  text={l(
-                    "İlk anıyı veya başarıyı ekle",
-                    "Add a first memory or achievement",
-                  )}
-                  press={() => go(2)}
-                />
-              )}
-              {!featured && !!complete.length && shortcuts}
-              {!db && (
-                <Text style={s.meta}>
-                  {l(
-                    "Demo · Tüm hikâyeler kurgusaldır.",
-                    "Demo · All stories are fictional.",
-                  )}
-                </Text>
-              )}
-            </>
-          ) : demo && book ? (
-            <DemoReading book={book} tr={tr} close={closeBook} />
-          ) : builder ? (
-            <>
-              <Button
-                text={l("Portfolyolarıma dön", "Back to my portfolios")}
-                press={() => build(false)}
-              />
-              <Builder
-                onRemoved={() => {
-                  setSavedPortfolio(undefined);
-                  build(false);
-                  top();
-                }}
-                openPhotos={openPhotos}
-                localImages={db ? undefined : localImages}
-                initialAction={bookAction}
-                onPreviewChange={setPortfolioPreview}
-                key={
-                  current.id +
-                  "-" +
-                  (savedPortfolio?.id ?? "new") +
-                  "-" +
-                  (bookAction ?? "preview")
-                }
-                rows={filterRows(complete, "", "", "", "")}
-                name={current.display_name}
-                videos={videos}
-                covers={photos}
-                db={db}
-                studentId={current.id}
-                saved={
-                  savedPortfolio?.student_id === current.id
-                    ? savedPortfolio
-                    : undefined
-                }
-                onSaved={(book) => {
-                  if (!db)
-                    setLocalBooks((old) => [
-                      book,
-                      ...old.filter((b) => b.id !== book.id),
-                    ]);
-                  if (!savedPortfolio) {
-                    setSavedPortfolio(book);
-                    setBookAction(undefined);
-                  } else build(false);
-                  top();
-                }}
-              />
-            </>
-          ) : (
-            <>
-              {tab === 3 && (
-                <View style={s.between}>
-                  <Text style={s.title}>
-                    {l("Portfolyolarım", "Portfolios")}
-                  </Text>
-                </View>
-              )}
-              {tab === 3 && demo && (
-                <View style={s.stack}>
-                  <PortfolioTabs
-                    tr={tr}
-                    section={portfolioSection}
-                    selectSection={setPortfolioSection}
-                  />
-                  {portfolioSection === "favorites" ? (
-                    samples
-                      .filter((x) => ["bike", "robot", "tennis"].includes(x.id))
-                      .map((row) => (
-                        <View key={row.id} style={s.card}>
-                          <Pressable
-                            onPress={() => {
-                              scope("");
-                              view(row);
-                            }}
-                          >
-                            <PostImage uri={row.photo} label={row.title} />
-                          </Pressable>
-                          <Pressable
-                            accessibilityRole="button"
-                            onPress={() => {
-                              scope("");
-                              view(row);
-                            }}
-                          >
-                            <Text style={s.heading}>{row.title}</Text>
-                            <Text style={s.meta}>
-                              {displayDate(row.event_date, tr)}
-                            </Text>
-                            <Text style={s.body}>{row.description}</Text>
-                          </Pressable>
-                        </View>
-                      ))
-                  ) : (
-                    <DemoBooks
-                      stories={samples}
-                      tr={tr}
-                      shared={portfolioSection === "shared"}
-                      open={(x) => {
-                        readBook(x);
-                        top();
-                      }}
-                    />
-                  )}
-                </View>
-              )}
-              {tab === 3 && !demo && (
-                <PortfolioLibrary
-                  create={
-                    writable
-                      ? () => {
-                          setBookAction(undefined);
-                          setSavedPortfolio(undefined);
-                          build(true);
-                          top();
-                        }
-                      : undefined
-                  }
-                  openPhotos={openPhotos}
-                  studentName={current.display_name}
-                  studentGrade={
-                    current.grade ? displayGrade(current.grade, tr) : ""
-                  }
-                  videos={videos}
-                  favorites={collection("favorites")}
-                  section={portfolioSection}
-                  selectSection={setPortfolioSection}
-                  key={current.id}
-                  db={db ?? client}
-                  localBooks={localBooks}
-                  localChange={(book, remove) =>
-                    setLocalBooks((old) =>
-                      remove
-                        ? old.filter((b) => b.id !== book.id)
-                        : [book, ...old],
-                    )
-                  }
-                  covers={photos}
-                  studentId={current.id}
-                  uid={db ? uid : ""}
-                  tr={tr}
-                  moments={complete}
-                  open={(p, action) => {
-                    setBookAction(action);
-                    setSavedPortfolio(p);
-                    build(true);
-                    top();
-                  }}
-                />
-              )}
-              {tab !== 3 && (
-                <>
-                  <View style={{ gap: 6 }}>
-                    <View style={s.row}>
-                      <View
-                        style={[
-                          s.row,
-                          {
-                            flex: 1,
-                            backgroundColor: c.isLight ? c.soft : c.card,
-                            borderRadius: 14,
-                            paddingLeft: 12,
-                          },
-                        ]}
-                      >
-                        <Search color={c.sub} size={18} />
-                        <TextInput
-                          accessibilityLabel={l(
-                            "Hikâyelerde ara",
-                            "Search stories",
-                          )}
-                          style={{
-                            flex: 1,
-                            fontFamily: "InterRegular",
-                            minHeight: 44,
-                            color: c.ink,
-                            fontSize: 15,
-                          }}
-                          placeholderTextColor={c.sub}
-                          placeholder={l("Ara", "Search")}
-                          returnKeyType="search"
-                          value={query}
-                          onChangeText={search}
-                        />
-                        {!!query && (
-                          <Pressable
-                            accessibilityRole="button"
-                            accessibilityLabel={l(
-                              "Aramayı temizle",
-                              "Clear search",
-                            )}
-                            onPress={() => search("")}
-                            style={{ padding: 12 }}
-                          >
-                            <X size={18} color={c.sub} />
-                          </Pressable>
-                        )}
-                      </View>
-                      <Pressable
-                        accessibilityRole="button"
-                        style={[
-                          s.row,
-                          {
-                            maxWidth: "38%",
-                            borderRadius: 28,
-                            minHeight: 44,
-                            paddingHorizontal: 2,
-                            gap: 4,
-                          },
-                        ]}
-                        onPress={() => {
-                          Keyboard.dismiss();
-                          present("student");
-                        }}
-                      >
-                        {demo ? (
-                          <Image
-                            source={require("../assets/demo/exam.png")}
-                            style={{ width: 34, height: 34, borderRadius: 17 }}
-                          />
-                        ) : current.photo_jpeg ? (
-                          <Image
-                            source={{
-                              uri:
-                                "data:image/jpeg;base64," + current.photo_jpeg,
-                            }}
-                            style={{ width: 34, height: 34, borderRadius: 17 }}
-                          />
-                        ) : (
-                          <Text
-                            style={{
-                              padding: 7,
-                              fontFamily: "InterSemi",
-                              backgroundColor: c.soft,
-                              color: c.ink,
-                              borderRadius: 20,
-                            }}
-                          >
-                            {current.display_name.slice(0, 1)}
-                          </Text>
-                        )}
-                        <Text
-                          numberOfLines={1}
-                          style={[s.label, { flexShrink: 1 }]}
-                        >
-                          {current.display_name.trim().split(/\s+/)[0]}
-                        </Text>
-                        <ChevronDown color={c.sub} size={17} />
-                      </Pressable>
-                    </View>
-                    <View
-                      accessibilityRole="tablist"
-                      style={[
-                        s.row,
-                        { gap: 0, borderBottomWidth: 1, borderColor: c.line },
-                      ]}
-                    >
-                      {storyFilters.map(({ key, label, value }) => {
-                        const active = storyTab === key;
+                )}
+                {(!!students.length || writable) && (
+                  <ProfileGroup>
+                    {[...students]
+                      .sort((a, b) => Number(b.id === id) - Number(a.id === id))
+                      .map((x) => {
+                        const active = x.id === id;
                         return (
-                          <Pressable
-                            key={key}
-                            accessibilityRole="tab"
-                            accessibilityState={{ selected: active }}
-                            accessibilityLabel={
-                              value ? label + ", " + value : label
-                            }
-                            onPress={() => {
-                              Keyboard.dismiss();
-                              setStoryTab(key);
-                            }}
+                          <View
+                            key={x.id}
                             style={[
                               s.row,
                               {
-                                flex: key === "type" ? 1.2 : 1,
-                                justifyContent: "center",
-                                gap: 4,
-                                minHeight: 40,
-                                borderBottomWidth: 3,
-                                borderBottomColor: active
-                                  ? c.action
+                                padding: 10,
+                                borderRadius: 16,
+                                marginHorizontal: 3,
+                                backgroundColor: active
+                                  ? c.soft
                                   : "transparent",
                               },
                             ]}
                           >
-                            <Text
-                              numberOfLines={1}
-                              adjustsFontSizeToFit
-                              minimumFontScale={0.8}
-                              style={[
-                                s.label,
-                                {
-                                  flexShrink: 1,
-                                  fontSize: 14,
-                                  color: active ? c.accent : c.sub,
-                                },
-                              ]}
+                            <Pressable
+                              accessibilityRole="button"
+                              accessibilityState={{ selected: active }}
+                              accessibilityLabel={
+                                x.display_name +
+                                ", " +
+                                l("Hikâyeyi aç", "Open story")
+                              }
+                              style={[s.row, { flex: 1 }]}
+                              onPress={() => {
+                                selectStudent(x);
+                                go(0);
+                              }}
                             >
-                              {label}
-                            </Text>
-                            {!!value && (
-                              <View
-                                style={{
-                                  width: 6,
-                                  height: 6,
-                                  borderRadius: 3,
-                                  backgroundColor: c.action,
+                              {demo ? (
+                                <Image
+                                  source={require("../assets/demo/exam.png")}
+                                  style={{
+                                    width: 54,
+                                    height: 54,
+                                    borderRadius: 27,
+                                  }}
+                                />
+                              ) : x.photo_jpeg ? (
+                                <Image
+                                  source={{
+                                    uri:
+                                      "data:image/jpeg;base64," + x.photo_jpeg,
+                                  }}
+                                  style={{
+                                    width: 54,
+                                    height: 54,
+                                    borderRadius: 27,
+                                  }}
+                                />
+                              ) : (
+                                <View
+                                  style={{
+                                    width: 54,
+                                    height: 54,
+                                    borderRadius: 27,
+                                    backgroundColor: active ? c.card : c.soft,
+                                    alignItems: "center",
+                                    justifyContent: "center",
+                                  }}
+                                >
+                                  <Text
+                                    style={[s.heading, { color: c.accent }]}
+                                  >
+                                    {x.display_name.slice(0, 1)}
+                                  </Text>
+                                </View>
+                              )}
+                              <View style={{ flex: 1, gap: 2 }}>
+                                <Text
+                                  style={
+                                    active
+                                      ? [s.heading, { fontSize: 19 }]
+                                      : s.label
+                                  }
+                                >
+                                  {x.display_name}
+                                </Text>
+                                {!!(x.grade || x.school) && (
+                                  <Text style={s.meta}>
+                                    {[
+                                      x.grade && displayGrade(x.grade, tr),
+                                      x.school,
+                                    ]
+                                      .filter(Boolean)
+                                      .join(" · ")}
+                                  </Text>
+                                )}
+                                <View style={[s.row, { gap: 4 }]}>
+                                  <BookOpen size={14} color={tones[0][2]} />
+                                  <Text
+                                    style={[
+                                      s.meta,
+                                      { color: c.accent, flexShrink: 1 },
+                                    ]}
+                                  >
+                                    {l("Hikâyeyi aç", "Open story")}
+                                  </Text>
+                                </View>
+                              </View>
+                            </Pressable>
+                            {writable && (
+                              <Pressable
+                                accessibilityRole="button"
+                                accessibilityLabel={
+                                  x.display_name +
+                                  ", " +
+                                  l("Profili düzenle", "Edit profile")
+                                }
+                                onPress={() => {
+                                  setProfile(x);
+                                  top();
                                 }}
-                              />
+                                style={{
+                                  width: 44,
+                                  height: 44,
+                                  justifyContent: "center",
+                                  alignItems: "center",
+                                  borderRadius: 22,
+                                  backgroundColor: active ? c.card : c.soft,
+                                }}
+                              >
+                                <Pencil size={18} color={tones[4][2]} />
+                              </Pressable>
                             )}
-                          </Pressable>
+                          </View>
                         );
                       })}
-                    </View>
-                    <View style={[s.row, { gap: 4 }]}>
-                      <ScrollView
-                        horizontal
-                        key={storyTab}
-                        ref={optionBar}
-                        keyboardShouldPersistTaps="handled"
-                        showsHorizontalScrollIndicator={false}
-                        style={{ flex: 1 }}
-                        contentContainerStyle={{ flexGrow: 1, gap: 6 }}
+                    {writable && (
+                      <ProfileRow
+                        tone={1}
+                        icon={UserPlus}
+                        label={l("Öğrenci ekle", "Add student")}
+                        press={() => {
+                          setProfile("new");
+                          top();
+                        }}
+                      />
+                    )}
+                  </ProfileGroup>
+                )}
+                {children}
+                {current && (
+                  <ProfileGroup>
+                    {collection("profile")}
+                    {db && current && !!complete.length && !state && (
+                      <ArchiveButton
+                        key={current.id}
+                        db={db}
+                        rows={complete}
+                        tr={tr}
+                        name={current.display_name}
+                      />
+                    )}
+                  </ProfileGroup>
+                )}
+
+                {tour && (
+                  <Modal
+                    visible
+                    animationType="slide"
+                    onRequestClose={() => showTour(false)}
+                  >
+                    <Welcome finish={() => showTour(false)} />
+                  </Modal>
+                )}
+
+                {!demo && current && (
+                  <>
+                    <ProfileGroup>
+                      <View
+                        style={{
+                          paddingHorizontal: 12,
+                          paddingTop: 10,
+                          gap: 10,
+                        }}
                       >
-                        {storyOptions().map(({ key, label }) => {
-                          const selected =
-                            key === activeChoice ||
-                            (storyTab === "period" &&
-                              !!dateChoice &&
-                              key === dateChoice);
+                        <Text style={s.label}>
+                          {l("Görünüm", "Appearance")}
+                        </Text>
+                        <View accessibilityRole="radiogroup" style={s.wrap}>
+                          {modes.map((mode, i) => {
+                            const active = theme.mode === mode;
+                            const Icon = [Sun, Moon, Monitor][i];
+                            const label = (
+                              tr
+                                ? ["Açık", "Koyu", "Sistem"]
+                                : ["Light", "Dark", "System"]
+                            )[i];
+                            return (
+                              <Pressable
+                                key={mode}
+                                accessibilityRole="radio"
+                                accessibilityLabel={label}
+                                accessibilityState={{ checked: active }}
+                                disabled={theme.saving || !theme.ready}
+                                onPress={() => theme.choose(mode)}
+                                style={{
+                                  flexGrow: 1,
+                                  minHeight: 46,
+                                  justifyContent: "center",
+                                  alignItems: "center",
+                                  paddingHorizontal: 10,
+                                  borderRadius: 16,
+                                  backgroundColor: active ? c.action : c.soft,
+                                  flexDirection: "row",
+                                  gap: 5,
+                                }}
+                              >
+                                <Icon
+                                  size={16}
+                                  color={
+                                    active ? c.onAction : tones[[2, 4, 5][i]][2]
+                                  }
+                                />
+                                <Text
+                                  style={[
+                                    s.label,
+                                    { color: active ? c.onAction : c.ink },
+                                  ]}
+                                >
+                                  {label}
+                                </Text>
+                              </Pressable>
+                            );
+                          })}
+                        </View>
+                        {theme.failed && (
+                          <Text
+                            accessibilityRole="alert"
+                            style={{ color: c.danger }}
+                          >
+                            {l(
+                              "Tema tercihine erişilemedi. Tekrar seçin.",
+                              "Unable to access your theme preference. Select it again.",
+                            )}
+                          </Text>
+                        )}
+                      </View>
+                      <LanguagePicker profile />
+                      <ProfileRow
+                        tone={3}
+                        icon={Play}
+                        label={l("Tanıtımı tekrar izle", "Replay introduction")}
+                        press={() => showTour(true)}
+                      />
+                    </ProfileGroup>
+                  </>
+                )}
+                {!!authError && <Text style={s.body}>{t(authError)}</Text>}
+                <ProfileGroup>
+                  <ProfileRow
+                    danger
+                    icon={LogOut}
+                    label={db ? t("exit") : l("Girişe dön", "Sign in")}
+                    press={exit}
+                  />
+                  {account}
+                </ProfileGroup>
+              </>
+            ) : tab === 2 ? null : state === "error" ? (
+              <>
+                <Text style={s.body}>{t("error")}</Text>
+                <Button
+                  text={l("Tekrar dene", "Retry")}
+                  press={() => {
+                    resolveStudent(undefined);
+                    reload((x) => x + 1);
+                  }}
+                />
+              </>
+            ) : state === "loading" ? (
+              <Loading label={l("Yükleniyor…", "Loading…")} />
+            ) : item ? (
+              <>
+                <View style={s.between}>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => open("")}
+                    style={[s.row, { minHeight: 48 }]}
+                  >
+                    <ArrowLeft size={19} color={c.ink} />
+                    <Text style={s.label}>
+                      {tab === 3 && portfolioSection === "favorites"
+                        ? l("Favorilerim", "My Favorites")
+                        : labels[tab]}
+                    </Text>
+                  </Pressable>
+                </View>
+                {db ? (
+                  <Attachments
+                    key={item.id}
+                    db={db}
+                    students={[current]}
+                    moment={item}
+                    fallback={
+                      covers[item.id] ? (
+                        <StoryPhoto uri={covers[item.id]} label={item.title} />
+                      ) : videos[item.id]?.length ? null : (
+                        cover(item, 270)
+                      )
+                    }
+                  />
+                ) : localFiles[item.id]?.length ? (
+                  <AttachmentGallery key={item.id}>
+                    {localFiles[item.id].map((f) =>
+                      f.mime.startsWith("image/") ? (
+                        <StoryPhoto
+                          photos={localFiles[item.id]
+                            .filter((file) => file.mime.startsWith("image/"))
+                            .map((file) => file.uri)}
+                          key={f.uri}
+                          uri={f.uri}
+                          label={item.title}
+                        />
+                      ) : (
+                        <Preview key={f.uri} {...f} />
+                      ),
+                    )}
+                  </AttachmentGallery>
+                ) : (
+                  <View
+                    style={{ ...lift, borderRadius: 22, overflow: "hidden" }}
+                  >
+                    {covers[item.id] ? (
+                      <StoryPhoto uri={covers[item.id]} label={item.title} />
+                    ) : (
+                      cover(item, 270)
+                    )}
+                  </View>
+                )}
+                <Text style={s.title}>{item.title}</Text>
+                <View style={s.wrap}>
+                  <Text
+                    style={[
+                      s.label,
+                      {
+                        backgroundColor: kind(item)[3],
+                        color: kind(item)[4],
+                        borderRadius: 12,
+                        overflow: "hidden",
+                        paddingHorizontal: 12,
+                        paddingVertical: 6,
+                      },
+                    ]}
+                  >
+                    {kind(item)[tr ? 0 : 1]}
+                  </Text>
+                </View>
+                <Text style={s.meta}>
+                  {displayDate(item.event_date, tr)} · {chapter(item)}
+                </Text>
+                <Text style={s.body}>{item.description}</Text>
+
+                {!!item.tags.length && (
+                  <View style={s.wrap}>
+                    {item.tags.map((x, i) => (
+                      <Text
+                        key={i}
+                        style={[
+                          s.meta,
+                          {
+                            paddingVertical: 6,
+                            paddingHorizontal: 12,
+                            borderRadius: 14,
+                            overflow: "hidden",
+                            backgroundColor: c.isLight
+                              ? c.soft
+                              : tones[i % 6][0],
+                            color: c.isLight ? c.body : tones[i % 6][1],
+                          },
+                        ]}
+                      >
+                        {x}
+                      </Text>
+                    ))}
+                  </View>
+                )}
+                {Object.entries(item.intelligence?.facts ?? {}).map(
+                  ([k, v]) => (
+                    <View key={k}>
+                      <Text style={s.label}>
+                        {k === "skills"
+                          ? l("Önerilen beceriler", "Suggested skills")
+                          : (extra[k]?.[tr ? 0 : 1] ?? k)}
+                      </Text>
+                      <Text style={s.body}>{v}</Text>
+                    </View>
+                  ),
+                )}
+                {item.link?.startsWith("https://") && (
+                  <Pressable
+                    accessibilityRole="link"
+                    style={s.row}
+                    onPress={() => Linking.openURL(item.link!)}
+                  >
+                    <ArrowUpRight color={c.ink} />
+                    <Text style={[s.meta, { flex: 1 }]}>{item.link}</Text>
+                  </Pressable>
+                )}
+                {demo ? (
+                  samples
+                    .filter((x) => x.id === item.id)
+                    .map((row) => (
+                      <View key={row.id} style={s.stack}>
+                        <Text style={s.heading}>“{row.quote}”</Text>
+                        <Evidence entry={row} tr={tr} />
+                      </View>
+                    ))
+                ) : (
+                  <EntryActions>
+                    <MemoryHeart
+                      key={item.id}
+                      storageKey={favoriteKey(uid, item.id)}
+                      tr={tr}
+                    />
+                    {writable && (
+                      <EntryAction
+                        icon={Pencil}
+                        tone={4}
+                        label={l("Düzenle", "Edit")}
+                        run={() => {
+                          editing(item);
+                          setPage(2);
+                          top();
+                        }}
+                      />
+                    )}
+                    <PrintMemory
+                      key={"print-" + item.id}
+                      item={item}
+                      name={current.display_name}
+                      db={db}
+                      cover={photos[item.id]}
+                      tr={tr}
+                      localPhotos={localFiles[item.id]
+                        ?.filter((file) => file.mime.startsWith("image/"))
+                        .map((file) => file.uri)}
+                      reportError={setPrintProblem}
+                    />
+                    <ShareMemory
+                      videos={videos}
+                      key={"share-" + item.id}
+                      db={db}
+                      item={item}
+                      tr={tr}
+                      local={localFiles[item.id]}
+                      cover={photos[item.id]}
+                      reportError={setShareProblem}
+                    />
+                    {writable && (owner || uid === item.created_by) && (
+                      <EntryAction
+                        icon={Trash2}
+                        danger
+                        label={l("Sil", "Delete")}
+                        hint={l("Anıyı sil", "Delete memory")}
+                        run={() => present("remove")}
+                      />
+                    )}
+                  </EntryActions>
+                )}
+                {printProblem && (
+                  <Text accessibilityRole="alert" style={{ color: c.danger }}>
+                    {l(
+                      "Anı yazdırılamadı. Fotoğraflar hazır olduğunda tekrar dene.",
+                      "Could not print. Try again when the photos are ready.",
+                    )}
+                  </Text>
+                )}
+                {shareProblem && (
+                  <Text accessibilityRole="alert" style={{ color: c.danger }}>
+                    {l(
+                      "Anı paylaşılamadı. Ekleri kontrol edip tekrar dene.",
+                      "Could not share. Check the attachments and try again.",
+                    )}
+                  </Text>
+                )}
+                {!!blocked.length && (
+                  <View style={s.card}>
+                    <Text style={s.body}>
+                      {l(
+                        "Önce anıyı şu portfolyolardan çıkarıp kaydet, sonra Eklediklerim’den sil: ",
+                        "Remove this memory from these portfolios first: ",
+                      )}
+                      {blocked.join(", ")}
+                    </Text>
+                    <Button
+                      text={labels[3]}
+                      press={() => {
+                        setPortfolioSection("mine");
+                        go(3);
+                      }}
+                    />
+                  </View>
+                )}
+                {problem && (
+                  <Text style={{ color: c.danger }}>{t("error")}</Text>
+                )}
+              </>
+            ) : tab === 0 ? (
+              <>
+                {tab === 0 && !!firstName && (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={l(
+                      "Öğrenciyi değiştir",
+                      "Switch student",
+                    )}
+                    disabled={demo}
+                    onPress={() => present("student")}
+                    style={[s.row, { minHeight: 40 }]}
+                  >
+                    <Text
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.72}
+                      style={[s.title, { flexShrink: 1, fontSize: 32 }]}
+                    >
+                      {tr
+                        ? possessive(firstName) + " Hikâyesi"
+                        : firstName + "’s Story"}
+                    </Text>
+                    {students.length > 1 && (
+                      <ChevronDown size={17} color={c.sub} />
+                    )}
+                  </Pressable>
+                )}
+                <Text style={[s.meta, { marginTop: -8, fontSize: 16 }]}>
+                  {[
+                    current.grade && displayGrade(current.grade, tr),
+                    complete.filter((x) => x.status === "published").length +
+                      " " +
+                      l("anı", "memories"),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </Text>
+
+                {featured ? (
+                  <>
+                    <View
+                      style={{
+                        borderBottomWidth: 1,
+                        borderColor: c.line,
+                        paddingBottom: 14,
+                      }}
+                    >
+                      <AttachmentGallery compact key={featured.id}>
+                        {photos[featured.id] != null ? (
+                          [photos[featured.id], ...morePhotos].map((uri, i) => (
+                            <Pressable
+                              key={i}
+                              accessibilityRole="button"
+                              onPress={() => view(featured)}
+                            >
+                              <PostImage
+                                uri={uri}
+                                label={featured.title}
+                                video={i === 0 && !!videos[featured.id]?.length}
+                              />
+                            </Pressable>
+                          ))
+                        ) : (
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={featured.title}
+                            onPress={() => view(featured)}
+                          >
+                            {cover(featured, 210)}
+                          </Pressable>
+                        )}
+                      </AttachmentGallery>
+                      <View style={[s.row, { paddingTop: 9 }]}>
+                        <Pressable
+                          accessibilityRole="button"
+                          onPress={() => view(featured)}
+                          style={{ flex: 1, gap: 3 }}
+                        >
+                          <Text style={[s.heading, { fontSize: 24 }]}>
+                            {featured.title}
+                          </Text>
+                          <Text style={s.meta}>
+                            {[
+                              displayDate(featured.event_date, tr),
+                              kind(featured)[tr ? 0 : 1],
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </Text>
+                        </Pressable>
+                        {!demo && (
+                          <EntryActions compact>
+                            <MemoryHeart
+                              key={featured.id}
+                              storageKey={favoriteKey(uid, featured.id)}
+                              tr={tr}
+                            />
+                            <ShareMemory
+                              key={"share-" + featured.id}
+                              videos={videos}
+                              db={db}
+                              item={featured}
+                              tr={tr}
+                              local={localFiles[featured.id]}
+                              cover={photos[featured.id]}
+                              reportError={setShareProblem}
+                            />
+                          </EntryActions>
+                        )}
+                      </View>
+                      {shareProblem && (
+                        <Text
+                          accessibilityRole="alert"
+                          style={{ color: c.danger }}
+                        >
+                          {l("Anı paylaşılamadı.", "Could not share memory.")}
+                        </Text>
+                      )}
+                    </View>
+                    {!!homeYears.size &&
+                      heading(l("Yıllara göre", "By year"), 1)}
+                    {!!homeYears.size && (
+                      <View
+                        style={{
+                          flexDirection: "row",
+                          flexWrap: "wrap",
+                          gap: 8,
+                        }}
+                      >
+                        {Array.from(homeYears.keys())
+                          .sort()
+                          .reverse()
+                          .map((year) => {
+                            const entries = homeYears.get(year)!;
+                            const feature =
+                              entries.find((x) => covers[x.id]) ?? entries[0];
+                            return (
+                              <Pressable
+                                key={year}
+                                accessibilityRole="button"
+                                onPress={() => {
+                                  go(1);
+                                  scope("");
+                                  byYear(year);
+                                }}
+                                style={{
+                                  width: (Math.min(screenWidth, 600) - 56) / 4,
+                                  overflow: "hidden",
+                                  borderRadius: 13,
+                                }}
+                              >
+                                {cover(feature, 82)}
+                                <View
+                                  style={{
+                                    position: "absolute",
+                                    bottom: 0,
+                                    left: 0,
+                                    right: 0,
+                                    paddingVertical: 5,
+                                    backgroundColor: "#09213BAA",
+                                  }}
+                                >
+                                  <Text
+                                    style={[
+                                      s.label,
+                                      {
+                                        textAlign: "center",
+                                        color: "white",
+                                        fontSize: 15,
+                                      },
+                                    ]}
+                                  >
+                                    {year}
+                                  </Text>
+                                </View>
+                              </Pressable>
+                            );
+                          })}
+                      </View>
+                    )}
+                    {shortcuts}
+                  </>
+                ) : !complete.length && writable ? (
+                  <View style={s.card}>
+                    <Text style={[s.label, { color: c.accent }]}>
+                      {l("İlk anı", "First memory")}
+                    </Text>
+                    <Text style={s.heading}>
+                      {l("İlk hikâyeniz ne olsun?", "Begin with a memory")}
+                    </Text>
+                    <Text style={s.body}>
+                      {l(
+                        "Bir fotoğraf, sertifika veya proje seç. İstersen sadece birkaç cümle yaz.",
+                        "Choose a photo, certificate or project. Review your draft before saving.",
+                      )}
+                    </Text>
+                  </View>
+                ) : (
+                  <Text style={s.body}>
+                    {l(
+                      "Bu dönem için henüz kayıt yok.",
+                      "No entries for this period.",
+                    )}
+                  </Text>
+                )}
+                {writable && !complete.length && (
+                  <Button
+                    primary
+                    text={l(
+                      "İlk anıyı veya başarıyı ekle",
+                      "Add a first memory or achievement",
+                    )}
+                    press={() => go(2)}
+                  />
+                )}
+                {!featured && !!complete.length && shortcuts}
+                {!db && (
+                  <Text style={s.meta}>
+                    {l(
+                      "Demo · Tüm hikâyeler kurgusaldır.",
+                      "Demo · All stories are fictional.",
+                    )}
+                  </Text>
+                )}
+              </>
+            ) : demo && book ? (
+              <DemoReading book={book} tr={tr} close={closeBook} />
+            ) : builder ? (
+              <>
+                <Button
+                  text={l("Portfolyolarıma dön", "Back to my portfolios")}
+                  press={() => build(false)}
+                />
+                <Builder
+                  onRemoved={() => {
+                    setSavedPortfolio(undefined);
+                    build(false);
+                    top();
+                  }}
+                  openPhotos={openPhotos}
+                  localImages={db ? undefined : localImages}
+                  initialAction={bookAction}
+                  onPreviewChange={setPortfolioPreview}
+                  key={
+                    current.id +
+                    "-" +
+                    (savedPortfolio?.id ?? "new") +
+                    "-" +
+                    (bookAction ?? "preview")
+                  }
+                  rows={filterRows(complete, "", "", "", "")}
+                  name={current.display_name}
+                  videos={videos}
+                  covers={photos}
+                  db={db}
+                  studentId={current.id}
+                  saved={
+                    savedPortfolio?.student_id === current.id
+                      ? savedPortfolio
+                      : undefined
+                  }
+                  onSaved={(book) => {
+                    if (!db)
+                      setLocalBooks((old) => [
+                        book,
+                        ...old.filter((b) => b.id !== book.id),
+                      ]);
+                    if (!savedPortfolio) {
+                      setSavedPortfolio(book);
+                      setBookAction(undefined);
+                    } else build(false);
+                    top();
+                  }}
+                />
+              </>
+            ) : (
+              <>
+                {tab === 3 && (
+                  <View style={s.between}>
+                    <Text style={s.title}>
+                      {l("Portfolyolarım", "Portfolios")}
+                    </Text>
+                  </View>
+                )}
+                {tab === 3 && demo && (
+                  <View style={s.stack}>
+                    <PortfolioTabs
+                      tr={tr}
+                      section={portfolioSection}
+                      selectSection={setPortfolioSection}
+                    />
+                    {portfolioSection === "favorites" ? (
+                      samples
+                        .filter((x) =>
+                          ["bike", "robot", "tennis"].includes(x.id),
+                        )
+                        .map((row) => (
+                          <View key={row.id} style={s.card}>
+                            <Pressable
+                              onPress={() => {
+                                scope("");
+                                view(row);
+                              }}
+                            >
+                              <PostImage uri={row.photo} label={row.title} />
+                            </Pressable>
+                            <Pressable
+                              accessibilityRole="button"
+                              onPress={() => {
+                                scope("");
+                                view(row);
+                              }}
+                            >
+                              <Text style={s.heading}>{row.title}</Text>
+                              <Text style={s.meta}>
+                                {displayDate(row.event_date, tr)}
+                              </Text>
+                              <Text style={s.body}>{row.description}</Text>
+                            </Pressable>
+                          </View>
+                        ))
+                    ) : (
+                      <DemoBooks
+                        stories={samples}
+                        tr={tr}
+                        shared={portfolioSection === "shared"}
+                        open={(x) => {
+                          readBook(x);
+                          top();
+                        }}
+                      />
+                    )}
+                  </View>
+                )}
+                {tab === 3 && !demo && (
+                  <PortfolioLibrary
+                    create={
+                      writable
+                        ? () => {
+                            setBookAction(undefined);
+                            setSavedPortfolio(undefined);
+                            build(true);
+                            top();
+                          }
+                        : undefined
+                    }
+
+                    studentName={current.display_name}
+                    studentGrade={
+                      current.grade ? displayGrade(current.grade, tr) : ""
+                    }
+                    videos={videos}
+                    favorites={collection("favorites")}
+                    section={portfolioSection}
+                    selectSection={setPortfolioSection}
+                    key={current.id}
+                    db={db ?? client}
+                    localBooks={localBooks}
+                    localChange={(book, remove) =>
+                      setLocalBooks((old) =>
+                        remove
+                          ? old.filter((b) => b.id !== book.id)
+                          : [book, ...old],
+                      )
+                    }
+                    covers={photos}
+                    studentId={current.id}
+                    uid={db ? uid : ""}
+                    tr={tr}
+                    moments={complete}
+                    open={(p, action) => {
+                      setBookAction(action);
+                      setSavedPortfolio(p);
+                      build(true);
+                      top();
+                    }}
+                  />
+                )}
+                {tab !== 3 && (
+                  <>
+                    <View style={{ gap: 6 }}>
+                      <View style={s.row}>
+                        <View
+                          style={[
+                            s.row,
+                            {
+                              flex: 1,
+                              backgroundColor: c.isLight ? c.soft : c.card,
+                              borderRadius: 14,
+                              paddingLeft: 12,
+                            },
+                          ]}
+                        >
+                          <Search color={c.sub} size={18} />
+                          <TextInput
+                            accessibilityLabel={l(
+                              "Hikâyelerde ara",
+                              "Search stories",
+                            )}
+                            style={{
+                              flex: 1,
+                              fontFamily: "InterRegular",
+                              minHeight: 44,
+                              color: c.ink,
+                              fontSize: 15,
+                            }}
+                            placeholderTextColor={c.sub}
+                            placeholder={l("Ara", "Search")}
+                            returnKeyType="search"
+                            value={query}
+                            onChangeText={search}
+                          />
+                          {!!query && (
+                            <Pressable
+                              accessibilityRole="button"
+                              accessibilityLabel={l(
+                                "Aramayı temizle",
+                                "Clear search",
+                              )}
+                              onPress={() => search("")}
+                              style={{ padding: 12 }}
+                            >
+                              <X size={18} color={c.sub} />
+                            </Pressable>
+                          )}
+                        </View>
+                        <Pressable
+                          accessibilityRole="button"
+                          style={[
+                            s.row,
+                            {
+                              maxWidth: "38%",
+                              borderRadius: 28,
+                              minHeight: 44,
+                              paddingHorizontal: 2,
+                              gap: 4,
+                            },
+                          ]}
+                          onPress={() => {
+                            Keyboard.dismiss();
+                            present("student");
+                          }}
+                        >
+                          {demo ? (
+                            <Image
+                              source={require("../assets/demo/exam.png")}
+                              style={{
+                                width: 34,
+                                height: 34,
+                                borderRadius: 17,
+                              }}
+                            />
+                          ) : current.photo_jpeg ? (
+                            <Image
+                              source={{
+                                uri:
+                                  "data:image/jpeg;base64," +
+                                  current.photo_jpeg,
+                              }}
+                              style={{
+                                width: 34,
+                                height: 34,
+                                borderRadius: 17,
+                              }}
+                            />
+                          ) : (
+                            <Text
+                              style={{
+                                padding: 7,
+                                fontFamily: "InterSemi",
+                                backgroundColor: c.soft,
+                                color: c.ink,
+                                borderRadius: 20,
+                              }}
+                            >
+                              {current.display_name.slice(0, 1)}
+                            </Text>
+                          )}
+                          <Text
+                            numberOfLines={1}
+                            style={[s.label, { flexShrink: 1 }]}
+                          >
+                            {current.display_name.trim().split(/\s+/)[0]}
+                          </Text>
+                          <ChevronDown color={c.sub} size={17} />
+                        </Pressable>
+                      </View>
+                      <View
+                        accessibilityRole="tablist"
+                        style={[
+                          s.row,
+                          { gap: 0, borderBottomWidth: 1, borderColor: c.line },
+                        ]}
+                      >
+                        {storyFilters.map(({ key, label, value }) => {
+                          const active = storyTab === key;
                           return (
                             <Pressable
                               key={key}
-                              accessibilityRole="button"
-                              accessibilityState={{ selected }}
-                              onPress={() => chooseOption(key)}
-                              onLayout={
-                                key === activeChoice
-                                  ? (e) =>
-                                      optionBar.current?.scrollTo({
-                                        x: Math.max(
-                                          0,
-                                          e.nativeEvent.layout.x - 50,
-                                        ),
-                                        animated: false,
-                                      })
-                                  : undefined
+                              accessibilityRole="tab"
+                              accessibilityState={{ selected: active }}
+                              accessibilityLabel={
+                                value ? label + ", " + value : label
                               }
-                              style={({ pressed }) => ({
-                                minHeight: 38,
-                                flexGrow: 1,
-                                alignItems: "center",
-                                justifyContent: "center",
-                                paddingHorizontal: 12,
-                                borderRadius: 12,
-                                backgroundColor: selected ? c.action : c.soft,
-                                opacity: pressed ? 0.7 : 1,
-                              })}
+                              onPress={() => {
+                                Keyboard.dismiss();
+                                setStoryTab(key);
+                              }}
+                              style={[
+                                s.row,
+                                {
+                                  flex: key === "type" ? 1.2 : 1,
+                                  justifyContent: "center",
+                                  gap: 4,
+                                  minHeight: 40,
+                                  borderBottomWidth: 3,
+                                  borderBottomColor: active
+                                    ? c.action
+                                    : "transparent",
+                                },
+                              ]}
                             >
                               <Text
                                 numberOfLines={1}
+                                adjustsFontSizeToFit
+                                minimumFontScale={0.8}
                                 style={[
                                   s.label,
                                   {
-                                    fontSize: 13,
-                                    color: selected ? c.onAction : c.ink,
+                                    flexShrink: 1,
+                                    fontSize: 14,
+                                    color: active ? c.accent : c.sub,
                                   },
                                 ]}
                               >
                                 {label}
                               </Text>
+                              {!!value && (
+                                <View
+                                  style={{
+                                    width: 6,
+                                    height: 6,
+                                    borderRadius: 3,
+                                    backgroundColor: c.action,
+                                  }}
+                                />
+                              )}
                             </Pressable>
                           );
                         })}
-                      </ScrollView>
-                      {!!(category || grade || year || sessionYear) && (
-                        <Pressable
-                          accessibilityRole="button"
-                          accessibilityLabel={l(
-                            "Filtreleri temizle",
-                            "Clear filters",
-                          )}
-                          onPress={() => {
-                            clear();
-                            scope("");
-                          }}
-                          style={{
-                            width: 38,
-                            minHeight: 42,
-                            alignItems: "center",
-                            justifyContent: "center",
-                          }}
+                      </View>
+                      <View style={[s.row, { gap: 4 }]}>
+                        <ScrollView
+                          horizontal
+                          key={storyTab}
+                          ref={optionBar}
+                          keyboardShouldPersistTaps="handled"
+                          showsHorizontalScrollIndicator={false}
+                          style={{ flex: 1 }}
+                          contentContainerStyle={{ flexGrow: 1, gap: 6 }}
                         >
-                          <RotateCcw size={18} color={c.accent} />
-                        </Pressable>
-                      )}
+                          {storyOptions().map(({ key, label }) => {
+                            const selected =
+                              key === activeChoice ||
+                              (storyTab === "period" &&
+                                !!dateChoice &&
+                                key === dateChoice);
+                            return (
+                              <Pressable
+                                key={key}
+                                accessibilityRole="button"
+                                accessibilityState={{ selected }}
+                                onPress={() => chooseOption(key)}
+                                onLayout={
+                                  key === activeChoice
+                                    ? (e) =>
+                                        optionBar.current?.scrollTo({
+                                          x: Math.max(
+                                            0,
+                                            e.nativeEvent.layout.x - 50,
+                                          ),
+                                          animated: false,
+                                        })
+                                    : undefined
+                                }
+                                style={({ pressed }) => ({
+                                  minHeight: 38,
+                                  flexGrow: 1,
+                                  alignItems: "center",
+                                  justifyContent: "center",
+                                  paddingHorizontal: 12,
+                                  borderRadius: 12,
+                                  backgroundColor: selected ? c.action : c.soft,
+                                  opacity: pressed ? 0.7 : 1,
+                                })}
+                              >
+                                <Text
+                                  numberOfLines={1}
+                                  style={[
+                                    s.label,
+                                    {
+                                      fontSize: 13,
+                                      color: selected ? c.onAction : c.ink,
+                                    },
+                                  ]}
+                                >
+                                  {label}
+                                </Text>
+                              </Pressable>
+                            );
+                          })}
+                        </ScrollView>
+                        {!!(category || grade || year || sessionYear) && (
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={l(
+                              "Filtreleri temizle",
+                              "Clear filters",
+                            )}
+                            onPress={() => {
+                              clear();
+                              scope("");
+                            }}
+                            style={{
+                              width: 38,
+                              minHeight: 42,
+                              alignItems: "center",
+                              justifyContent: "center",
+                            }}
+                          >
+                            <RotateCcw size={18} color={c.accent} />
+                          </Pressable>
+                        )}
+                      </View>
                     </View>
-                  </View>
-                  {!rows.length && (
-                    <View style={s.card}>
-                      <Text style={s.body}>
-                        {category || !complete.length
-                          ? l("Henüz hiç kayıt eklemedin.", "No entries yet.")
-                          : l("Eşleşen kayıt yok.", "No matching entries.")}
-                      </Text>
-                      {writable && (
-                        <Button
-                          primary
-                          text={l(
-                            "Biriktirmek için Hemen Ekle",
-                            "Add your first entry",
-                          )}
-                          press={() => go(2)}
-                        />
-                      )}
-                    </View>
-                  )}
-                  {layout !== "list" ? (
-                    <Mosaic
-                      onPhoto={view}
-                      key={id}
-                      rows={rows}
-                      mode={layout}
-                      covers={covers}
-                      videos={videos}
-                      tr={tr}
-                      view={view}
-                    />
-                  ) : category === "certificate" ? (
-                    <View style={s.stack}>
-                      {rows.map((x) => (
-                        <Pressable
-                          key={x.id}
-                          accessibilityRole="button"
-                          style={[s.card, s.row]}
-                          onPress={() => view(x)}
-                        >
-                          {covers[x.id] ? (
-                            <View style={{ width: 64 }}>
-                              {cover(x, 62, true)}
+                    {!rows.length && (
+                      <View style={s.card}>
+                        <Text style={s.body}>
+                          {category || !complete.length
+                            ? l("Henüz hiç kayıt eklemedin.", "No entries yet.")
+                            : l("Eşleşen kayıt yok.", "No matching entries.")}
+                        </Text>
+                        {writable && (
+                          <Button
+                            primary
+                            text={l(
+                              "Biriktirmek için Hemen Ekle",
+                              "Add your first entry",
+                            )}
+                            press={() => go(2)}
+                          />
+                        )}
+                      </View>
+                    )}
+                    {layout !== "list" ? (
+                      <Mosaic
+                        onPhoto={view}
+                        key={id}
+                        rows={rows}
+                        mode={layout}
+                        covers={covers}
+                        videos={videos}
+                        tr={tr}
+                        view={view}
+                      />
+                    ) : category === "certificate" ? (
+                      <View style={s.stack}>
+                        {rows.map((x) => (
+                          <Pressable
+                            key={x.id}
+                            accessibilityRole="button"
+                            style={[s.card, s.row]}
+                            onPress={() => view(x)}
+                          >
+                            {covers[x.id] ? (
+                              <View style={{ width: 64 }}>
+                                {cover(x, 62, true)}
+                              </View>
+                            ) : (
+                              <Trophy size={34} color="#F39A14" />
+                            )}
+                            <View style={{ flex: 1, gap: 4 }}>
+                              <Text style={s.label}>{x.title}</Text>
+                              <Text style={s.meta}>
+                                {x.status === "draft"
+                                  ? l("Taslak · ", "Draft · ")
+                                  : ""}
+                                {displayDate(x.event_date, tr)}
+                              </Text>
                             </View>
-                          ) : (
-                            <Trophy size={34} color="#F39A14" />
-                          )}
-                          <View style={{ flex: 1, gap: 4 }}>
-                            <Text style={s.label}>{x.title}</Text>
+                            <ChevronRight color={c.ink} size={18} />
+                          </Pressable>
+                        ))}
+                      </View>
+                    ) : category === "memory" ? (
+                      <View
+                        style={[
+                          s.wrap,
+                          {
+                            alignItems: "flex-start",
+                            justifyContent: "space-between",
+                            rowGap: 16,
+                          },
+                        ]}
+                      >
+                        {rows.map((x) => (
+                          <Pressable
+                            key={x.id}
+                            accessibilityRole="button"
+                            onPress={() => view(x)}
+                            style={({ pressed }) => ({
+                              width: "48%",
+                              gap: 6,
+                              opacity: pressed ? 0.8 : 1,
+                            })}
+                          >
+                            {cover(x, 152, true)}
+                            <Text style={s.label} numberOfLines={2}>
+                              {x.title}
+                            </Text>
                             <Text style={s.meta}>
                               {x.status === "draft"
                                 ? l("Taslak · ", "Draft · ")
                                 : ""}
                               {displayDate(x.event_date, tr)}
                             </Text>
-                          </View>
-                          <ChevronRight color={c.ink} size={18} />
-                        </Pressable>
-                      ))}
-                    </View>
-                  ) : category === "memory" ? (
-                    <View
-                      style={[
-                        s.wrap,
-                        {
-                          alignItems: "flex-start",
-                          justifyContent: "space-between",
-                          rowGap: 16,
-                        },
-                      ]}
-                    >
-                      {rows.map((x) => (
-                        <Pressable
-                          key={x.id}
-                          accessibilityRole="button"
-                          onPress={() => view(x)}
-                          style={({ pressed }) => ({
-                            width: "48%",
-                            gap: 6,
-                            opacity: pressed ? 0.8 : 1,
-                          })}
-                        >
-                          {cover(x, 152, true)}
-                          <Text style={s.label} numberOfLines={2}>
-                            {x.title}
-                          </Text>
-                          <Text style={s.meta}>
-                            {x.status === "draft"
-                              ? l("Taslak · ", "Draft · ")
-                              : ""}
-                            {displayDate(x.event_date, tr)}
-                          </Text>
-                        </Pressable>
-                      ))}
-                    </View>
-                  ) : (
-                    Array.from(groups, ([key, entries], index) => (
-                      <View key={key} style={{ gap: 12 }}>
-                        <View
-                          style={{
-                            position: "absolute",
-                            left: 10,
-                            top: 24,
-                            bottom: 0,
-                            width: 2,
-                            backgroundColor: yearColors[index % 4],
-                          }}
-                        />
-                        <Text
-                          style={[
-                            s.label,
-                            {
-                              backgroundColor: yearColors[index % 4],
-                              color: tokens.navy,
-                              alignSelf: "flex-start",
-                              paddingVertical: 6,
-                              paddingHorizontal: 14,
-                              borderRadius: 16,
-                              overflow: "hidden",
-                            },
-                          ]}
-                        >
-                          {key}
-                        </Text>
-                        {entries.map((x) => (
-                          <View key={x.id} style={{ paddingLeft: 27 }}>
-                            <View
-                              style={{
-                                position: "absolute",
-                                left: 5,
-                                top: 36,
-                                width: 12,
-                                height: 12,
-                                borderRadius: 6,
-                                backgroundColor: yearColors[index % 4],
-                                borderWidth: 2,
-                                borderColor: c.bg,
-                              }}
-                            />
-                            {line(x)}
-                          </View>
+                          </Pressable>
                         ))}
                       </View>
-                    ))
-                  )}
-                </>
-              )}
-            </>
-          )}
-        </Fade>
-      </ScrollView>
-      {demoStart && (
-        <View
-          style={{
-            paddingHorizontal: 16,
-            paddingVertical: 5,
-            width: "100%",
-            maxWidth: 600,
-            alignSelf: "center",
-          }}
-        >
-          <Button
-            primary
-            text={l(
-              "Sen de Hemen Çocuğunun Anılarını Ekle",
-              "Start adding your child’s memories",
+                    ) : (
+                      Array.from(groups, ([key, entries], index) => (
+                        <View key={key} style={{ gap: 12 }}>
+                          <View
+                            style={{
+                              position: "absolute",
+                              left: 10,
+                              top: 24,
+                              bottom: 0,
+                              width: 2,
+                              backgroundColor: yearColors[index % 4],
+                            }}
+                          />
+                          <Text
+                            style={[
+                              s.label,
+                              {
+                                backgroundColor: yearColors[index % 4],
+                                color: tokens.navy,
+                                alignSelf: "flex-start",
+                                paddingVertical: 6,
+                                paddingHorizontal: 14,
+                                borderRadius: 16,
+                                overflow: "hidden",
+                              },
+                            ]}
+                          >
+                            {key}
+                          </Text>
+                          {entries.map((x) => (
+                            <View key={x.id} style={{ paddingLeft: 27 }}>
+                              <View
+                                style={{
+                                  position: "absolute",
+                                  left: 5,
+                                  top: 36,
+                                  width: 12,
+                                  height: 12,
+                                  borderRadius: 6,
+                                  backgroundColor: yearColors[index % 4],
+                                  borderWidth: 2,
+                                  borderColor: c.bg,
+                                }}
+                              />
+                              {line(x)}
+                            </View>
+                          ))}
+                        </View>
+                      ))
+                    )}
+                  </>
+                )}
+              </>
             )}
-            press={demoStart}
-          />
-        </View>
-      )}
-      {!!id && (
-        <View
-          style={{
-            ...(c.isLight ? {} : lift),
-            backgroundColor: c.isLight ? c.card : c.bg,
-            paddingHorizontal: 6,
-            flexDirection: "row",
-            maxWidth: 600,
-            width: "100%",
-            alignSelf: "center",
-            borderTopWidth: 1,
-            borderColor: c.line,
-            paddingTop: 10,
-            paddingBottom: 4,
-          }}
-        >
-          {icons.map((Icon, i) => (
-            <Pressable
-              key={i}
-              accessibilityRole="tab"
-              accessibilityLabel={labels[i]}
-              accessibilityState={{
-                selected: i === tab,
-                disabled: i === 2 && !writable,
-              }}
-              disabled={i === 2 && !writable}
-              onPress={() => {
-                if (i === tab) {
-                  readBook(undefined);
-                  if (item) open("");
-                  build(false);
-                  top();
-                } else go(i);
-              }}
-              style={{
-                flex: 1,
-                alignItems: "center",
-                gap: 2,
-                borderRadius: 20,
-
-                minHeight: 52,
-                opacity: i === 2 && !writable ? 0.35 : 1,
-              }}
-            >
-              <View
+          </Fade>
+        </ScrollView>
+        {demoStart && (
+          <View
+            style={{
+              paddingHorizontal: 16,
+              paddingVertical: 5,
+              width: "100%",
+              maxWidth: 600,
+              alignSelf: "center",
+            }}
+          >
+            <Button
+              primary
+              text={l(
+                "Sen de Hemen Çocuğunun Anılarını Ekle",
+                "Start adding your child’s memories",
+              )}
+              press={demoStart}
+            />
+          </View>
+        )}
+        {!!id && (
+          <View
+            style={{
+              ...(c.isLight ? {} : lift),
+              backgroundColor: c.isLight ? c.card : c.bg,
+              paddingHorizontal: 6,
+              flexDirection: "row",
+              maxWidth: 600,
+              width: "100%",
+              alignSelf: "center",
+              borderTopWidth: 1,
+              borderColor: c.line,
+              paddingTop: 10,
+              paddingBottom: 4,
+            }}
+          >
+            {icons.map((Icon, i) => (
+              <Pressable
+                key={i}
+                accessibilityRole="tab"
+                accessibilityLabel={labels[i]}
+                accessibilityState={{
+                  selected: i === tab,
+                  disabled: i === 2 && !writable,
+                }}
+                disabled={i === 2 && !writable}
+                onPress={() => {
+                  if (i === tab) {
+                    readBook(undefined);
+                    if (item) open("");
+                    build(false);
+                    top();
+                  } else go(i);
+                }}
                 style={{
-                  width: 34,
-                  height: 34,
-                  borderRadius: 17,
+                  flex: 1,
                   alignItems: "center",
-                  justifyContent: "center",
-                  backgroundColor: i === 2 ? tokens.coral : "transparent",
+                  gap: 2,
+                  borderRadius: 20,
+
+                  minHeight: 52,
+                  opacity: i === 2 && !writable ? 0.35 : 1,
                 }}
               >
-                <Icon
-                  color={i === 2 ? tokens.navy : i === tab ? c.accent : c.ink}
-                  size={23}
-                  strokeWidth={i === tab ? 2.5 : 1.6}
-                />
-              </View>
-              {
-                <Text
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.75}
+                <View
                   style={{
-                    color: i === tab ? c.accent : c.ink,
-                    textAlign: "center",
-                    fontSize: 11,
-                    fontFamily: "InterSemi",
+                    width: 34,
+                    height: 34,
+                    borderRadius: 17,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    backgroundColor: i === 2 ? tokens.coral : "transparent",
                   }}
                 >
-                  {labels[i]}
-                </Text>
-              }
-            </Pressable>
-          ))}
-        </View>
-      )}
-      {lightbox && lightbox.student === id && (
-        <PhotoViewer
-          label={lightbox.label}
-          uri={lightbox.images[0]}
-          photos={[...lightbox.images, ...additions]}
-          close={() => setLightbox(undefined)}
-        />
-      )}
-      <Sheet open={!!sheet} close={() => present("")}>
-        {sheet === "student" &&
-          students.map((x) => (
-            <Button
-              key={x.id}
-              text={x.display_name}
-              primary={x.id === id}
-              press={() => selectStudent(x)}
-            />
-          ))}
-        {sheet === "year" &&
-          ["", ...years].map((x) => (
-            <Button
-              key={x}
-              text={x || l("Tüm yıllar", "All years")}
-              primary={sessionYear === x}
-              press={() => {
-                scope(x);
-                present("");
-                clear();
-              }}
-            />
-          ))}
-        {sheet === "remove" && (
-          <>
-            <Text style={s.body}>
-              {l(
-                "Kayıt ve analiz bilgileri silinir. Dosyalar kalıcı silme sırasına alınır. Bu işlem geri alınamaz.",
-                "Entry and analysis will be deleted and files queued for permanent removal. This cannot be undone.",
-              )}
-            </Text>
-            <Button
-              disabled={deleting}
-              primary
-              text={
-                deleting
-                  ? l("İşlem yapılıyor…", "Working…")
-                  : l("Sil", "Delete")
-              }
-              press={remove}
-            />
-          </>
+                  <Icon
+                    color={i === 2 ? tokens.navy : i === tab ? c.accent : c.ink}
+                    size={23}
+                    strokeWidth={i === tab ? 2.5 : 1.6}
+                  />
+                </View>
+                {
+                  <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.75}
+                    style={{
+                      color: i === tab ? c.accent : c.ink,
+                      textAlign: "center",
+                      fontSize: 11,
+                      fontFamily: "InterSemi",
+                    }}
+                  >
+                    {labels[i]}
+                  </Text>
+                }
+              </Pressable>
+            ))}
+          </View>
         )}
-        <Button text={l("Kapat", "Close")} press={() => present("")} />
-      </Sheet>
+        {lightbox && lightbox.student === id && (
+          <PhotoViewer
+            label={lightbox.label}
+            uri={lightbox.images[0]}
+            photos={[...lightbox.images, ...additions]}
+            close={() => setLightbox(undefined)}
+          />
+        )}
+        <Sheet open={!!sheet} close={() => present("")}>
+          {sheet === "student" &&
+            students.map((x) => (
+              <Button
+                key={x.id}
+                text={x.display_name}
+                primary={x.id === id}
+                press={() => selectStudent(x)}
+              />
+            ))}
+          {sheet === "year" &&
+            ["", ...years].map((x) => (
+              <Button
+                key={x}
+                text={x || l("Tüm yıllar", "All years")}
+                primary={sessionYear === x}
+                press={() => {
+                  scope(x);
+                  present("");
+                  clear();
+                }}
+              />
+            ))}
+          {sheet === "remove" && (
+            <>
+              <Text style={s.body}>
+                {l(
+                  "Kayıt ve analiz bilgileri silinir. Dosyalar kalıcı silme sırasına alınır. Bu işlem geri alınamaz.",
+                  "Entry and analysis will be deleted and files queued for permanent removal. This cannot be undone.",
+                )}
+              </Text>
+              <Button
+                disabled={deleting}
+                primary
+                text={
+                  deleting
+                    ? l("İşlem yapılıyor…", "Working…")
+                    : l("Sil", "Delete")
+                }
+                press={remove}
+              />
+            </>
+          )}
+          <Button text={l("Kapat", "Close")} press={() => present("")} />
+        </Sheet>
+      </ArchiveProvider>
     </SafeAreaView>
   );
 }

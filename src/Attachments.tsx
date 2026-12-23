@@ -1,3 +1,4 @@
+import { localize as l } from "./languages";
 import { AttachmentGallery } from "./AttachmentGallery";
 import Download from "lucide-react-native/icons/download";
 import { StoryPhoto, Preview } from "./Media";
@@ -52,7 +53,6 @@ export function Attachments({
   moment?: { id: string; title: string };
 }) {
   const { i18n } = useTranslation();
-  const l = (tr: string, en: string) => (i18n.language === "tr" ? tr : en);
   const { s, c } = useDesign();
   const [urls, update] = useState<Record<string, string>>({});
   const [rows, set] = useState<Entry[]>();

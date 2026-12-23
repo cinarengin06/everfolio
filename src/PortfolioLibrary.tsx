@@ -1,5 +1,6 @@
+import { localize as l } from "./languages";
 import Plus from "lucide-react-native/icons/plus";
-import { PhotoViewer } from "./PhotoViewer";
+
 import Share from "lucide-react-native/icons/share";
 import { EntryAction, EntryActions } from "./EntryActions";
 import Eye from "lucide-react-native/icons/eye";
@@ -182,7 +183,7 @@ export function PortfolioCard({
 
 export function PortfolioLibrary({
   create,
-  openPhotos,
+
   studentName = "",
   studentGrade = "",
   videos,
@@ -201,7 +202,7 @@ export function PortfolioLibrary({
   moments,
 }: {
   create?: () => void;
-  openPhotos?: (ids: string[], label: string) => void;
+
   studentName?: string;
   studentGrade?: string;
   db: SupabaseClient<Database> | null;
@@ -220,15 +221,10 @@ export function PortfolioLibrary({
   moments: Moment[];
 }) {
   const { s, c } = useDesign();
-  const [publicPhotos, setPublicPhotos] = useState<{
-    photos: string[];
-    title: string;
-  }>();
   const [reading, read] = useState<PublishedPortfolio>();
   const close = () => read(undefined);
   const slides = reading?.gallery?.map(jpeg) ?? [];
   const edgeBack = useEdgeBack(!!reading, close);
-  const l = (a: string, b: string) => (tr ? a : b);
   const section = publicOnly ? "shared" : selectedSection;
   const feed = section === "shared";
   const [mine, setMine] = useState<SavedPortfolio[]>([]);
@@ -242,7 +238,7 @@ export function PortfolioLibrary({
     .join(" · ");
   const [byline, writeByline] = useState("");
   const line = byline.replace(/[\r\n]+/g, " ").trim();
-  const prefix = line ? (tr ? "Öğrenci: " : "Student: ") + line + "\n\n" : "";
+  const prefix = line ? l("Öğrenci: ", "Student: ") + line + "\n\n" : "";
   const [draft, setDraft] =
     useState<Omit<PublishedPortfolio, "published_at">>();
   const publicDescription = prefix + (draft?.description.trim() ?? "");
@@ -394,11 +390,7 @@ export function PortfolioLibrary({
     offset,
   ]);
 
-  async function viewPublication(
-    page: PublishedPortfolio,
-    editing = false,
-    photoOnly = false,
-  ) {
+  async function viewPublication(page: PublishedPortfolio, editing = false) {
     if (!db || saving) return;
     setSaving(true);
     fail(false);
@@ -409,9 +401,7 @@ export function PortfolioLibrary({
         .eq("id", page.id)
         .single()
         .throwOnError();
-      if (photoOnly && data.gallery?.length) {
-        setPublicPhotos({ photos: data.gallery.map(jpeg), title: data.title });
-      } else if (editing) {
+      if (editing) {
         const parsed = publicText(data.description);
         writeByline(parsed.byline);
         setDraft({ ...data, description: parsed.text });
@@ -740,11 +730,6 @@ export function PortfolioLibrary({
                     : []),
                   page ? l("Herkese açık", "Public") : l("Özel", "Private"),
                 ].join(" · ")}
-                onPhoto={
-                  openPhotos
-                    ? () => openPhotos(p.settings.ids, p.title)
-                    : undefined
-                }
                 onOpen={() => open(p)}
               />
               <EntryActions>
@@ -1198,10 +1183,10 @@ export function PortfolioLibrary({
                   ? l("Portfolyom", "My portfolio")
                   : l("Herkese açık", "Public"),
                 new Date(p.published_at).toLocaleDateString(
-                  tr ? "tr-TR" : "en-US",
+                  l("tr-TR", "en-US"),
                 ),
               ].join(" · ")}
-              onPhoto={() => void viewPublication(p, false, true)}
+
               onOpen={() => void viewPublication(p)}
             />
             <PublicActions db={db} uid={uid} id={p.id} tr={tr}>
@@ -1209,14 +1194,6 @@ export function PortfolioLibrary({
             </PublicActions>
           </View>
         ))}
-      {publicPhotos && (
-        <PhotoViewer
-          uri={publicPhotos.photos[0]}
-          photos={publicPhotos.photos}
-          label={publicPhotos.title}
-          close={() => setPublicPhotos(undefined)}
-        />
-      )}
       {reading && (
         <Modal visible animationType="slide" onRequestClose={close}>
           <SafeAreaView
@@ -1264,7 +1241,7 @@ export function PortfolioLibrary({
                 <Text style={[s.meta, { color: palette.accent }]}>
                   EVERFOLIO ·{" "}
                   {new Date(reading.published_at).toLocaleDateString(
-                    tr ? "tr-TR" : "en-US",
+                    l("tr-TR", "en-US"),
                   )}
                 </Text>
                 <Text style={[s.title, { color: palette.ink }]}>
@@ -1359,7 +1336,6 @@ export function PortfolioTabs({
   selectSection: (next: Section) => void;
 }) {
   const { s, c } = useDesign();
-  const l = (a: string, b: string) => (tr ? a : b);
   return (
     <View
       accessibilityRole="tablist"

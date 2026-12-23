@@ -1,3 +1,4 @@
+import { localize as l } from "./languages";
 import More from "lucide-react-native/icons/ellipsis";
 import Copy from "lucide-react-native/icons/copy";
 import Trash from "lucide-react-native/icons/trash-2";
@@ -39,7 +40,6 @@ export function PublicActions({
     [reason, change] = useState(""),
     [message, tell] = useState("");
   const { s, c } = useDesign();
-  const l = (a: string, b: string) => (tr ? a : b);
   return (
     <>
       <View
@@ -157,24 +157,29 @@ export function BookMenu(props: MenuProps) {
   const book = props.memory ? undefined : props.book;
   const moments = props.memory ? [props.memory] : props.moments;
   const title = props.memory ? props.memory.title : props.book.title;
-  const l = (a: string, b: string) => (tr ? a : b);
   const { s, c } = useDesign();
   const [open, show] = useState(false),
     [busy, wait] = useState(false),
     [deleting, ask] = useState(false),
     [days, choose] = useState(7),
-    [clips, includeClips] = useState(false),
-    [photos, include] = useState(false),
+    [clips, includeClips] = useState(true),
+    [photos, include] = useState(true),
+    [files, includeFiles] = useState(true),
+    [reason, setReason] = useState(""),
     [error, fail] = useState(false);
   const [links, set] = useState<{ id: string; expires_at: string }[]>([]);
   async function run(fn: () => Promise<void>) {
     if (busy) return;
     wait(true);
     fail(false);
+    setReason("");
     try {
       await fn();
     } catch (error) {
-      if (!(error instanceof Error && error.name === "AbortError")) fail(true);
+      if (!(error instanceof Error && error.name === "AbortError")) {
+        fail(true);
+        setReason(error instanceof Error ? error.message : "");
+      }
     } finally {
       wait(false);
     }
@@ -243,6 +248,46 @@ export function BookMenu(props: MenuProps) {
   async function create() {
     if (!db || !entries.length) return;
     const ids = entries.map((r) => r.id);
+    const { data: assets } = await db
+      .from("assets")
+      .select("moment_id,mime,storage_key,status,bytes")
+      .in("moment_id", ids)
+      .in("status", ["ready", "reserved", "quarantine"])
+      .order("storage_key")
+      .throwOnError();
+    const keys: Record<string, string[]> = {};
+    const attachments = new Map<string, { type: string; data: string }[]>();
+    let budget = 8_000_000;
+    for (const asset of assets) {
+      if (asset.mime.startsWith("image/")) continue;
+      const movie = asset.mime.startsWith("video/");
+      if (movie ? !clips : !files) continue;
+      if (asset.status !== "ready") throw Error("pending photos");
+      budget -= asset.bytes;
+      if (budget < 0) throw Error("video size");
+      if (movie) {
+        (keys[asset.moment_id] ??= []).push(asset.storage_key);
+        continue;
+      }
+      const { data, error } = await db.storage
+        .from("everfolio")
+        .createSignedUrl(asset.storage_key, 240);
+      if (error || !data) throw Error("file");
+      const response = await fetch(data.signedUrl);
+      if (!response.ok) throw Error("file");
+      const blob = await response.blob();
+      const encoded = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(Error("file"));
+        reader.onload = () => resolve(String(reader.result).split(",")[1]);
+        reader.readAsDataURL(blob);
+      });
+      if (!encoded) throw Error("file");
+      attachments.set(asset.moment_id, [
+        ...(attachments.get(asset.moment_id) ?? []),
+        { type: asset.mime, data: encoded },
+      ]);
+    }
     const images = photos
       ? await pdfPhotos(
           ids,
@@ -253,7 +298,7 @@ export function BookMenu(props: MenuProps) {
         )
       : new Map<string, string[]>();
     const copies = clips
-      ? await videoCopies(db, ids, videos, 8_000_000)
+      ? await videoCopies(db, ids, keys, 8_000_000)
       : undefined;
     const snapshot = {
       title,
@@ -266,8 +311,10 @@ export function BookMenu(props: MenuProps) {
           .join("\n"),
         photos: images.get(r.id) ?? [],
         videos: copies?.get(r.id) ?? [],
+        files: attachments.get(r.id) ?? [],
       })),
     };
+    if (JSON.stringify(snapshot).length > 15_800_000) throw Error("video size");
     const [portfolio_id] = await containers(true);
     if (memory) {
       await db
@@ -309,8 +356,9 @@ export function BookMenu(props: MenuProps) {
     if (!busy) {
       show(false);
       ask(false);
-      include(false);
-      includeClips(false);
+      include(true);
+      includeClips(true);
+      includeFiles(true);
     }
   };
   return (
@@ -380,7 +428,7 @@ export function BookMenu(props: MenuProps) {
                 />
               ))}
             </View>
-            {entries.some((r) => videos[r.id]?.length) && (
+            {
               <Button
                 disabled={busy}
                 text={
@@ -392,8 +440,8 @@ export function BookMenu(props: MenuProps) {
                 }
                 press={() => includeClips(!clips)}
               />
-            )}
-            {(memory || book?.settings.photos) && (
+            }
+            {
               <Button
                 disabled={busy}
                 text={
@@ -407,7 +455,21 @@ export function BookMenu(props: MenuProps) {
                 }
                 press={() => include(!photos)}
               />
-            )}
+            }
+            <Button
+              disabled={busy}
+              text={
+                (files ? "☑ " : "☐ ") +
+                l("Ses ve belgeleri ekle", "Include audio and documents")
+              }
+              press={() => includeFiles(!files)}
+            />
+            <Text style={s.meta}>
+              {l(
+                "Bağlantıyı alan herkes seçili ekleri açabilir. Video, ses ve belgeler toplam 8 MB ile sınırlı.",
+                "Anyone with the link can open selected attachments. Audio, video and documents share an 8 MB limit.",
+              )}
+            </Text>
             <Button
               primary
               disabled={busy || !entries.length}
@@ -420,7 +482,7 @@ export function BookMenu(props: MenuProps) {
                 <Text style={s.meta}>
                   {l("Son erişim ", "Expires ") +
                     new Date(link.expires_at).toLocaleString(
-                      tr ? "tr-TR" : "en-US",
+                      l("tr-TR", "en-US"),
                     )}
                 </Text>
                 <Text selectable style={s.meta}>
@@ -494,10 +556,20 @@ export function BookMenu(props: MenuProps) {
         )}
         {error && (
           <Text style={{ color: c.danger }}>
-            {l(
-              "İşlem tamamlanamadı. Video veya fotoğraf eklemeden tekrar deneyin.",
-              "Operation failed. Try without videos or photos.",
-            )}
+            {reason === "video size" || reason === "PDF image budget"
+              ? l(
+                  "Ekler bağlantı için fazla büyük. Daha az içerik seç.",
+                  "Attachments are too large. Select fewer items.",
+                )
+              : reason === "pending photos"
+                ? l(
+                    "Ekler henüz hazır değil. Yükleme tamamlanınca yeniden dene.",
+                    "Wait for all uploads to finish.",
+                  )
+                : l(
+                    "İşlem tamamlanamadı. Video veya fotoğraf eklemeden tekrar deneyin.",
+                    "Operation failed. Try without videos or photos.",
+                  )}
           </Text>
         )}
         <Button

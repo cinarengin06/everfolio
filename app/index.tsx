@@ -1,3 +1,5 @@
+import { localize as l } from "../src/languages";
+import { LanguagePicker } from "../src/LanguagePicker";
 import Mail from "lucide-react-native/icons/mail";
 import Check from "lucide-react-native/icons/check";
 import { LegalLinks } from "../src/Account";
@@ -233,9 +235,7 @@ export default function Home() {
     );
   const waiting = code !== undefined && !signed;
   const label = familyMode
-    ? tr
-      ? "6 haneli aile kodu"
-      : "6-digit family code"
+    ? l("6 haneli aile kodu", "6-digit family code")
     : code === undefined
       ? t("email")
       : t("code");
@@ -248,12 +248,7 @@ export default function Home() {
         keyboardDismissMode="on-drag"
       >
         <View style={s.row}>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => i18n.changeLanguage(tr ? "en" : "tr")}
-          >
-            <Text style={s.link}>{tr ? "English" : "Türkçe"}</Text>
-          </Pressable>
+          <LanguagePicker />
         </View>
 
         <Text
@@ -297,12 +292,8 @@ export default function Home() {
                   ]}
                 >
                   {x
-                    ? tr
-                      ? "Aile koduyla giriş yap"
-                      : "Sign in with family code"
-                    : tr
-                      ? "E-posta ile giriş yap"
-                      : "Sign in with email"}
+                    ? l("Aile koduyla giriş yap", "Sign in with family code")
+                    : l("E-posta ile giriş yap", "Sign in with email")}
                 </Text>
               </Pressable>
             ))}
@@ -321,9 +312,10 @@ export default function Home() {
             ]}
           >
             {familyMode
-              ? tr
-                ? "Ailenden aldığın tek kullanımlık davet kodunu gir."
-                : "Enter your single-use family invitation code."
+              ? l(
+                  "Ailenden aldığın tek kullanımlık davet kodunu gir.",
+                  "Enter your single-use family invitation code.",
+                )
               : t(waiting ? "checkLink" : "body", {
                   email: email.trim(),
                 })}
@@ -377,9 +369,10 @@ export default function Home() {
             style={{ color: c.danger, fontFamily: "InterSemi" }}
           >
             {error === "familyCode"
-              ? tr
-                ? "Giriş yapılamadı. Kodun süresini kontrol et veya yeni bir kod iste."
-                : "Unable to join. Check the code or request a new one."
+              ? l(
+                  "Giriş yapılamadı. Kodun süresini kontrol et veya yeni bir kod iste.",
+                  "Unable to join. Check the code or request a new one.",
+                )
               : t(error)}
           </Text>
         )}
@@ -417,13 +410,9 @@ export default function Home() {
               ))}
             <Text style={signed ? s.link : s.white}>
               {busy
-                ? tr
-                  ? "İşlem yapılıyor…"
-                  : "Working…"
+                ? l("İşlem yapılıyor…", "Working…")
                 : familyMode
-                  ? tr
-                    ? "Aileye katıl"
-                    : "Join family"
+                  ? l("Aileye katıl", "Join family")
                   : t(signed ? "exit" : waiting ? "verify" : "send")}
             </Text>
           </Pressable>

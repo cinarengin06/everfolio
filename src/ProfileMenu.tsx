@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { View, Text, Pressable } from "react-native";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
 import ChevronDown from "lucide-react-native/icons/chevron-down";
-import { tones, useDesign } from "./design";
+import { tones, useDesign, Sheet } from "./design";
 
 type RowProps = {
   icon: typeof ChevronRight;
@@ -45,11 +45,7 @@ export function ProfileRow({
           backgroundColor: color + "14",
         }}
       >
-        <Icon
-          size={18}
-          color={color}
-          strokeWidth={2.1}
-        />
+        <Icon size={18} color={color} strokeWidth={2.1} />
       </View>
       <Text style={[s.label, { flex: 1 }, danger && { color: c.danger }]}>
         {label}
@@ -79,7 +75,9 @@ export function ProfileSection({
   return (
     <>
       <ProfileRow {...row} expanded={open} press={() => setOpen(!open)} />
-      {open && <View style={{ padding: 12, gap: 10 }}>{children}</View>}
+      <Sheet open={open} close={() => setOpen(false)}>
+        {children}
+      </Sheet>
     </>
   );
 }

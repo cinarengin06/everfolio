@@ -3,7 +3,7 @@ import type { Moment } from "./auth";
 import { dateValue } from "./captureRules";
 export const media = requireOptionalNativeModule<{
   labels: (uri: string) => Promise<string[]>;
-  movie: (uri: string, dest: string) => Promise<void>;
+  renderReel: (pages: Record<string, string>[], dest: string) => Promise<void>;
   recognize: (uri: string) => Promise<string>;
 }>("EverfolioMedia");
 const skip = new Set(
