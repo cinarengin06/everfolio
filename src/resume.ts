@@ -75,6 +75,7 @@ export async function resume(opts: {
       },
       redirect: "error",
     });
+    if (res.status === 413) throw Error("too_large");
     const location = res.headers.get("Location");
     if (!res.ok || !location) throw Error("create");
     state.url = allowed(location);
@@ -94,6 +95,7 @@ export async function resume(opts: {
       body,
       redirect: "error",
     });
+    if (res.status === 413) throw Error("too_large");
     if (!res.ok || Number(res.headers.get("Upload-Offset")) !== end)
       throw Error("patch");
     offset = end;

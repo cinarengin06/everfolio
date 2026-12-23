@@ -318,7 +318,7 @@ export function Cover({
   video?: boolean;
 }) {
   const Icon =
-    category === "certificate"
+    category === "certificate" || category === "achievement"
       ? Medal
       : category === "activity"
         ? Palette
@@ -347,7 +347,7 @@ export function Cover({
         justifyContent: "center",
         backgroundColor: dark
           ? "#FCE9E5"
-          : category === "certificate"
+          : category === "certificate" || category === "achievement"
             ? "#FAE9D8"
             : "#E6EDF4",
         overflow: "hidden",

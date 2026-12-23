@@ -1,3 +1,4 @@
+import { useIncomingFiles } from "./incomingFiles";
 import { DemoBooks, DemoReading, Evidence, type DemoBook } from "./Demo";
 import { demoStories } from "./demoStories";
 import { PortfolioTabs } from "./PortfolioLibrary";
@@ -96,6 +97,7 @@ import { displayDate, entryYear, filterRows, type Entry } from "./timeline";
 import { Attachments } from "./Attachments";
 const kinds = {
   project: ["Proje", "Project", Orbit, "#D9EAE6", "#16695C"],
+  achievement: ["Başarı", "Achievement", Trophy, "#FCE9C7", "#955718"],
   certificate: ["Sertifika", "Certificate", Medal, "#FCE9C7", "#955718"],
   activity: ["Etkinlik", "Activity", Palette, "#F8DDD3", "#A54432"],
   memory: ["Anı", "Memory", BookOpen, "#E2EDF4", "#385F83"],
@@ -210,6 +212,8 @@ export function Portfolio({
   const theme = useTheme();
   const [tour, showTour] = useState(false);
   const [profile, setProfile] = useState<Student | "new" | null>(null);
+  const [notice, setNotice] = useState("");
+  const [progressLabel, progress] = useState("");
   const [page, setPage] = useState(0),
     [selected, choose] = useState(""),
     [data, setData] = useState<Entry[]>([]);
@@ -247,13 +251,14 @@ export function Portfolio({
   const [savedPortfolio, setSavedPortfolio] = useState<SavedPortfolio>();
   const [sessionYear, scope] = useState("");
   const [deleting, block] = useState(false);
+  const [blocked, setBlocked] = useState<string[]>([]);
   const [problem, issue] = useState(false);
   const [shareProblem, setShareProblem] = useState(false);
   const [printProblem, setPrintProblem] = useState(false);
   const [captureActive, retain] = useState(false);
   const labels = tr
-    ? ["Ana Sayfa", "Hikâyem", "Ekle", "Portfolyom", "Profil"]
-    : ["Home", "Timeline", "Add", "My Portfolio", "Profile"];
+    ? ["Sayfam", "Eklediklerim", "Ekle", "Portfolyolarım", "Ayarlar"]
+    : ["My Page", "My Entries", "Add", "Portfolios", "Settings"];
   const { width: screenWidth } = useWindowDimensions();
   const icons = [House, BookOpen, Plus, Layers, CircleUserRound];
   const all = demo ? samples : data;
@@ -344,11 +349,7 @@ export function Portfolio({
       keys: db ? ids.flatMap((key) => extraKeys[key] ?? []) : [],
     });
   }
-  function showStoryPhoto(x: Entry) {
-    if (photos[x.id] != null) openPhotos([x.id], x.title);
-    else view(x);
-  }
-  const recent = list.filter((x) => x !== featured).slice(0, 2);
+
   const item = list.find((x) => x.id === focus);
   const rows = filterRows(list, query, category, year, grade);
 
@@ -358,7 +359,10 @@ export function Portfolio({
     return (
       <Collections
         placement={placement}
-        onPhoto={showStoryPhoto}
+        onPhoto={(x) => {
+          scope("");
+          view(x);
+        }}
         covers={placement === "favorites" ? covers : undefined}
         key={id + placement}
         rows={complete}
@@ -385,6 +389,8 @@ export function Portfolio({
   }
   function go(n: number) {
     if (demo && n === 2) return;
+    setNotice("");
+    progress("");
     readBook(undefined);
     setProfile(null);
     open("");
@@ -396,9 +402,16 @@ export function Portfolio({
     setShareProblem(false);
     setPrintProblem(false);
     setPage(n);
-    clear();
+    if (n === 0) scope("");
+    if (n !== 2) clear();
     top();
   }
+  const incoming = useIncomingFiles(!!writable && !!id);
+  const shared = incoming.resolvedSharedPayloads;
+  useEffect(() => {
+    if (!writable || !id || !shared.length || edit || tab === 2) return;
+    go(2);
+  }, [shared, id, writable, edit]);
   function done(
     row: Moment,
     files?: { uri: string; name: string; mime: string; replaces?: string }[],
@@ -440,7 +453,14 @@ export function Portfolio({
             .order("id")
             .range(start, start + 199)
             .throwOnError();
-          result.push(...data);
+          result.push(
+            ...data.map((row) =>
+              row.category === "certificate" &&
+              ["Başarı", "Achievement"].includes(row.tags[0])
+                ? { ...row, category: "achievement" }
+                : row,
+            ),
+          );
           if (data.length < 200) break;
         }
         if (live) {
@@ -471,18 +491,37 @@ export function Portfolio({
     block(true);
     issue(false);
     try {
-      if (db) await db.rpc("remove_entry", { mid: item.id }).throwOnError();
+      if (db) {
+        const { data } = await db
+          .from("portfolios")
+          .select("title,settings")
+          .contains("settings", { ids: [item.id] })
+          .throwOnError();
+        const titles = data
+          .filter((x) => !("memoryShare" in x.settings))
+          .map((x) => x.title);
+        if (titles.length) {
+          setBlocked(titles);
+          return;
+        }
+        await db.rpc("remove_entry", { mid: item.id }).throwOnError();
+      }
       hide((prev) => [...prev, item.id]);
       setData((prev) => prev.filter((x) => x.id !== item.id));
       go(1);
-    } catch {
-      issue(true);
+    } catch (e) {
+      if (e instanceof Error && e.message.includes("portfolio_in_use"))
+        setBlocked([
+          l("Aile üyesinin portfolyosu", "Family member’s portfolio"),
+        ]);
+      else issue(true);
     } finally {
       block(false);
       present("");
     }
   }
   function view(x: Entry) {
+    setBlocked([]);
     setShareProblem(false);
     setPrintProblem(false);
     open(x.id);
@@ -501,7 +540,7 @@ export function Portfolio({
       <Pressable
         accessibilityRole="imagebutton"
         accessibilityLabel={x.title}
-        onPress={() => showStoryPhoto(x)}
+        onPress={() => view(x)}
       >
         {content}
       </Pressable>
@@ -681,10 +720,10 @@ export function Portfolio({
         [
           [CalendarDays, l("Zaman Çizelgesi", "Timeline"), ""],
           [Images, l("Anılar", "Memories"), "memory"],
-          [Trophy, l("Başarılar", "Certificates"), "certificate"],
+          [Trophy, l("Başarılar", "Achievements"), "achievement"],
           [FlaskConical, l("Projeler", "Projects"), "project"],
           [Volleyball, l("Etkinlikler", "Activities"), "activity"],
-          [Layers, l("Portfolyom", "My Portfolio"), "portfolio"],
+          [Layers, l("Portfolyolarım", "Portfolios"), "portfolio"],
         ] as const
       ).map(([Icon, label, key], i) => (
         <Tile
@@ -728,6 +767,21 @@ export function Portfolio({
   });
   return (
     <SafeAreaView {...edgeBack} style={{ flex: 1, backgroundColor: c.bg }}>
+      {tab === 2 && !!progressLabel && <Loading label={progressLabel} />}
+      {tab === 2 && !!notice && (
+        <Pressable
+          accessibilityRole="alert"
+          onPress={() => setNotice("")}
+          style={{
+            backgroundColor: "#952F2B",
+            padding: 14,
+            marginHorizontal: 12,
+            borderRadius: 12,
+          }}
+        >
+          <Text style={[s.label, { color: "white" }]}>{notice} ×</Text>
+        </Pressable>
+      )}
       <ScrollView
         ref={ref}
         automaticallyAdjustKeyboardInsets
@@ -736,7 +790,7 @@ export function Portfolio({
           gap: 10,
           paddingHorizontal: 16,
           paddingTop: 8,
-          paddingBottom: 48,
+          paddingBottom: 12,
           maxWidth: 600,
           width: "100%",
           alignSelf: "center",
@@ -792,6 +846,11 @@ export function Portfolio({
           {(captureActive || tab === 2) && writable && id && (
             <View style={{ display: tab === 2 ? "flex" : "none" }}>
               <Capture
+                defaultCategory={category}
+                activeTab={tab === 2}
+                incoming={incoming}
+                onNotice={setNotice}
+                onProgress={progress}
                 key={edit?.id ?? id}
                 db={db}
                 students={[current, ...students.filter((x) => x.id !== id)]}
@@ -991,6 +1050,7 @@ export function Portfolio({
                   )}
                 </ProfileGroup>
               )}
+              {children}
               {!demo && current && (
                 <ProfileGroup>
                   {collection("profile")}
@@ -1005,7 +1065,7 @@ export function Portfolio({
                   )}
                 </ProfileGroup>
               )}
-              {children}
+
               {tour && (
                 <Modal
                   visible
@@ -1100,13 +1160,13 @@ export function Portfolio({
               )}
               {!!authError && <Text style={s.body}>{t(authError)}</Text>}
               <ProfileGroup>
-                {account}
                 <ProfileRow
                   danger
                   icon={LogOut}
                   label={db ? t("exit") : l("Girişe dön", "Sign in")}
                   press={exit}
                 />
+                {account}
               </ProfileGroup>
             </>
           ) : tab === 2 ? null : state === "error" ? (
@@ -1320,6 +1380,24 @@ export function Portfolio({
                   )}
                 </Text>
               )}
+              {!!blocked.length && (
+                <View style={s.card}>
+                  <Text style={s.body}>
+                    {l(
+                      "Önce anıyı şu portfolyolardan çıkarıp kaydet, sonra Eklediklerim’den sil: ",
+                      "Remove this memory from these portfolios first: ",
+                    )}
+                    {blocked.join(", ")}
+                  </Text>
+                  <Button
+                    text={labels[3]}
+                    press={() => {
+                      setPortfolioSection("mine");
+                      go(3);
+                    }}
+                  />
+                </View>
+              )}
               {problem && <Text style={{ color: c.danger }}>{t("error")}</Text>}
             </>
           ) : tab === 0 ? (
@@ -1357,9 +1435,7 @@ export function Portfolio({
                   .filter(Boolean)
                   .join(" · ")}
               </Text>
-              {!!sessionYear && (
-                <Button text={sessionYear} press={() => present("year")} />
-              )}
+
               {featured ? (
                 <>
                   <View
@@ -1372,18 +1448,17 @@ export function Portfolio({
                     <AttachmentGallery compact key={featured.id}>
                       {photos[featured.id] != null ? (
                         [photos[featured.id], ...morePhotos].map((uri, i) => (
-                          <StoryPhoto
+                          <Pressable
                             key={i}
-                            uri={uri}
-                            label={featured.title}
-                            photos={[photos[featured.id], ...morePhotos]}
+                            accessibilityRole="button"
+                            onPress={() => view(featured)}
                           >
                             <PostImage
                               uri={uri}
                               label={featured.title}
                               video={i === 0 && !!videos[featured.id]?.length}
                             />
-                          </StoryPhoto>
+                          </Pressable>
                         ))
                       ) : (
                         <Pressable
@@ -1444,10 +1519,8 @@ export function Portfolio({
                   </View>
                   {!!homeYears.size && heading(l("Yıllara göre", "By year"), 1)}
                   {!!homeYears.size && (
-                    <ScrollView
-                      horizontal
-                      showsHorizontalScrollIndicator={false}
-                      contentContainerStyle={{ gap: 12, paddingBottom: 6 }}
+                    <View
+                      style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}
                     >
                       {Array.from(homeYears.keys())
                         .sort()
@@ -1455,64 +1528,40 @@ export function Portfolio({
                         .map((year) => {
                           const entries = homeYears.get(year)!;
                           const feature =
-                            entries.find((entry) => covers[entry.id]) ??
-                            entries[0];
+                            entries.find((x) => covers[x.id]) ?? entries[0];
                           return (
                             <Pressable
                               key={year}
                               accessibilityRole="button"
-                              accessibilityLabel={
-                                year +
-                                " · " +
-                                entries.length +
-                                " " +
-                                l("anı", "memories")
-                              }
                               onPress={() => {
                                 go(1);
                                 scope("");
                                 byYear(year);
                               }}
-                              style={({ pressed }) => [
-                                s.card,
-                                {
-                                  width: (Math.min(screenWidth, 600) - 44) / 2,
-                                  padding: 0,
-                                  overflow: "hidden",
-                                  gap: 0,
-                                  opacity: pressed ? 0.72 : 1,
-                                },
-                              ]}
+                              style={{
+                                width: (Math.min(screenWidth, 600) - 56) / 4,
+                                overflow: "hidden",
+                                borderRadius: 13,
+                              }}
                             >
-                              {cover(feature, 136)}
+                              {cover(feature, 82)}
                               <View
                                 style={{
                                   position: "absolute",
                                   bottom: 0,
                                   left: 0,
                                   right: 0,
-                                  backgroundColor: c.isLight
-                                    ? "transparent"
-                                    : "#0F203370",
-                                  paddingHorizontal: 12,
-                                  paddingVertical: 6,
+                                  paddingVertical: 5,
+                                  backgroundColor: "#09213BAA",
                                 }}
                               >
                                 <Text
                                   style={[
-                                    s.title,
+                                    s.label,
                                     {
+                                      textAlign: "center",
                                       color: "white",
-                                      ...(c.isLight
-                                        ? {
-                                            textShadowColor: "#00142ECC",
-                                            textShadowOffset: {
-                                              width: 0,
-                                              height: 1,
-                                            },
-                                            textShadowRadius: 5,
-                                          }
-                                        : {}),
+                                      fontSize: 15,
                                     },
                                   ]}
                                 >
@@ -1522,82 +1571,8 @@ export function Portfolio({
                             </Pressable>
                           );
                         })}
-                    </ScrollView>
+                    </View>
                   )}
-                  {!!recent.length && (
-                    <>
-                      <View style={[s.between, { marginTop: 6 }]}>
-                        <Text style={[s.heading, { fontSize: 24 }]}>
-                          {l("Son anılar", "Recent memories")}
-                        </Text>
-                        <Pressable
-                          accessibilityRole="button"
-                          onPress={() => go(1)}
-                          style={{ minHeight: 44, justifyContent: "center" }}
-                        >
-                          <Text style={s.label}>{l("Tümü", "All")}</Text>
-                        </Pressable>
-                      </View>
-                      <View style={[s.row, { gap: 13, alignItems: "stretch" }]}>
-                        {recent.map((x) => (
-                          <Pressable
-                            key={x.id}
-                            accessibilityRole="button"
-                            onPress={() => view(x)}
-                            style={{
-                              flex: 1,
-                              ...(c.isLight ? {} : lift),
-                              backgroundColor: c.isLight ? c.bg : c.card,
-                              borderRadius: 16,
-                              overflow: "hidden",
-                            }}
-                          >
-                            {covers[x.id] ? (
-                              <Pressable
-                                accessibilityRole="imagebutton"
-                                accessibilityLabel={x.title}
-                                onPress={() => showStoryPhoto(x)}
-                              >
-                                <PostImage
-                                  video={!!videos[x.id]?.length}
-                                  uri={covers[x.id]}
-                                  label={x.title}
-                                  radius={c.isLight ? 12 : 0}
-                                />
-                              </Pressable>
-                            ) : (
-                              cover(x, 110)
-                            )}
-                            <Text
-                              style={[
-                                s.label,
-                                {
-                                  paddingVertical: 10,
-                                  paddingHorizontal: c.isLight ? 1 : 10,
-                                  fontFamily: headingFont,
-                                  fontWeight: "bold",
-                                  fontSize: 16,
-                                },
-                              ]}
-                              numberOfLines={2}
-                            >
-                              {x.title}
-                            </Text>
-                          </Pressable>
-                        ))}
-                      </View>
-                    </>
-                  )}
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => present("year")}
-                    style={[s.row, { minHeight: 44, alignSelf: "flex-end" }]}
-                  >
-                    <Text style={s.meta}>
-                      {sessionYear || l("Tüm yıllar", "All years")}
-                    </Text>
-                    <ChevronDown size={15} color={c.sub} />
-                  </Pressable>
                   {shortcuts}
                 </>
               ) : !complete.length && writable ? (
@@ -1652,11 +1627,22 @@ export function Portfolio({
                 press={() => build(false)}
               />
               <Builder
+                onRemoved={() => {
+                  setSavedPortfolio(undefined);
+                  build(false);
+                  top();
+                }}
                 openPhotos={openPhotos}
                 localImages={db ? undefined : localImages}
                 initialAction={bookAction}
                 onPreviewChange={setPortfolioPreview}
-                key={current.id}
+                key={
+                  current.id +
+                  "-" +
+                  (savedPortfolio?.id ?? "new") +
+                  "-" +
+                  (bookAction ?? "preview")
+                }
                 rows={filterRows(complete, "", "", "", "")}
                 name={current.display_name}
                 videos={videos}
@@ -1674,7 +1660,10 @@ export function Portfolio({
                       book,
                       ...old.filter((b) => b.id !== book.id),
                     ]);
-                  build(false);
+                  if (!savedPortfolio) {
+                    setSavedPortfolio(book);
+                    setBookAction(undefined);
+                  } else build(false);
                   top();
                 }}
               />
@@ -1683,33 +1672,9 @@ export function Portfolio({
             <>
               {tab === 3 && (
                 <View style={s.between}>
-                  <Text style={s.title}>{l("Portfolyom", "My Portfolio")}</Text>
-                  {!demo && (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={l(
-                        "Portfolyo oluştur",
-                        "Create portfolio",
-                      )}
-                      style={({ pressed }) => ({
-                        width: 46,
-                        height: 46,
-                        borderRadius: 23,
-                        backgroundColor: tokens.coral,
-                        alignItems: "center",
-                        justifyContent: "center",
-                        opacity: pressed ? 0.7 : 1,
-                      })}
-                      onPress={() => {
-                        setBookAction(undefined);
-                        setSavedPortfolio(undefined);
-                        build(true);
-                        top();
-                      }}
-                    >
-                      <Plus size={24} color={tokens.navy} strokeWidth={2} />
-                    </Pressable>
-                  )}
+                  <Text style={s.title}>
+                    {l("Portfolyolarım", "Portfolios")}
+                  </Text>
                 </View>
               )}
               {tab === 3 && demo && (
@@ -1724,7 +1689,14 @@ export function Portfolio({
                       .filter((x) => ["bike", "robot", "tennis"].includes(x.id))
                       .map((row) => (
                         <View key={row.id} style={s.card}>
-                          <StoryPhoto uri={row.photo} label={row.title} />
+                          <Pressable
+                            onPress={() => {
+                              scope("");
+                              view(row);
+                            }}
+                          >
+                            <PostImage uri={row.photo} label={row.title} />
+                          </Pressable>
                           <Pressable
                             accessibilityRole="button"
                             onPress={() => {
@@ -1755,6 +1727,16 @@ export function Portfolio({
               )}
               {tab === 3 && !demo && (
                 <PortfolioLibrary
+                  create={
+                    writable
+                      ? () => {
+                          setBookAction(undefined);
+                          setSavedPortfolio(undefined);
+                          build(true);
+                          top();
+                        }
+                      : undefined
+                  }
                   openPhotos={openPhotos}
                   studentName={current.display_name}
                   studentGrade={
@@ -2036,13 +2018,27 @@ export function Portfolio({
                     </View>
                   </View>
                   {!rows.length && (
-                    <Text style={s.body}>
-                      {l("Eşleşen kayıt yok.", "No matching entries.")}
-                    </Text>
+                    <View style={s.card}>
+                      <Text style={s.body}>
+                        {category || !complete.length
+                          ? l("Henüz hiç kayıt eklemedin.", "No entries yet.")
+                          : l("Eşleşen kayıt yok.", "No matching entries.")}
+                      </Text>
+                      {writable && (
+                        <Button
+                          primary
+                          text={l(
+                            "Biriktirmek için Hemen Ekle",
+                            "Add your first entry",
+                          )}
+                          press={() => go(2)}
+                        />
+                      )}
+                    </View>
                   )}
                   {layout !== "list" ? (
                     <Mosaic
-                      onPhoto={showStoryPhoto}
+                      onPhoto={view}
                       key={id}
                       rows={rows}
                       mode={layout}
@@ -2312,7 +2308,11 @@ export function Portfolio({
             <Button
               disabled={deleting}
               primary
-              text={l("Sil", "Delete")}
+              text={
+                deleting
+                  ? l("İşlem yapılıyor…", "Working…")
+                  : l("Sil", "Delete")
+              }
               press={remove}
             />
           </>

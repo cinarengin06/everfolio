@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import {
   Animated,
+  StyleSheet,
   Image,
   Modal,
   Text,
   Pressable,
   View,
-  StyleSheet,
   type GestureResponderEvent,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -317,7 +317,7 @@ function ZoomPhoto({
         >
           <Image
             accessibilityLabel={label}
-            style={StyleSheet.absoluteFill}
+            style={{ position: "absolute", top: 0, left: 0, width, height }}
             source={typeof uri === "number" ? uri : { uri }}
             resizeMode="contain"
             onLoad={({ nativeEvent: { source } }) => {

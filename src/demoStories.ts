@@ -76,7 +76,7 @@ export function demoStories(tr: boolean): DemoStory[] {
     {
       id: "tennis",
       photo: require("../assets/demo/tennis.png"),
-      category: "activity",
+      category: "achievement",
       topic: l("Spor", "Sport"),
       event_date: "2024-06-02",
       grade: "6",

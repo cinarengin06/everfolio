@@ -12,7 +12,7 @@ import { useState } from "react";
 import { Pressable, View, Text, Share, Platform } from "react-native";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Moment, SavedPortfolio } from "./auth";
-import { Button, Field, Sheet, useDesign, tones } from "./design";
+import { Button, Field, Sheet, useDesign, tones, Loading } from "./design";
 import { loadPdfPhotoSources, pdfPhotos } from "./pdfPhotos";
 type DB = SupabaseClient<Database>;
 const base = "https://cinarengin06.github.io/everfolio/#";
@@ -131,6 +131,7 @@ export function PublicActions({
   );
 }
 type MenuProps = {
+  linkOnly?: boolean;
   videos: Record<string, string[]>;
   tr: boolean;
 } & (
@@ -315,10 +316,16 @@ export function BookMenu(props: MenuProps) {
   return (
     <>
       <EntryAction
-        icon={memory ? ShareIcon : More}
+        icon={memory ? ShareIcon : props.linkOnly ? Link : More}
         tone={memory ? 5 : 2}
         disabled={busy || (!!props.memory && props.sharing)}
-        label={memory ? l("Paylaş", "Share") : l("Diğer", "More")}
+        label={
+          memory
+            ? l("Paylaş", "Share")
+            : props.linkOnly
+              ? "Link"
+              : l("Diğer", "More")
+        }
         hint={
           memory
             ? l("Anıyı paylaş", "Share memory")
@@ -331,6 +338,7 @@ export function BookMenu(props: MenuProps) {
       />
       <Sheet open={open} close={close}>
         <Text style={s.heading}>{title}</Text>
+        {busy && <Loading label={l("İşlem yapılıyor…", "Working…")} />}
         {props.memory && (
           <Button
             icon={ShareIcon}
@@ -447,7 +455,7 @@ export function BookMenu(props: MenuProps) {
             ))}
           </>
         )}
-        {!props.memory && (
+        {!props.memory && !props.linkOnly && (
           <EntryActions>
             <EntryAction
               icon={Copy}
@@ -479,7 +487,7 @@ export function BookMenu(props: MenuProps) {
         {deleting && (
           <Text style={{ color: c.danger }}>
             {l(
-              "Portfolyo, yayını, oyları ve bağlantıları silinir. Anıların korunur.",
+              "Portfolyo, yayını, oyları ve bağlantıları silinir. Anıların ve dosyaların Eklediklerim’de kalır.",
               "This deletes the portfolio, publication, votes and links. Memories are kept.",
             )}
           </Text>

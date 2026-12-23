@@ -55,7 +55,9 @@ export function useWelcome(signed: boolean | null) {
 export function Welcome({
   finish,
   demo,
+  join,
 }: {
+  join?: () => void;
   finish: () => void;
   demo?: () => void;
 }) {
@@ -230,7 +232,46 @@ export function Welcome({
             </Text>
             <ArrowRight color={c.onAction} size={20} />
           </Pressable>
-          {demo && <DemoEntry tr={tr} open={demo} />}
+          {demo && (
+            <>
+              <View style={s.row}>
+                {[finish, join].map(
+                  (action, i) =>
+                    action && (
+                      <Pressable
+                        accessibilityRole="button"
+                        key={i}
+                        style={{
+                          flex: 1,
+                          minHeight: 45,
+                          justifyContent: "center",
+                          padding: 6,
+                          borderRadius: 12,
+                          backgroundColor: c.soft,
+                        }}
+                        onPress={action}
+                      >
+                        <Text
+                          style={[
+                            s.label,
+                            { fontSize: 14, textAlign: "center" },
+                          ]}
+                        >
+                          {i
+                            ? tr
+                              ? "Aile koduyla giriş yap"
+                              : "Family code"
+                            : tr
+                              ? "E-posta ile giriş yap"
+                              : "Email"}
+                        </Text>
+                      </Pressable>
+                    ),
+                )}
+              </View>
+              <DemoEntry tr={tr} open={demo} />
+            </>
+          )}
           <View style={s.between}>
             {step > 0 ? (
               <Pressable
@@ -242,17 +283,6 @@ export function Welcome({
               </Pressable>
             ) : (
               <View />
-            )}
-            {demo && (
-              <>
-                <Pressable
-                  accessibilityRole="button"
-                  style={{ paddingVertical: 14 }}
-                  onPress={finish}
-                >
-                  <Text style={s.label}>{tr ? "Hesabım var" : "Sign in"}</Text>
-                </Pressable>
-              </>
             )}
           </View>
         </View>

@@ -1,5 +1,5 @@
-import { ProfileSection, ProfileRow } from "./ProfileMenu";
-import Shield from "lucide-react-native/icons/shield-check";
+import { ProfileRow } from "./ProfileMenu";
+
 import Trash from "lucide-react-native/icons/trash-2";
 import { useState } from "react";
 import { Linking, Platform, Text, TextInput, View } from "react-native";
@@ -37,11 +37,13 @@ export function LegalLinks() {
 }
 
 export function Account({
+  guest,
   db,
   uid,
   families,
   exit,
 }: {
+  guest?: boolean;
   db: SupabaseClient<Database>;
   uid: string;
   families: string[];
@@ -69,25 +71,27 @@ export function Account({
     wait(true);
     fail(false);
     try {
-      if (!email) {
-        const {
-          data: { user },
-        } = await db.auth.getUser();
-        if (!user?.email || user.id !== uid) throw Error();
-        const { error } = await db.auth.signInWithOtp({
-          email: user.email,
-          options: { shouldCreateUser: false },
+      if (!guest) {
+        if (!email) {
+          const {
+            data: { user },
+          } = await db.auth.getUser();
+          if (!user?.email || user.id !== uid) throw Error();
+          const { error } = await db.auth.signInWithOtp({
+            email: user.email,
+            options: { shouldCreateUser: false },
+          });
+          if (error) throw error;
+          setEmail(user.email);
+          return;
+        }
+        const verified = await db.auth.verifyOtp({
+          email,
+          token: code,
+          type: "email",
         });
-        if (error) throw error;
-        setEmail(user.email);
-        return;
+        if (verified.error || verified.data.user?.id !== uid) throw Error();
       }
-      const verified = await db.auth.verifyOtp({
-        email,
-        token: code,
-        type: "email",
-      });
-      if (verified.error || verified.data.user?.id !== uid) throw Error();
       const { data: rows } = await db.from("moments").select("id");
       const { data } = await db
         .rpc("request_account_deletion", { confirmation: "DELETE" })
@@ -111,11 +115,7 @@ export function Account({
     }
   }
   return (
-    <ProfileSection
-      tone={5}
-      icon={Shield}
-      label={l("Hesap ve gizlilik", "Account and privacy")}
-    >
+    <>
       <LegalLinks />
       <ProfileRow
         danger
@@ -144,8 +144,12 @@ export function Account({
             </Text>
             <Text style={s.body}>
               {l(
-                "Bu işlem geri alınamaz. Sahibi olduğun tüm ailelerin profilleri, diğer üyelerin ekledikleri dahil tüm anılar ve portfolyolar silinir. Diğer ailelerdeki anıların, dosyaların ve portfolyoların da kaldırılır. İlgili yayın ve bağlantılar kapanır. Önce saklamak istediklerini indir.",
-                "This cannot be undone. All profiles, memories and portfolios in families you own, including other members’ contributions, will be erased. Your memories, files and portfolios in other families will also be removed. Related publications and links will close. Download anything you want to keep first.",
+                guest
+                  ? "Bu cihazdaki aile erişimi kalıcı olarak silinir. Diğer aile üyelerinin anıları korunur."
+                  : "Bu işlem geri alınamaz. Sahibi olduğun tüm ailelerin profilleri, diğer üyelerin ekledikleri dahil tüm anılar ve portfolyolar silinir. Diğer ailelerdeki anıların, dosyaların ve portfolyoların da kaldırılır. İlgili yayın ve bağlantılar kapanır. Önce saklamak istediklerini indir.",
+                guest
+                  ? "Remove your guest account permanently. The family keeps its memories."
+                  : "This cannot be undone. All profiles, memories and portfolios in families you own, including other members’ contributions, will be erased. Your memories, files and portfolios in other families will also be removed. Related publications and links will close. Download anything you want to keep first.",
               )}
             </Text>
             {!!email && (
@@ -175,8 +179,8 @@ export function Account({
               press={proceed}
               text={
                 busy
-                  ? "…"
-                  : email
+                  ? l("İşlem yapılıyor…", "Working…")
+                  : guest || email
                     ? l("Kalıcı olarak sil", "Delete permanently")
                     : l("Doğrulama kodu gönder", "Send verification code")
               }
@@ -189,6 +193,6 @@ export function Account({
           </>
         )}
       </Sheet>
-    </ProfileSection>
+    </>
   );
 }

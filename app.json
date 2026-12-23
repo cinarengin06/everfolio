@@ -24,6 +24,37 @@
           "imageWidth": 320,
           "backgroundColor": "#F5F6F8"
         }
+      ],
+      [
+        "expo-sharing",
+        {
+          "ios": {
+            "enabled": true,
+            "appGroupId": "group.com.lunaacademy.everfolio",
+            "extensionBundleIdentifier": "com.lunaacademy.everfolio.share",
+            "activationRule": {
+              "supportsImageWithMaxCount": 6,
+              "supportsMovieWithMaxCount": 6,
+              "supportsFileWithMaxCount": 6,
+              "supportsAttachmentsWithMaxCount": 6
+            }
+          },
+          "android": {
+            "enabled": true,
+            "singleShareMimeTypes": [
+              "image/*",
+              "video/*",
+              "audio/*",
+              "application/*"
+            ],
+            "multipleShareMimeTypes": [
+              "image/*",
+              "video/*",
+              "audio/*",
+              "application/*"
+            ]
+          }
+        }
       ]
     ],
     "ios": {

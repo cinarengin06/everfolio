@@ -1,3 +1,5 @@
+import type { IncomingFiles } from "./incomingFiles";
+import { createVideoPlayer } from "expo-video";
 import Plus from "lucide-react-native/icons/plus";
 import Crop from "lucide-react-native/icons/crop";
 import TypeIcon from "lucide-react-native/icons/type";
@@ -17,7 +19,7 @@ import { media, suggest, visualDraft } from "./smart";
 import Images from "lucide-react-native/icons/images";
 
 import FolderOpen from "lucide-react-native/icons/folder-open";
-import Mic from "lucide-react-native/icons/mic";
+
 import Camera from "lucide-react-native/icons/camera";
 import { studentRecords } from "./profiles";
 import { resume, type Checkpoint } from "./resume";
@@ -26,7 +28,7 @@ import * as secure from "expo-secure-store";
 import { sha256 } from "@noble/hashes/sha256";
 import { bytesToHex } from "@noble/hashes/utils";
 import * as Picker from "expo-image-picker";
-import { useDesign, Field, Button, Sheet, Journey, Loading } from "./design";
+import { useDesign, Field, Button, Sheet, Loading } from "./design";
 import { Preview } from "./Media";
 import {
   matchingStudents,
@@ -40,7 +42,7 @@ import { useState, useEffect, useRef } from "react";
 import { Pressable, Text, View, Platform } from "react-native";
 import { useTranslation } from "react-i18next";
 import { randomUUID as nativeUUID } from "expo-crypto";
-import { File, FileMode } from "expo-file-system";
+import { File, FileMode, Paths } from "expo-file-system";
 import {
   getDocumentAsync,
   type DocumentPickerAsset,
@@ -140,7 +142,45 @@ async function upload(
   }
   if (native) await secure.deleteItemAsync(slot);
 }
+async function videoSeconds(file: DocumentPickerAsset) {
+  if (!native) {
+    const el = document.createElement("video");
+    const src = URL.createObjectURL(file.file!);
+    try {
+      return await new Promise<number>((resolve, reject) => {
+        el.onloadedmetadata = () => resolve(el.duration);
+        el.onerror = () => reject(Error("duration"));
+        el.src = src;
+      });
+    } finally {
+      URL.revokeObjectURL(src);
+    }
+  }
+  const player = createVideoPlayer(file.uri);
+  try {
+    for (let i = 0; i < 80; i++) {
+      if (player.duration > 0) return player.duration;
+      if (player.status === "error") break;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    throw Error("duration");
+  } finally {
+    player.release();
+  }
+}
+const types = [
+  ["project", "Proje", "Project"],
+  ["activity", "Etkinlik", "Activity"],
+  ["certificate", "Sertifika", "Certificate"],
+  ["achievement", "Başarı", "Achievement"],
+  ["memory", "Anı", "Memory"],
+];
 export function Capture({
+  incoming,
+  activeTab,
+  onNotice,
+  onProgress,
+  defaultCategory,
   db,
   students,
   initial,
@@ -150,6 +190,11 @@ export function Capture({
   records = [],
   localPhotos = [],
 }: {
+  incoming?: IncomingFiles;
+  activeTab?: boolean;
+  onNotice?: (value: string) => void;
+  onProgress?: (value: string) => void;
+  defaultCategory?: string;
   students: Student[];
   db: DB | null;
   initial?: Moment;
@@ -269,8 +314,9 @@ export function Capture({
   const saving = useRef(false);
   const [busy, wait] = useState("");
   const [notice, tell] = useState("");
-  const [category, select] = useState(initial?.category ?? "memory");
-  const [more, expand] = useState(false);
+  const [category, select] = useState<string>(
+    initial?.category ?? (defaultCategory || "memory"),
+  );
 
   const [analysis, report] = useState<Analysis | undefined>(
     initial?.intelligence?.analysis,
@@ -423,12 +469,69 @@ export function Capture({
       handle?.close();
     }
   }
+  const taking = useRef(false);
+  useEffect(() => {
+    if (activeTab) onNotice?.(error);
+  }, [activeTab, error, onNotice]);
+  useEffect(() => {
+    if (activeTab) onProgress?.(busy);
+    return () => onProgress?.("");
+  }, [activeTab, busy, onProgress]);
+  useEffect(() => {
+    if (
+      !activeTab ||
+      !incoming ||
+      initial ||
+      saved ||
+      pending ||
+      busy ||
+      !slot ||
+      taking.current ||
+      !incoming.resolvedSharedPayloads.length
+    )
+      return;
+    taking.current = true;
+    void pick("shared").finally(() => {
+      incoming.clearSharedPayloads();
+      taking.current = false;
+    });
+  }, [
+    incoming?.resolvedSharedPayloads,
+    activeTab,
+    initial,
+    saved,
+    pending,
+    busy,
+    slot,
+  ]);
   async function pick(source = "files") {
     fail("");
-    wait(l("Dosyalar kontrol ediliyor…", "Checking files…"));
+    wait(l("Anınız oluşturuluyor…", "Creating your memory…"));
     try {
       let picked: DocumentPickerAsset[] = [];
-      if (source === "files" || source === "audio") {
+      if (source === "shared" && incoming) {
+        if (incoming.resolvedSharedPayloads.length + files.length > 6)
+          throw Error("file");
+        for (const payload of incoming.resolvedSharedPayloads) {
+          if (!payload.contentUri || payload.contentType === "website")
+            throw Error("file");
+          if ((payload.contentSize ?? 0) > 100000000) throw Error("large");
+          const original = new File(payload.contentUri);
+          const sourceName = payload.originalName || original.name;
+          const name = sourceName.includes(".") ? sourceName : original.name;
+          const ext = name.split(".").pop()?.toLowerCase();
+          if (!ext || !/^\w{1,8}$/.test(ext)) throw Error("file");
+          const destination = new File(Paths.cache, randomUUID() + "." + ext);
+          original.copy(destination);
+          picked.push({
+            name,
+            uri: destination.uri,
+            size: destination.size,
+            lastModified: Date.now(),
+            mimeType: payload.contentMimeType ?? undefined,
+          });
+        }
+      } else if (source === "files" || source === "audio") {
         const result = await getDocumentAsync({
           type: source === "audio" ? "audio/*" : "*/*",
           multiple: true,
@@ -452,9 +555,25 @@ export function Capture({
                 mediaTypes: ["images", "videos"],
                 allowsMultipleSelection: true,
               });
+        if (
+          r.assets?.some((x) => x.type === "video" && (x.duration ?? 0) > 30000)
+        )
+          throw Error("long");
         picked = (r.assets ?? []).map((x) => ({
           lastModified: Date.now(),
-          name: x.fileName ?? x.uri.split("/").pop()!,
+          name:
+            x.type === "video"
+              ? "video." +
+                (x.mimeType === "video/quicktime"
+                  ? "mov"
+                  : x.mimeType === "video/mp4"
+                    ? "mp4"
+                    : x.mimeType === "video/webm"
+                      ? "webm"
+                      : x.uri.toLowerCase().endsWith(".mov")
+                        ? "mov"
+                        : "mp4")
+              : (x.fileName ?? x.uri.split("/").pop()!),
           uri: x.uri,
           size: x.fileSize ?? x.file?.size,
           file: x.file,
@@ -467,7 +586,18 @@ export function Capture({
           file.size ??
           (native ? new File(file.uri).size : file.file?.size) ??
           0;
+        if (nbytes > 100000000) throw Error("large");
+        if (/\.(heic|png|jpg|jpeg|webp)$/i.test(file.name) && nbytes > 20000000)
+          throw Error("large");
+        if (/\.(pptx|pdf|docx)$/i.test(file.name) && nbytes > 30000000)
+          throw Error("large");
         const kind = fileKind(file.name, nbytes);
+        if (kind.startsWith("video/")) {
+          const seconds = await videoSeconds(file);
+          if (!Number.isFinite(seconds) || seconds <= 0)
+            throw Error("duration");
+          if (seconds > 30) throw Error("long");
+        }
         const hash = await digest(file, nbytes);
         if (next.some((x) => x.hash === hash)) {
           tell(l("Aynı dosya bir kez eklendi.", "Duplicate file skipped."));
@@ -488,17 +618,40 @@ export function Capture({
       )
         throw Error();
       attach(next);
+      if (
+        source === "camera" &&
+        media &&
+        !initial &&
+        next.at(-1)?.kind.startsWith("image/")
+      )
+        await localDraft(next.slice(-1));
       if (source === "gallery" && next.length === files.length + 1) {
         const item = next[next.length - 1];
         if (item.kind.startsWith("image/"))
           setCrop({ uri: item.preview!, item });
       }
-    } catch {
+    } catch (e) {
+      const reason = e instanceof Error ? e.message : "";
       fail(
-        l(
-          "Dosya türünü ve boyutunu kontrol edin. En fazla 6 dosya, toplam 160 MB.",
-          "Check file type and size. Up to 6 files, 160 MB total.",
-        ),
+        reason === "long"
+          ? l(
+              "Video eklenemedi. En fazla 30 saniyelik bir video seç.",
+              "Video too long. Choose up to 30 seconds.",
+            )
+          : reason === "large"
+            ? l(
+                "Dosya yüklenemedi. Fotoğraf en fazla 20 MB, belge 30 MB, video ve ses 100 MB olabilir.",
+                "Upload failed. Photos up to 20 MB, documents 30 MB, video and audio 100 MB.",
+              )
+            : reason === "duration"
+              ? l(
+                  "Video süresi okunamadı. MP4 veya MOV seç.",
+                  "Cannot read duration. Select MP4 or MOV.",
+                )
+              : l(
+                  "Dosya türünü ve boyutunu kontrol edin. En fazla 6 dosya, toplam 160 MB.",
+                  "Check file type and size. Up to 6 files, 160 MB total.",
+                ),
       );
     } finally {
       wait("");
@@ -586,14 +739,14 @@ export function Capture({
     if (!native)
       files.forEach((x) => x.preview && URL.revokeObjectURL(x.preview));
   }
-  async function localDraft() {
+  async function localDraft(inputs = files) {
     if (busy) return;
     wait(l("Cihazda okunuyor…", "Reading on device…"));
     fail("");
     try {
       const parts: string[] = [],
         labels: string[] = [];
-      for (const item of files) {
+      for (const item of inputs) {
         if (
           media &&
           (item.kind.startsWith("image/") || item.kind === "application/pdf")
@@ -613,7 +766,7 @@ export function Capture({
         [
           v("title"),
           v("description"),
-          ...files.map((f) =>
+          ...inputs.map((f) =>
             f.file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " "),
           ),
         ]
@@ -629,7 +782,12 @@ export function Capture({
         ...old,
         ...Object.fromEntries(
           Object.entries(fields).filter(
-            ([k, value]) => k !== "grade" && value && !old[k]?.trim(),
+            ([k, value]) =>
+              k !== "grade" &&
+              value &&
+              (k === "date"
+                ? value.length === 10 && old[k] === localDate()
+                : !old[k]?.trim()),
           ),
         ),
       }));
@@ -728,9 +886,13 @@ export function Capture({
       );
       report(result);
       select(
-        ["certificate", "project", "activity", "memory"].includes(
-          f.category?.value,
-        )
+        [
+          "certificate",
+          "project",
+          "activity",
+          "achievement",
+          "memory",
+        ].includes(f.category?.value)
           ? f.category.value
           : "memory",
       );
@@ -774,15 +936,15 @@ export function Capture({
     ) {
       fail(
         l(
-          "Öğrenciyi, başlığı, tarihi ve bağlantıyı kontrol edin.",
-          "Check student, title, date and link.",
+          "Öğrenciyi, başlığı ve tarihi kontrol edin.",
+          "Check student, title and date.",
         ),
       );
       return;
     }
     saving.current = true;
     let persisted = !!saved || !!target;
-    wait(l("Kaydediliyor…", "Saving…"));
+    wait(l("Anınız oluşturuluyor…", "Creating your memory…"));
     fail("");
     try {
       const facts = Object.fromEntries(
@@ -801,8 +963,15 @@ export function Capture({
           category,
           status: "published",
           grade: normalizeGrade(v("grade")),
-          school_year: v("year"),
-          tags: chunks("tags"),
+          school_year: v("year") || rawDate.slice(0, 4),
+          tags: [
+            ...new Set([
+              types.find(([key]) => key === category)?.[tr ? 1 : 2] ?? category,
+              ...chunks("tags").filter(
+                (t) => !types.some(([, a, b]) => a === t || b === t),
+              ),
+            ]),
+          ].slice(0, 20),
           intelligence: {
             facts,
             analysis: analysis
@@ -835,16 +1004,31 @@ export function Capture({
       if (!saved) {
         if (initial) {
           const { id, student_id, ...patch } = row;
-          await db
-            .from("moments")
-            .update(patch)
-            .eq("id", id)
-            .eq("student_id", student_id)
-            .select("id")
-            .single()
-            .throwOnError();
+          const update = (values: typeof patch) =>
+            db
+              .from("moments")
+              .update(values)
+              .eq("id", id)
+              .eq("student_id", student_id)
+              .select("id")
+              .single();
+          const result = await update(patch);
+          if (result.error) {
+            if (
+              patch.category !== "achievement" ||
+              result.error.code !== "23514"
+            )
+              throw result.error;
+            const retry = await update({ ...patch, category: "certificate" });
+            if (retry.error) throw retry.error;
+          }
         } else if (!target) {
-          const { error } = await db.from("moments").insert(row);
+          let { error } = await db.from("moments").insert(row);
+          if (error?.code === "23514" && row.category === "achievement") {
+            ({ error } = await db
+              .from("moments")
+              .insert({ ...row, category: "certificate" }));
+          }
           if (error) {
             if (error.code !== "23505") throw error;
             // A previous request may have committed before its response was lost.
@@ -895,29 +1079,35 @@ export function Capture({
       done(row);
     } catch (e) {
       const err = e as { code?: string; message?: string };
-      const detail = err.message?.includes("quota_exceeded")
-        ? l("Aile kotası doldu.", "Family quota exceeded.")
-        : err.message?.includes("moments_event_date_check") ||
-            err.code === "22008"
+      const detail =
+        err.message === "too_large"
           ? l(
-              "Takvimden geçerli bir tarih seçin.",
-              "Choose a valid date from the calendar.",
+              "Dosya sunucunun boyut sınırını aşıyor. Daha küçük bir dosya seç.",
+              "File exceeds the server limit. Choose a smaller file.",
             )
-          : err.code === "42501"
-            ? l("Bu işlem için erişim izni yok.", "Permission denied.")
-            : err.code === "23505"
+          : err.message?.includes("quota_exceeded")
+            ? l("Aile kotası doldu.", "Family quota exceeded.")
+            : err.message?.includes("moments_event_date_check") ||
+                err.code === "22008"
               ? l(
-                  "Bu anı daha önce kaydedilmiş olabilir. Hikâyem bölümünü kontrol edin.",
-                  "This memory may already be saved. Check the timeline.",
+                  "Takvimden geçerli bir tarih seçin.",
+                  "Choose a valid date from the calendar.",
                 )
-              : l(
-                  "Bağlantınızı kontrol edip tekrar deneyin.",
-                  "Check your connection and retry.",
-                );
+              : err.code === "42501"
+                ? l("Bu işlem için erişim izni yok.", "Permission denied.")
+                : err.code === "23505"
+                  ? l(
+                      "Bu anı daha önce kaydedilmiş olabilir. Eklediklerim bölümünü kontrol edin.",
+                      "This memory may already be saved. Check the timeline.",
+                    )
+                  : l(
+                      "Bağlantınızı kontrol edip tekrar deneyin.",
+                      "Check your connection and retry.",
+                    );
       fail(
         (persisted
           ? l(
-              "Anı kayıtlı. Ekler tamamlanamadı. ",
+              "Anı kaydedildi ancak dosya yüklenemedi. ",
               "Memory saved. Attachments incomplete. ",
             )
           : l("Anı kaydedilemedi. ", "Could not save memory. ")) + detail,
@@ -1019,42 +1209,35 @@ export function Capture({
       </View>
       {!saved && !busy && (initial || !files.length) && (
         <View style={{ gap: 10 }}>
-          {!initial && !files.length && <Journey tile={0} height={168} />}
           <Button
             primary
             icon={Images}
-            text={l("Fotoğraf veya video seç", "Choose photo or video")}
+            text={l(
+              "Foto ve video · Galeri’den seç",
+              "Photos and video · Gallery",
+            )}
             press={() => void pick("gallery")}
           />
           <View style={s.row}>
             <View style={{ flex: 1 }}>
               <Button
                 icon={FolderOpen}
-                text={l("Dosya ekle", "Add file")}
+                text={l("Dosyalarım", "Files")}
                 press={() => void pick("files")}
               />
             </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={l("Kamera", "Camera")}
-              onPress={() => void pick("camera")}
-              style={[s.input, { width: 50, alignItems: "center" }]}
-            >
-              <Camera size={22} color={c.ink} />
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={l("Ses kaydı ekle", "Add audio")}
-              onPress={() => void pick("audio")}
-              style={[s.input, { width: 50, alignItems: "center" }]}
-            >
-              <Mic size={22} color={c.ink} />
-            </Pressable>
+            <View style={{ flex: 1 }}>
+              <Button
+                icon={Camera}
+                text={l("Kamera", "Camera")}
+                press={() => void pick("camera")}
+              />
+            </View>
           </View>
           <Text style={s.meta}>
             {l(
-              "En fazla 6 dosya · Toplam 160 MB",
-              "Up to 6 files · 160 MB total",
+              "Video 30 sn · Fotoğraf 20 MB · Video ve ses 100 MB · Belge 30 MB · 6 dosya, toplam 160 MB",
+              "30s videos · Photos 20 MB · Video/audio 100 MB · Documents 30 MB · 6 files, 160 MB total",
             )}
           </Text>
           {!db && (
@@ -1132,7 +1315,6 @@ export function Capture({
                       [Plus, "gallery", l("Ekle", "Add")],
                       [Paperclip, "files", l("Dosya", "File")],
                       [Camera, "camera", l("Kamera", "Camera")],
-                      [Mic, "audio", l("Ses", "Audio")],
                     ] as const
                   ).map(([Icon, source, name]) => (
                     <Pressable
@@ -1263,7 +1445,7 @@ export function Capture({
           )}
         </Text>
       )}
-      {!!busy && <Loading label={busy} />}
+      {!onProgress && !!busy && <Loading label={busy} />}
       {!!notice && (
         <Text
           style={[
@@ -1317,6 +1499,34 @@ export function Capture({
               </View>
             </>
           )}
+          <View style={s.wrap}>
+            {types.map(([id, a, b]) => (
+              <Pressable
+                key={id}
+                accessibilityRole="button"
+                accessibilityState={{ selected: category === id }}
+                onPress={() => select(id)}
+                style={{
+                  borderRadius: 18,
+                  paddingHorizontal: 10,
+                  paddingVertical: 10,
+                  backgroundColor: category === id ? "#FF9764" : c.soft,
+                }}
+              >
+                <Text
+                  style={[
+                    s.label,
+                    {
+                      fontSize: 14,
+                      color: category === id ? "#102A48" : c.ink,
+                    },
+                  ]}
+                >
+                  {l(a, b)}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
           {field("title", l("Anı başlığı", "Memory title"))}
           <MemoryDate
             value={v("date")}
@@ -1330,100 +1540,29 @@ export function Capture({
             change={(grade) => set((old) => ({ ...old, grade }))}
           />
           {field("description", l("Açıklama", "Description"))}
-          {!first && (
-            <Button
-              text={
-                options
-                  ? l("Seçenekleri gizle", "Hide options")
-                  : l(
-                      "Kategori, etiketler ve öneriler",
-                      "Category, tags and suggestions",
-                    )
-              }
-              press={() => toggleOptions(!options)}
-            />
-          )}
+          <Button
+            text={
+              options
+                ? l("Daha az göster", "Show less")
+                : l("Daha fazla bilgi gir", "Add more details")
+            }
+            press={() => toggleOptions(!options)}
+          />
           {options && (
             <>
-              {!!files.length && !initial && !first && !analysis && (
+              {chips("tags", l("Etiketler", "Tags"))}
+              {chips("skills", l("Beceriler", "Skills"))}
+              {!!files.length && !initial && (
                 <Button
-                  primary
-                  text={
-                    media
-                      ? l(
-                          "Cihazda oku ve taslak hazırla",
-                          "Read and draft on device",
-                        )
-                      : l("Dosya adından öner", "Suggest from filename")
-                  }
+                  text={l("Cihazda tara ve öner", "Scan on device")}
                   press={() => void localDraft()}
                 />
               )}
-              {db &&
-                endpoint &&
-                !!files.length &&
-                !initial &&
-                !first &&
-                !analysis && (
-                  <Button
-                    primary
-                    text={l("AI ile taslak hazırla", "Prepare AI draft")}
-                    press={() => (endpoint ? ask(true) : void localDraft())}
-                  />
-                )}
-              {!first && (
+              {db && endpoint && !!files.length && !initial && !analysis && (
                 <Button
-                  text={l("Eksik alanları öner", "Suggest missing fields")}
-                  disabled={!files.length && !v("title") && !v("description")}
-                  press={() => void localDraft()}
+                  text={l("AI ile bilgileri doldur", "Fill in with AI")}
+                  press={() => ask(true)}
                 />
-              )}
-              {!first && (
-                <View style={s.wrap}>
-                  {[
-                    ["memory", "Anı", "Memory"],
-                    ["certificate", "Sertifika", "Certificate"],
-                    ["project", "Proje", "Project"],
-                    ["activity", "Etkinlik", "Activity"],
-                  ].map(([k, a, b]) => (
-                    <Button
-                      key={k}
-                      primary={category === k}
-                      text={l(a, b)}
-                      press={() => select(k)}
-                    />
-                  ))}
-                </View>
-              )}
-
-              {!first && (
-                <>
-                  {chips(
-                    "tags",
-                    l("Etiketler · virgülle ayırın", "Tags · comma separated"),
-                  )}
-                  {chips("skills", l("Önerilen beceriler", "Suggested skills"))}
-                  <Button
-                    text={
-                      more
-                        ? l("Daha az", "Less")
-                        : l("Daha fazla bilgi", "More details")
-                    }
-                    press={() => expand(!more)}
-                  />
-                  {more && (
-                    <>
-                      {field("year", l("Eğitim yılı", "School year"))}
-                      {field(
-                        "link",
-                        l("Bağlantı (https://)", "Link (https://)"),
-                      )}
-                      {Object.entries(extra).map(([k, a]) =>
-                        field(k, a[tr ? 0 : 1]),
-                      )}
-                    </>
-                  )}
-                </>
               )}
             </>
           )}
@@ -1472,7 +1611,7 @@ export function Capture({
                 ? l("Değişiklikleri kaydet", "Save changes")
                 : target
                   ? l("Ekleri kaydet", "Save attachments")
-                  : l("Anıyı kaydet", "Save memory")
+                  : l("Kaydet", "Save")
           }
           disabled={!saved && !!duplicateRow && !target && merge !== "new"}
           press={() => void save()}

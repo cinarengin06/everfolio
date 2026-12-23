@@ -2,6 +2,11 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 function configure(ios) {
+  const extension = path.join(ios, "expo-sharing-extension/Info.plist");
+  if (fs.existsSync(extension)) {
+    const plist = fs.readFileSync(extension, "utf8");
+    fs.writeFileSync(extension, plist.replace(/(<key>CFBundleDisplayName<\/key>\s*<string>)[^<]*/, "$1Everfolio"));
+  }
   const file = path.join(ios, "Everfolio.xcodeproj/xcshareddata/xcschemes/Everfolio.xcscheme");
   const xml = fs.readFileSync(file, "utf8");
   if (xml.includes("scripts/startMetro.command")) return;

@@ -28,7 +28,7 @@ import {
   type TextInputProps,
 } from "react-native";
 import type { ReactNode } from "react";
-import { useRef, useEffect } from "react";
+import { useState, useRef, useEffect } from "react";
 export const headingFont =
   Platform.OS === "ios"
     ? "Georgia-Bold"
@@ -162,7 +162,7 @@ const actionIcons: ReadonlyMap<string, typeof Plus> = new Map([
   ["Back to my portfolios", ArrowLeft],
   ["Kaydet", Check],
   ["Save", Check],
-  ["Anıyı kaydet", Check],
+  ["Kaydet", Check],
   ["Save memory", Check],
   ["Ekleri kaydet", Check],
   ["Save attachments", Check],
@@ -227,6 +227,22 @@ export function Button({
   accessibilityLabel?: string;
 }) {
   const { c } = useDesign();
+  const [pending, work] = useState(false);
+  const running = useRef(false);
+  const tr = useTranslation().i18n.language === "tr";
+  function activate() {
+    if (running.current || disabled) return;
+    const result: unknown = press();
+    if (result instanceof Promise) {
+      running.current = true;
+      work(true);
+      void result.finally(() => {
+        running.current = false;
+        work(false);
+      });
+    }
+  }
+  if (pending) return <Loading label={tr ? "İşlem yapılıyor…" : "Working…"} />;
   const Icon = icon ?? actionIcons.get(text);
   const color = primary ? tokens.navy : c.ink;
   if (detail)
@@ -235,7 +251,7 @@ export function Button({
         disabled={disabled}
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel ?? text}
-        onPress={press}
+        onPress={activate}
         style={({ pressed }) => ({
           minHeight: 52,
           paddingHorizontal: 8,
@@ -266,7 +282,7 @@ export function Button({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? text}
       disabled={disabled}
-      onPress={press}
+      onPress={activate}
       style={({ pressed }) => ({
         minHeight: 48,
         flexDirection: iconAbove ? "column" : "row",
@@ -450,9 +466,23 @@ export function Journey({
 export function Loading({ label }: { label: string }) {
   const { s, c } = useDesign();
   return (
-    <View style={[s.row, { justifyContent: "center", padding: 24 }]}>
+    <View
+      style={[
+        s.row,
+        {
+          justifyContent: "center",
+          padding: 16,
+          borderRadius: 18,
+          backgroundColor: c.soft,
+          gap: 12,
+        },
+      ]}
+    >
       <ActivityIndicator color={c.accent} />
-      <Text accessibilityLiveRegion="polite" style={s.meta}>
+      <Text
+        accessibilityLiveRegion="polite"
+        style={[s.label, { flexShrink: 1 }]}
+      >
         {label}
       </Text>
     </View>

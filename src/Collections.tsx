@@ -1,3 +1,4 @@
+import { inferSkills } from "./skills";
 import { ProfileRow } from "./ProfileMenu";
 import Download from "lucide-react-native/icons/download";
 import Chart from "lucide-react-native/icons/chart-no-axes-column";
@@ -13,7 +14,7 @@ import { Text, View, AppState, Linking, Alert } from "react-native";
 import type { Database, Moment } from "./auth";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { Button, Sheet, useDesign } from "./design";
-import { keywords } from "./smart";
+
 import { archive } from "./archive";
 import { displayDate } from "./timeline";
 type DB = SupabaseClient<Database>;
@@ -156,6 +157,7 @@ export function Collections({
       String(now.getMonth() + 1).padStart(2, "0") +
       "-" +
       String(now.getDate()).padStart(2, "0");
+  const [skill, chooseSkill] = useState("");
   const active = rows.filter((r) => r.status === "published");
   const past = active.filter(
     (r) =>
@@ -305,13 +307,22 @@ export function Collections({
     inbox: l("Bildirimler", "Notifications"),
   };
   const count = inbox.filter((n) => !n.seen).length + past.length;
-  const years = Array.from(
-    new Set(
-      active.map((r) => r.event_date?.slice(0, 4) || r.school_year || "—"),
-    ),
-  )
-    .sort()
-    .reverse();
+
+  const groups = new Map<string, Moment[]>();
+  if (panel === "summary")
+    for (const r of active) {
+      const facts = r.intelligence?.facts.skills ?? "";
+      const text = [r.title, r.description, ...r.tags, facts].join(" ");
+      const labels = new Set(inferSkills(text, tr));
+      for (const token of facts
+        .split(/[,;\n]/)
+        .map((t) => t.trim())
+        .filter(Boolean))
+        if (token.length <= 36 && !inferSkills(token, tr).length)
+          labels.add(token);
+      for (const label of labels)
+        groups.set(label, [...(groups.get(label) ?? []), r]);
+    }
   return (
     <>
       {placement === "bell" ? (
@@ -467,46 +478,50 @@ export function Collections({
         ) : panel === "summary" ? (
           <>
             <Text style={s.body}>
-              {active.length} {l("anı", "memories")} ·{" "}
-              {active.filter((r) => r.category === "certificate").length}{" "}
-              {l("sertifika", "certificates")}
+              {[
+                ["project", "proje", "projects"],
+                ["memory", "anı", "memories"],
+                ["certificate", "sertifika", "certificates"],
+                ["activity", "etkinlik", "activities"],
+                ["achievement", "başarı", "achievements"],
+              ]
+                .flatMap(([key, a, b]) => {
+                  const n = active.filter((r) => r.category === key).length;
+                  return n ? [n + " " + l(a, b)] : [];
+                })
+                .join(" · ") || l("Henüz kayıt yok.", "No entries yet.")}
             </Text>
-            {years.map((year) => {
-              const group = active.filter(
-                (r) =>
-                  (r.event_date?.slice(0, 4) || r.school_year || "—") === year,
-              );
-              const skills = keywords(
-                group
-                  .map((r) =>
-                    [...r.tags, r.intelligence?.facts.skills, r.title].join(
-                      " ",
-                    ),
-                  )
-                  .join(" "),
-              ).slice(0, 6);
-              return (
-                <View key={year} style={s.card}>
-                  <Text style={s.heading}>
-                    {year} · {group.length}
-                  </Text>
-                  <Text style={s.body}>
-                    {l("Öne çıkan konular", "Highlights")} ·{" "}
-                    {skills.join(", ") || "—"}
-                  </Text>
-                  {group.slice(0, 3).map((r) => (
-                    <Button
-                      key={r.id}
-                      text={r.title}
-                      press={() => {
-                        open("");
-                        view(r);
-                      }}
-                    />
-                  ))}
-                </View>
-              );
-            })}
+            <Text style={s.heading}>
+              {l("Beceriler ve ilgi alanları", "Skills and interests")}
+            </Text>
+            <View style={s.wrap}>
+              <Text style={s.meta}>
+                {l(
+                  "Anılardan önerilen bir alana dokunarak ilgili kayıtları açabilirsin.",
+                  "Tap a suggested topic to see related memories.",
+                )}
+              </Text>
+              {Array.from(groups)
+                .sort((a, b) => b[1].length - a[1].length)
+                .map(([name, items]) => (
+                  <Button
+                    key={name}
+                    primary={skill === name}
+                    text={name + " · " + items.length}
+                    press={() => chooseSkill(name === skill ? "" : name)}
+                  />
+                ))}
+            </View>
+            {(groups.get(skill) ?? active).map((r) => (
+              <Button
+                key={r.id}
+                text={r.title}
+                press={() => {
+                  open("");
+                  view(r);
+                }}
+              />
+            ))}
           </>
         ) : (
           <>

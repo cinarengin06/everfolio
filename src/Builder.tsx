@@ -9,7 +9,9 @@ import { EntryAction, EntryActions } from "./EntryActions";
 import { displayGrade, normalizeGrade } from "./grade";
 import { videoCopies } from "./videoExport";
 import { media } from "./smart";
-import MonitorUp from "lucide-react-native/icons/monitor-up";
+import Trash from "lucide-react-native/icons/trash-2";
+import { BookMenu } from "./Distribution";
+import { Loading } from "./design";
 import FileUp from "lucide-react-native/icons/file-up";
 import Printer from "lucide-react-native/icons/printer";
 import Pencil from "lucide-react-native/icons/pencil";
@@ -40,6 +42,7 @@ export function Builder({
   localImages,
   initialAction,
   onPreviewChange,
+  onRemoved,
 }: {
   rows: Moment[];
   initialId?: string;
@@ -53,6 +56,7 @@ export function Builder({
   initialAction?: "edit" | "export";
   saved?: SavedPortfolio;
   onSaved: (portfolio: SavedPortfolio) => void;
+  onRemoved: () => void;
   onPreviewChange: (visible: boolean) => void;
 }) {
   const { i18n } = useTranslation(),
@@ -130,8 +134,9 @@ export function Builder({
       clearInterval(timer);
     };
   }, [db, imageIds, preview, photos]);
+  const [deleting, remove] = useState(false);
   const [busy, setBusy] = useState(false);
-  const canSwipeBack = !!saved && preview && !busy && !confirm;
+  const canSwipeBack = !!saved && preview && !busy && !confirm && !deleting;
   useEffect(() => {
     onPreviewChange(canSwipeBack);
     return () => onPreviewChange(false);
@@ -148,7 +153,7 @@ export function Builder({
     : ["Coral", "Sage", "Peach"];
   const palette = portfolioPalettes[theme] ?? portfolioPalettes[0];
   async function savePortfolio() {
-    if (busy || !title.trim() || !selected.length) return;
+    if (busy || !title.trim() || (!saved && !selected.length)) return;
     setBusy(true);
     fail("");
     try {
@@ -159,7 +164,9 @@ export function Builder({
           theme,
           layout,
           photos,
-          edits: patch,
+          edits: Object.fromEntries(
+            Object.entries(patch).filter(([id]) => ids.includes(id)),
+          ),
         },
       };
       if (!db) {
@@ -368,7 +375,7 @@ export function Builder({
       setBusy(false);
     }
   }
-  const canSave = !busy && !!title.trim() && !!selected.length;
+  const canSave = !busy && !!title.trim() && (!!saved || !!selected.length);
   const saveLabel = tr ? "Kaydet" : "Save";
   const imagesFor = (id: string): (string | number)[] =>
     gallery.get(id) ?? localImages?.[id] ?? (covers[id] ? [covers[id]] : []);
@@ -756,28 +763,37 @@ export function Builder({
               : "A4 · PDF without photos"}
         </Text>
       )}
+      {saved?.settings.ids.some((id) => !ids.includes(id)) && (
+        <Text style={s.meta}>
+          {tr
+            ? "Anı çıkardığında mevcut yayın ve bağlantılar kapanır. Kaydettikten sonra yeniden paylaşabilirsin."
+            : "Removing an entry closes existing shares. You can share again after saving."}
+        </Text>
+      )}
       <EntryActions>
         {preview ? (
           <>
-            <EntryAction
-              icon={MonitorUp}
-              tone={5}
-              label={tr ? "Sunum" : "Slides"}
-              hint={
-                Platform.OS === "web"
-                  ? tr
-                    ? "Dijital sunumu indir"
-                    : "Download presentation"
-                  : tr
-                    ? "Dijital sunumu paylaş"
-                    : "Share presentation"
-              }
-              disabled={busy || !selected.length}
-              run={() => {
-                shareVideos(false);
-                ask("digital");
-              }}
-            />
+            {saved && db && !hasChanges && (
+              <BookMenu
+                linkOnly
+                db={db}
+                tr={tr}
+                book={saved}
+                moments={rows}
+                videos={videos}
+                copy={async () => {}}
+                remove={async () => {}}
+              />
+            )}
+            {media && (
+              <EntryAction
+                icon={Film}
+                tone={3}
+                label="Video"
+                disabled={busy || !selected.length}
+                run={() => void outputReel(true)}
+              />
+            )}
             <EntryAction
               icon={FileUp}
               tone={1}
@@ -808,13 +824,22 @@ export function Builder({
               disabled={busy}
               run={() => show(false)}
             />
+            {db && saved && (
+              <EntryAction
+                icon={Trash}
+                danger
+                label={tr ? "Sil" : "Delete"}
+                disabled={busy}
+                run={() => remove(true)}
+              />
+            )}
           </>
         ) : (
           <EntryAction
             icon={Eye}
             tone={0}
             label={tr ? "Önizle" : "Preview"}
-            disabled={!canSave}
+            disabled={!canSave || !selected.length}
             run={() => show(true)}
           />
         )}
@@ -827,11 +852,11 @@ export function Builder({
             run={() => void savePortfolio()}
           />
         )}
-        {media && (
+        {media && !preview && (
           <EntryAction
             icon={Film}
             tone={3}
-            label="MP4"
+            label="Video"
             hint={tr ? "Video paylaş" : "Share video"}
             disabled={busy || !selected.length}
             run={() => void outputReel(true)}
@@ -867,6 +892,59 @@ export function Builder({
           {error}
         </Text>
       )}
+      {busy && <Loading label={tr ? "İşlem yapılıyor…" : "Working…"} />}
+      <Sheet
+        open={deleting}
+        close={() => {
+          if (!busy) remove(false);
+        }}
+      >
+        <Text style={s.heading}>
+          {tr ? "Portfolyo silinsin mi?" : "Delete portfolio?"}
+        </Text>
+        <Text style={s.body}>
+          {tr
+            ? "Portfolyo, yayını ve paylaşım bağlantıları silinir. Anıların ve dosyaların Eklediklerim’de kalır."
+            : "The portfolio and its shares will be deleted. All memories and files remain in My Entries."}
+        </Text>
+        {busy ? (
+          <Loading label={tr ? "İşlem yapılıyor…" : "Working…"} />
+        ) : (
+          <>
+            <Button
+              primary
+              text={tr ? "Portfolyoyu sil" : "Delete portfolio"}
+              press={async () => {
+                if (!db || !saved || busy) return;
+                setBusy(true);
+                try {
+                  await db
+                    .from("portfolios")
+                    .delete()
+                    .eq("id", saved.id)
+                    .select("id")
+                    .single()
+                    .throwOnError();
+                  onRemoved();
+                } catch {
+                  fail(
+                    tr
+                      ? "Portfolyo silinemedi."
+                      : "Could not delete portfolio.",
+                  );
+                } finally {
+                  remove(false);
+                  setBusy(false);
+                }
+              }}
+            />
+            <Button
+              text={tr ? "Vazgeç" : "Cancel"}
+              press={() => remove(false)}
+            />
+          </>
+        )}
+      </Sheet>
       <Sheet open={!!confirm} close={() => ask(false)}>
         {confirm === "choose" ? (
           <>

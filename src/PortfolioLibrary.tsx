@@ -1,3 +1,4 @@
+import Plus from "lucide-react-native/icons/plus";
 import { PhotoViewer } from "./PhotoViewer";
 import Share from "lucide-react-native/icons/share";
 import { EntryAction, EntryActions } from "./EntryActions";
@@ -7,13 +8,13 @@ import Images from "lucide-react-native/icons/images";
 import Refresh from "lucide-react-native/icons/refresh-cw";
 import X from "lucide-react-native/icons/x";
 import Search from "lucide-react-native/icons/search";
-import Sparkles from "lucide-react-native/icons/sparkles";
+
 import ArrowLeft from "lucide-react-native/icons/arrow-left";
 import ArrowRight from "lucide-react-native/icons/arrow-right";
-import Book from "lucide-react-native/icons/book";
+
 import { useEdgeBack } from "./edgeBack";
 import { BookMenu, PublicActions } from "./Distribution";
-import { curate } from "./smart";
+
 import { randomUUID } from "expo-crypto";
 import { loadPdfPhotoSources, pdfPhotos } from "./pdfPhotos";
 import { Image } from "react-native";
@@ -180,6 +181,7 @@ export function PortfolioCard({
 }
 
 export function PortfolioLibrary({
+  create,
   openPhotos,
   studentName = "",
   studentGrade = "",
@@ -198,6 +200,7 @@ export function PortfolioLibrary({
   open,
   moments,
 }: {
+  create?: () => void;
   openPhotos?: (ids: string[], label: string) => void;
   studentName?: string;
   studentGrade?: string;
@@ -251,25 +254,11 @@ export function PortfolioLibrary({
   const [revision, refresh] = useState(0);
 
   const [discovery, search] = useState(""),
-    [topic, describe] = useState(""),
     [filter, apply] = useState(""),
     [offset, paginate] = useState(0);
-  const [composer, compose] = useState(false),
-    [noMatch, miss] = useState(false);
-  const publishedEntries = moments.filter((m) => m.status === "published");
-  const years = Array.from(
-    new Set(
-      publishedEntries
-        .map((m) => m.event_date?.slice(0, 4) || m.school_year)
-        .filter(Boolean),
-    ),
-  )
-    .sort()
-    .reverse();
   async function createBook(
     title: string,
     settings: SavedPortfolio["settings"],
-    preview: boolean,
   ) {
     const payload = {
       title: title.slice(0, 120),
@@ -292,40 +281,6 @@ export function PortfolioLibrary({
             created_at: new Date().toISOString(),
           };
     if (!db || !uid) localChange(created, false);
-    if (preview) {
-      compose(false);
-      open(created);
-    }
-  }
-  function generate(year?: string) {
-    const picked = year
-      ? publishedEntries.filter(
-          (m) => (m.event_date?.slice(0, 4) || m.school_year) === year,
-        )
-      : curate(publishedEntries, topic);
-    if (!picked.length) {
-      miss(true);
-      return;
-    }
-    miss(false);
-    const ids = picked
-      .sort((a, b) => (a.event_date ?? "").localeCompare(b.event_date ?? ""))
-      .map((r) => r.id);
-    void update(() =>
-      createBook(
-        year
-          ? year + l(" Yıllığı", " Yearbook")
-          : topic.trim() || l("Öne çıkan anılar", "Highlights"),
-        {
-          ids,
-          layout: year ? "album" : "story",
-          theme: 0,
-          photos: true,
-          edits: {},
-        },
-        true,
-      ),
-    );
   }
   useEffect(() => {
     let active = true;
@@ -708,65 +663,23 @@ export function PortfolioLibrary({
             )}
           </View>
         </View>
-      ) : (
-        !!publishedEntries.length && (
-          <>
-            <Button
-              icon={Sparkles}
-              text={l(
-                "Akıllı portfolyo ve yıllık",
-                "Smart portfolio and yearbook",
-              )}
-              press={() => compose(!composer)}
-            />
-            {composer && (
-              <View style={s.card}>
-                <Text style={s.meta}>
-                  {l(
-                    "Konuyla ilişkili, birbirinden farklı en fazla 12 anı seçilir. Yıllık ise yılın tüm anılarını içerir. Sonuç özel olarak kaydedilir.",
-                    "Select up to 12 relevant, varied memories or every entry from a year. Saved privately.",
-                  )}
-                </Text>
-                <Field
-                  label={l("Konu (isteğe bağlı)", "Topic (optional)")}
-                  value={topic}
-                  onChangeText={describe}
-                  placeholder={l(
-                    "Robotik, spor, sanat…",
-                    "Robotics, sports, art…",
-                  )}
-                />
-                <Button
-                  disabled={saving}
-                  icon={Sparkles}
-                  text={l("Akıllı seç ve oluştur", "Curate and create")}
-                  press={() => generate()}
-                />
-                {noMatch && (
-                  <Text style={s.meta}>
-                    {l(
-                      "Eşleşme yok. Farklı bir konu dene.",
-                      "No matches. Try another topic.",
-                    )}
-                  </Text>
-                )}
-                <View style={s.wrap}>
-                  {years.map((year) => (
-                    <Button
-                      key={year}
-                      disabled={saving}
-                      icon={Book}
-                      text={year + l(" yıllığı", " yearbook")}
-                      press={() => generate(year)}
-                    />
-                  ))}
-                </View>
-              </View>
-            )}
-          </>
-        )
+      ) : create ? (
+        <Button
+          primary
+          icon={Plus}
+          text={l("Portfolyo Oluştur", "Create portfolio")}
+          press={create}
+        />
+      ) : null}
+      {(loading || saving) && (
+        <Loading
+          label={
+            saving
+              ? l("İşlem yapılıyor…", "Working…")
+              : l("Yükleniyor…", "Loading…")
+          }
+        />
       )}
-      {loading && <Loading label={l("Yükleniyor…", "Loading…")} />}
       {!loading &&
         !feed &&
         mine.map((p) => {
@@ -911,7 +824,6 @@ export function PortfolioLibrary({
                     await createBook(
                       p.title.slice(0, 108) + l(" · Kopya", " · Copy"),
                       p.settings,
-                      false,
                     );
                     refresh((n) => n + 1);
                   }}

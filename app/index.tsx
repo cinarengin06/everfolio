@@ -44,8 +44,11 @@ export default function Home() {
   const { t, i18n } = useTranslation();
   const { height, width, fontScale } = useWindowDimensions();
   const compact = height < 735 || width < 360 || fontScale > 1.15;
+  const [guest, isGuest] = useState(false);
   const [uid, setUid] = useState("");
   const [signed, setSigned] = useState<boolean | null>(client ? null : false);
+  const [familyMode, family] = useState(false);
+  const [pin, setPin] = useState("");
   const [email, setEmail] = useState("");
   const [code, setCode] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -86,11 +89,14 @@ export default function Home() {
       : Linking.addEventListener("url", (e) => void callback(e.url));
 
     const { data } = auth.onAuthStateChange((event, session) => {
+      isGuest(session?.user.app_metadata.family_guest === true);
       setUid(session?.user.id ?? "");
       setSigned(!!session);
       if (event === "SIGNED_OUT" || session) {
         setCode(undefined);
         setEmail("");
+        family(false);
+        setPin("");
         setError("");
       }
     });
@@ -126,7 +132,14 @@ export default function Home() {
     setError("");
     try {
       if (signed) await logout(client.auth);
-      else {
+      else if (familyMode) {
+        const { data, error } = await client.functions.invoke("family-login", {
+          body: { pin },
+        });
+        if (error || !data?.access_token) throw Error();
+        const result = await client.auth.setSession(data);
+        if (result.error) throw result.error;
+      } else {
         await authenticate(
           client.auth,
           email,
@@ -139,7 +152,7 @@ export default function Home() {
         }
       }
     } catch (e) {
-      setError(signInError(e));
+      setError(familyMode ? "familyCode" : signInError(e));
     } finally {
       setBusy(false);
     }
@@ -154,12 +167,21 @@ export default function Home() {
   const tr = i18n.language === "tr";
   if (signed && client)
     return (
-      <Family key={uid} db={client} uid={uid} exit={submit} authError={error} />
+      <Family
+        guest={guest}
+        key={uid}
+        db={client}
+        uid={uid}
+        exit={submit}
+        authError={error}
+      />
     );
   if (demo && signed === false) {
     function leave(start: boolean) {
       setError("");
       setFocusEmail(start);
+      family(false);
+      setPin("");
       if (start) {
         setCode(undefined);
         setExpired(false);
@@ -199,9 +221,24 @@ export default function Home() {
       </SafeAreaView>
     );
   if (!intro.seen && !expired)
-    return <Welcome demo={() => openDemo(true)} finish={intro.finish} />;
+    return (
+      <Welcome
+        join={() => {
+          family(true);
+          intro.finish();
+        }}
+        demo={() => openDemo(true)}
+        finish={intro.finish}
+      />
+    );
   const waiting = code !== undefined && !signed;
-  const label = code === undefined ? t("email") : t("code");
+  const label = familyMode
+    ? tr
+      ? "6 haneli aile kodu"
+      : "6-digit family code"
+    : code === undefined
+      ? t("email")
+      : t("code");
   return (
     <SafeAreaView style={s.page}>
       <ScrollView
@@ -226,8 +263,51 @@ export default function Home() {
             { textAlign: "center", fontSize: compact ? 22 : 26 },
           ]}
         >
-          {waiting ? t("code") : t(signed ? "home" : "title")}
+          {waiting ? t("code") : signed ? t("home") : "Everfolio"}
         </Text>
+        {!waiting && (
+          <View style={s.row}>
+            {[false, true].map((x) => (
+              <Pressable
+                key={String(x)}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: x === familyMode }}
+                disabled={busy}
+                onPress={() => {
+                  family(x);
+                  setError("");
+                  setPin("");
+                }}
+                style={{
+                  flex: 1,
+                  padding: 10,
+                  minHeight: 55,
+                  borderRadius: 14,
+                  justifyContent: "center",
+                  backgroundColor: x === familyMode ? tokens.coral : c.card,
+                }}
+              >
+                <Text
+                  style={[
+                    s.label,
+                    {
+                      textAlign: "center",
+                      color: x === familyMode ? tokens.navy : c.ink,
+                    },
+                  ]}
+                >
+                  {x
+                    ? tr
+                      ? "Aile koduyla giriş yap"
+                      : "Sign in with family code"
+                    : tr
+                      ? "E-posta ile giriş yap"
+                      : "Sign in with email"}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
         {!waiting && !compact && (
           <Journey height={Math.min(160, height * 0.17)} />
         )}
@@ -240,9 +320,13 @@ export default function Home() {
               { textAlign: "center", fontSize: 15, lineHeight: 21 },
             ]}
           >
-            {t(waiting ? "checkLink" : "body", {
-              email: email.trim(),
-            })}
+            {familyMode
+              ? tr
+                ? "Ailenden aldığın tek kullanımlık davet kodunu gir."
+                : "Enter your single-use family invitation code."
+              : t(waiting ? "checkLink" : "body", {
+                  email: email.trim(),
+                })}
           </Text>
         )}
         {expired && !signed && (
@@ -260,18 +344,28 @@ export default function Home() {
               accessibilityLabel={label}
               editable={!!client && !busy}
               style={s.input}
-              value={code ?? email}
+              value={familyMode ? pin : (code ?? email)}
               onChangeText={
-                code === undefined
-                  ? setEmail
-                  : (v) => setCode(v.replace(/\D/g, "").slice(0, 6))
+                familyMode
+                  ? (v) => setPin(v.replace(/\D/g, "").slice(0, 6))
+                  : code === undefined
+                    ? setEmail
+                    : (v) => setCode(v.replace(/\D/g, "").slice(0, 6))
               }
-              maxLength={waiting ? 6 : 254}
-              textContentType={waiting ? "oneTimeCode" : "emailAddress"}
+              maxLength={waiting || familyMode ? 6 : 254}
+              textContentType={
+                waiting || familyMode ? "oneTimeCode" : "emailAddress"
+              }
               autoCorrect={false}
               autoCapitalize="none"
-              keyboardType={code === undefined ? "email-address" : "number-pad"}
-              autoComplete={code === undefined ? "email" : "one-time-code"}
+              keyboardType={
+                !familyMode && code === undefined
+                  ? "email-address"
+                  : "number-pad"
+              }
+              autoComplete={
+                !familyMode && code === undefined ? "email" : "one-time-code"
+              }
               onSubmitEditing={submit}
             />
           </>
@@ -282,14 +376,21 @@ export default function Home() {
             accessibilityRole="alert"
             style={{ color: c.danger, fontFamily: "InterSemi" }}
           >
-            {t(error)}
+            {error === "familyCode"
+              ? tr
+                ? "Giriş yapılamadı. Kodun süresini kontrol et veya yeni bir kod iste."
+                : "Unable to join. Check the code or request a new one."
+              : t(error)}
           </Text>
         )}
         {signed !== null && (
           <Pressable
             accessibilityRole="button"
             disabled={
-              !client || busy || (waiting && !/^\d{6}$/.test(code ?? ""))
+              !client ||
+              busy ||
+              (familyMode && pin.length !== 6) ||
+              (waiting && !/^\d{6}$/.test(code ?? ""))
             }
             style={[
               signed
@@ -315,7 +416,15 @@ export default function Home() {
                 <Mail color={tokens.navy} size={19} />
               ))}
             <Text style={signed ? s.link : s.white}>
-              {busy ? "…" : t(signed ? "exit" : waiting ? "verify" : "send")}
+              {busy
+                ? tr
+                  ? "İşlem yapılıyor…"
+                  : "Working…"
+                : familyMode
+                  ? tr
+                    ? "Aileye katıl"
+                    : "Join family"
+                  : t(signed ? "exit" : waiting ? "verify" : "send")}
             </Text>
           </Pressable>
         )}
