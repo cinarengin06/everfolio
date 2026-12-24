@@ -15,6 +15,7 @@ import { fileExtensions } from "./Attachments";
 type Attachment = { uri: string; mime: string; name: string };
 
 export function ShareMemory({
+  direct = false,
   db,
   item,
   tr,
@@ -23,6 +24,7 @@ export function ShareMemory({
   cover,
   reportError,
 }: {
+  direct?: boolean;
   db: SupabaseClient<Database> | null;
   item: Moment;
   tr: boolean;
@@ -149,7 +151,7 @@ export function ShareMemory({
       setBusy(false);
     }
   }
-  if (db && item.status === "published")
+  if (!direct && db && item.status === "published")
     return (
       <BookMenu
         db={db}

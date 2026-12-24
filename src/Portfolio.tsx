@@ -231,6 +231,7 @@ export function Portfolio({
   const tab = !id ? 4 : page;
   const { s, c } = useDesign();
   const [removed, hide] = useState<string[]>([]);
+  const [heldId, holdId] = useState("");
   const [sheet, present] = useState("");
   const [localFiles, setLocalFiles] = useState<
     Record<string, { uri: string; name: string; mime: string }[]>
@@ -348,6 +349,13 @@ export function Portfolio({
     });
   }
 
+  const held = complete.find((x) => x.id === heldId);
+  function hold(x: Entry) {
+    if (demo) return;
+    setShareProblem(false);
+    holdId(x.id);
+    present("actions");
+  }
   const item = list.find((x) => x.id === focus);
   const rows = filterRows(list, query, category, year, grade);
 
@@ -357,6 +365,7 @@ export function Portfolio({
     return (
       <Collections
         placement={placement}
+        onHold={demo ? undefined : hold}
         onPhoto={(x) => {
           scope("");
           view(x);
@@ -538,6 +547,7 @@ export function Portfolio({
       <Pressable
         accessibilityRole="imagebutton"
         accessibilityLabel={x.title}
+        onLongPress={demo ? undefined : () => hold(x)}
         onPress={() => view(x)}
       >
         {content}
@@ -551,6 +561,7 @@ export function Portfolio({
       <Pressable
         key={x.id}
         accessibilityRole="button"
+        onLongPress={demo ? undefined : () => hold(x)}
         onPress={() => view(x)}
         style={({ pressed }) => [
           s.card,
@@ -1490,6 +1501,9 @@ export function Portfolio({
                             <Pressable
                               key={i}
                               accessibilityRole="button"
+                              onLongPress={
+                                demo ? undefined : () => hold(featured)
+                              }
                               onPress={() => view(featured)}
                             >
                               <PostImage
@@ -1503,6 +1517,9 @@ export function Portfolio({
                           <Pressable
                             accessibilityRole="button"
                             accessibilityLabel={featured.title}
+                            onLongPress={
+                              demo ? undefined : () => hold(featured)
+                            }
                             onPress={() => view(featured)}
                           >
                             {cover(featured, 210)}
@@ -1512,6 +1529,7 @@ export function Portfolio({
                       <View style={[s.row, { paddingTop: 9 }]}>
                         <Pressable
                           accessibilityRole="button"
+                          onLongPress={demo ? undefined : () => hold(featured)}
                           onPress={() => view(featured)}
                           style={{ flex: 1, gap: 3 }}
                         >
@@ -2093,6 +2111,7 @@ export function Portfolio({
                     )}
                     {layout !== "list" ? (
                       <Mosaic
+                        onHold={demo ? undefined : hold}
                         onPhoto={view}
                         key={id}
                         rows={rows}
@@ -2109,6 +2128,7 @@ export function Portfolio({
                             key={x.id}
                             accessibilityRole="button"
                             style={[s.card, s.row]}
+                            onLongPress={demo ? undefined : () => hold(x)}
                             onPress={() => view(x)}
                           >
                             {covers[x.id] ? (
@@ -2146,6 +2166,7 @@ export function Portfolio({
                           <Pressable
                             key={x.id}
                             accessibilityRole="button"
+                            onLongPress={demo ? undefined : () => hold(x)}
                             onPress={() => view(x)}
                             style={({ pressed }) => ({
                               width: "48%",
@@ -2330,6 +2351,54 @@ export function Portfolio({
           />
         )}
         <Sheet open={!!sheet} close={() => present("")}>
+          {sheet === "actions" && held && (
+            <>
+              <Text style={s.heading}>{held.title}</Text>
+              <EntryActions>
+                {writable && (owner || held.created_by === uid) && (
+                  <EntryAction
+                    icon={Trash2}
+                    danger
+                    label={l("Sil", "Delete")}
+                    run={() => {
+                      scope("");
+                      view(held);
+                      present("remove");
+                    }}
+                  />
+                )}
+                <ShareMemory
+                  direct
+                  key={held.id}
+                  videos={videos}
+                  db={db}
+                  item={held}
+                  tr={tr}
+                  local={localFiles[held.id]}
+                  cover={photos[held.id]}
+                  reportError={setShareProblem}
+                />
+                {writable && (
+                  <EntryAction
+                    icon={Pencil}
+                    tone={4}
+                    label={l("Düzenle", "Edit")}
+                    run={() => {
+                      present("");
+                      editing(held);
+                      setPage(2);
+                      top();
+                    }}
+                  />
+                )}
+              </EntryActions>
+              {shareProblem && (
+                <Text accessibilityRole="alert" style={{ color: c.danger }}>
+                  {l("Anı paylaşılamadı.", "Could not share memory.")}
+                </Text>
+              )}
+            </>
+          )}
           {sheet === "student" &&
             students.map((x) => (
               <Button

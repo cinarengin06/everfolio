@@ -24,6 +24,9 @@ async function send(url: string) {
     else await navigator.clipboard.writeText(url);
   } else await Share.share(Platform.OS === "ios" ? { url } : { message: url });
 }
+export function sharePublished(id: string) {
+  return send(base + "p/" + id);
+}
 export function PublicActions({
   children,
   db,

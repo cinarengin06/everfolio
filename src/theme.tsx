@@ -9,6 +9,7 @@ import {
 import { Appearance, Platform, useColorScheme } from "react-native";
 import * as SecureStore from "expo-secure-store";
 
+const defaultPalette = 5; // Çiçek Bahçesi
 const paletteKey = "everfolio.palette";
 const key = "everfolio.theme";
 export const modes = ["light", "dark", "system"] as const;
@@ -23,7 +24,7 @@ const Theme = createContext<{
   failed: boolean;
   choose: (value: Mode) => void;
 }>({
-  palette: 0,
+  palette: defaultPalette,
   setPalette: () => {},
   mode: "light",
   dark: false,
@@ -35,7 +36,7 @@ const Theme = createContext<{
 export const useTheme = () => useContext(Theme);
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [palette, select] = useState(0);
+  const [palette, select] = useState(defaultPalette);
   const [mode, setMode] = useState<Mode>("light");
   const [ready, setReady] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -55,9 +56,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
         )
           setMode(value);
         const index = Number(
-          Platform.OS === "web"
+          (Platform.OS === "web"
             ? localStorage.getItem(paletteKey)
-            : await SecureStore.getItemAsync(paletteKey),
+            : await SecureStore.getItemAsync(paletteKey)) ?? defaultPalette,
         );
         if (live && portfolioPalettes[index]) select(index);
       } catch {

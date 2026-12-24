@@ -1,3 +1,8 @@
+import { useRef, type ReactNode } from "react";
+import { Animated } from "react-native";
+import ChevronRight from "lucide-react-native/icons/chevron-right";
+import Trash2 from "lucide-react-native/icons/trash-2";
+import { sharePublished } from "./Distribution";
 import { MusicPicker } from "./MusicPicker";
 import { themeIcons } from "./ThemePicker";
 import { dateLocale } from "./languages";
@@ -60,6 +65,7 @@ export function PortfolioCard({
   meta,
   theme = 0,
   image,
+  onHold,
   onOpen,
   onPhoto,
 }: {
@@ -68,6 +74,7 @@ export function PortfolioCard({
   meta: string;
   theme?: number;
   image?: string | number;
+  onHold?: () => void;
   onOpen: () => void;
   onPhoto?: () => void;
 }) {
@@ -94,6 +101,7 @@ export function PortfolioCard({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={[title, byline, meta].filter(Boolean).join(", ")}
+      onLongPress={onHold}
       onPress={onOpen}
       style={({ pressed }) => ({ gap: 9, opacity: pressed ? 0.76 : 1 })}
     >
@@ -154,6 +162,7 @@ export function PortfolioCard({
             <Pressable
               accessibilityRole="imagebutton"
               accessibilityLabel={title}
+              onLongPress={onHold}
               onPress={onPhoto ?? onOpen}
               style={{ width: "41%", aspectRatio: 1.09 }}
             >
@@ -196,6 +205,88 @@ export function PortfolioCard({
   );
 }
 
+function ActionDrawer({
+  children,
+  expanded,
+  toggle,
+  title,
+}: {
+  children: ReactNode;
+  expanded: boolean;
+  toggle: () => void;
+  title: string;
+}) {
+  const { c, s } = useDesign();
+  const progress = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const animation = Animated.timing(progress, {
+      toValue: expanded ? 1 : 0,
+      duration: 185,
+      useNativeDriver: false,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [expanded, progress]);
+  return (
+    <View style={[s.row, { gap: 4 }]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded }}
+        accessibilityLabel={title + " · " + l("Diğer", "More")}
+        onPress={toggle}
+        style={{
+          height: 44,
+          width: 38,
+          borderRadius: 15,
+          alignItems: "center",
+          justifyContent: "center",
+          backgroundColor: expanded ? c.action : c.soft,
+        }}
+      >
+        <Animated.View
+          style={{
+            transform: [
+              {
+                rotate: progress.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: ["0deg", "180deg"],
+                }),
+              },
+            ],
+          }}
+        >
+          <ChevronRight color={expanded ? c.onAction : c.accent} size={21} />
+        </Animated.View>
+      </Pressable>
+      <View
+        style={{ flex: 1, overflow: "hidden", height: expanded ? 68 : 44 }}
+        pointerEvents={expanded ? "auto" : "none"}
+        accessibilityElementsHidden={!expanded}
+        importantForAccessibility={expanded ? "auto" : "no-hide-descendants"}
+      >
+        <Animated.View
+          style={{
+            width: progress.interpolate({
+              inputRange: [0, 1],
+              outputRange: ["0%", "100%"],
+            }),
+            overflow: "hidden",
+            opacity: progress,
+          }}
+        >
+          <ScrollView
+            horizontal
+            keyboardShouldPersistTaps="handled"
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ flexGrow: 1 }}
+          >
+            {children}
+          </ScrollView>
+        </Animated.View>
+      </View>
+    </View>
+  );
+}
 export function PortfolioLibrary({
   create,
 
@@ -244,6 +335,19 @@ export function PortfolioLibrary({
   const feed = section === "shared";
   const [mine, setMine] = useState<SavedPortfolio[]>([]);
   const [pages, setPages] = useState<PublishedPortfolio[]>([]);
+  const [drawer, expand] = useState("");
+  const [held, hold] = useState<{
+    id: string;
+    title: string;
+    published: boolean;
+  }>();
+  const [confirmDelete, confirm] = useState(false);
+  const target = mine.find((x) => x.id === held?.id);
+  const dismiss = () => {
+    hold(undefined);
+    confirm(false);
+  };
+  const pending = useRef(new Set<string>());
   const [votes, setVotes] = useState<Record<string, number>>({});
   const [scores, setScores] = useState<
     Record<string, { likes: number; dislikes: number }>
@@ -296,6 +400,7 @@ export function PortfolioLibrary({
   useEffect(() => {
     let active = true;
     wait(true);
+    expand("");
     setPages([]);
     setMine([]);
     fail(false);
@@ -517,6 +622,46 @@ export function PortfolioLibrary({
     s.row,
     { borderTopWidth: 1, borderTopColor: c.line, paddingTop: 6, gap: 4 },
   ];
+  async function vote(id: string, value: number) {
+    if (!db || !uid || pending.current.has(id)) return;
+    pending.current.add(id);
+    const previous = votes[id] ?? 0,
+      next = previous === value ? 0 : value;
+    const before = scores[id] ?? { likes: 0, dislikes: 0 };
+    const delta = (n: number) => Number(next === n) - Number(previous === n);
+    fail(false);
+    setVotes((old) => ({ ...old, [id]: next }));
+    setScores((old) => ({
+      ...old,
+      [id]: {
+        likes: Math.max(0, Number(before.likes) + delta(1)),
+        dislikes: Math.max(0, Number(before.dislikes) + delta(-1)),
+      },
+    }));
+    try {
+      const table = db.from("portfolio_votes");
+      if (!next)
+        await table
+          .delete()
+          .eq("portfolio_id", id)
+          .eq("voter_id", uid)
+          .throwOnError();
+      else if (previous)
+        await table
+          .update({ value: next })
+          .eq("portfolio_id", id)
+          .eq("voter_id", uid)
+          .throwOnError();
+      else await table.insert({ portfolio_id: id, value: next }).throwOnError();
+    } catch {
+      setVotes((old) => ({ ...old, [id]: previous }));
+      setScores((old) => ({ ...old, [id]: before }));
+      fail(true);
+      return;
+    } finally {
+      pending.current.delete(id);
+    }
+  }
   function reactions(p: PublishedPortfolio) {
     if (!db) return null;
     return ([1, -1] as const).map((value) => {
@@ -542,27 +687,7 @@ export function PortfolioLibrary({
               backgroundColor: active || pressed ? color + "20" : "transparent",
             },
           ]}
-          onPress={() =>
-            void update(async () => {
-              const table = db.from("portfolio_votes");
-              if (votes[p.id] === value)
-                await table
-                  .delete()
-                  .eq("portfolio_id", p.id)
-                  .eq("voter_id", uid)
-                  .throwOnError();
-              else if (votes[p.id])
-                await table
-                  .update({ value })
-                  .eq("portfolio_id", p.id)
-                  .eq("voter_id", uid)
-                  .throwOnError();
-              else
-                await table
-                  .insert({ portfolio_id: p.id, value })
-                  .throwOnError();
-            })
-          }
+          onPress={() => void vote(p.id, value)}
         >
           <Icon size={19} color={color} fill={active ? color : "none"} />
           <Text style={s.label}>{count}</Text>
@@ -578,6 +703,7 @@ export function PortfolioLibrary({
         selectSection={(next) => {
           choose(undefined);
           notify("");
+          expand("");
           setDraft(undefined);
           setRemoving(undefined);
           selectSection(next);
@@ -594,6 +720,85 @@ export function PortfolioLibrary({
   return (
     <View style={s.stack}>
       {tabs}
+      <Sheet open={!!held} close={dismiss}>
+        {held && (
+          <>
+            <Text style={s.heading}>{held.title}</Text>
+            {confirmDelete && target && create ? (
+              <>
+                <Text style={s.label}>
+                  {l("Portfolyo silinsin mi?", "Delete portfolio?")}
+                </Text>
+                <Text style={s.body}>
+                  {l(
+                    "Portfolyo, yayını ve paylaşım bağlantıları silinir. Anıların ve dosyaların Eklediklerim’de kalır.",
+                    "The portfolio and its shares will be deleted. All memories and files remain in My Entries.",
+                  )}
+                </Text>
+                <Button
+                  disabled={saving}
+                  text={l("Portfolyoyu sil", "Delete portfolio")}
+                  press={() => {
+                    dismiss();
+                    void update(async () => {
+                      if (db && uid)
+                        await db
+                          .from("portfolios")
+                          .delete()
+                          .eq("id", target.id)
+                          .select("id")
+                          .single()
+                          .throwOnError();
+                      else localChange(target, true);
+                    });
+                  }}
+                />
+                <Button text={l("Vazgeç", "Cancel")} press={dismiss} />
+              </>
+            ) : (
+              <EntryActions>
+                {!!target && !!create && (
+                  <EntryAction
+                    danger
+                    icon={Trash2}
+                    label={l("Sil", "Delete")}
+                    run={() => confirm(true)}
+                  />
+                )}
+                <EntryAction
+                  icon={Share}
+                  tone={5}
+                  label={l("Paylaş", "Share")}
+                  run={() => {
+                    if (held.published) {
+                      void sharePublished(held.id)
+                        .then(dismiss)
+                        .catch(() => {
+                          dismiss();
+                          fail(true);
+                        });
+                    } else if (target) {
+                      dismiss();
+                      open(target, "export");
+                    }
+                  }}
+                />
+                {!!target && !!create && (
+                  <EntryAction
+                    icon={Pencil}
+                    tone={4}
+                    label={l("Düzenle", "Edit")}
+                    run={() => {
+                      dismiss();
+                      open(target, "edit");
+                    }}
+                  />
+                )}
+              </EntryActions>
+            )}
+          </>
+        )}
+      </Sheet>
       {publicOnly && (
         <Text style={s.meta}>
           {l("Oy vermek için giriş yapın.", "Sign in to vote.")}
@@ -708,6 +913,102 @@ export function PortfolioLibrary({
               ];
             })
             .join("\n\n");
+          const actions = (
+            <EntryActions>
+              <EntryAction
+                icon={Eye}
+                tone={0}
+                label={l("Görüntüle", "View")}
+                run={() => open(p)}
+              />
+              {!!uid && db && !page && (
+                <EntryAction
+                  icon={Globe}
+                  tone={3}
+                  label={l("Yayınla", "Publish")}
+                  disabled={saving}
+                  hint={l("Herkese açık yap", "Make public")}
+                  run={() => {
+                    choose(undefined);
+                    notify("");
+                    setPublishError("");
+                    setPublishedId("");
+                    writeByline(profileLine);
+                    setDraft({
+                      id: p.id,
+                      title: p.title,
+                      description: excerpts.slice(0, 4000),
+                      gallery: [],
+                    });
+                  }}
+                />
+              )}
+              {!!uid && db && page && (
+                <>
+                  <EntryAction
+                    icon={Globe}
+                    tone={3}
+                    label={l("Yayın", "Public")}
+                    hint={l("Yayını düzenle", "Edit publication")}
+                    disabled={saving}
+                    run={() => {
+                      choose(undefined);
+                      notify("");
+                      setPublishError("");
+                      setPublishedId("");
+                      void viewPublication(page, true);
+                    }}
+                  />
+                  <EntryAction
+                    icon={EyeOff}
+                    tone={1}
+                    label={l("Gizle", "Hide")}
+                    hint={l("Yayını kaldır", "Unpublish")}
+                    disabled={saving}
+                    run={() => setRemoving(p.id)}
+                  />
+                </>
+              )}
+              <EntryAction
+                icon={Share}
+                tone={5}
+                label={l("Dışa aktar", "Export")}
+                run={() => open(p, "export")}
+              />
+              <EntryAction
+                icon={Pencil}
+                tone={4}
+                label={l("Düzenle", "Edit")}
+                run={() => open(p, "edit")}
+              />
+              <BookMenu
+                videos={videos}
+                db={uid ? db : null}
+                book={p}
+                moments={moments}
+                tr={tr}
+                copy={async () => {
+                  await createBook(
+                    p.title.slice(0, 108) + l(" · Kopya", " · Copy"),
+                    p.settings,
+                  );
+                  refresh((n) => n + 1);
+                }}
+                remove={async () => {
+                  if (db && uid)
+                    await db
+                      .from("portfolios")
+                      .delete()
+                      .eq("id", p.id)
+                      .select("id")
+                      .single()
+                      .throwOnError();
+                  else localChange(p, true);
+                  refresh((n) => n + 1);
+                }}
+              />
+            </EntryActions>
+          );
           return (
             <View
               style={{
@@ -730,6 +1031,9 @@ export function PortfolioLibrary({
                 </Text>
               )}
               <PortfolioCard
+                onHold={() =>
+                  hold({ id: p.id, title: p.title, published: !!page })
+                }
                 title={p.title}
                 description={page?.description || excerpts}
                 theme={p.settings.theme}
@@ -747,100 +1051,17 @@ export function PortfolioLibrary({
                 ].join(" · ")}
                 onOpen={() => open(p)}
               />
-              <EntryActions>
-                <EntryAction
-                  icon={Eye}
-                  tone={0}
-                  label={l("Görüntüle", "View")}
-                  run={() => open(p)}
-                />
-                {!!uid && db && !page && (
-                  <EntryAction
-                    icon={Globe}
-                    tone={3}
-                    label={l("Yayınla", "Publish")}
-                    disabled={saving}
-                    hint={l("Herkese açık yap", "Make public")}
-                    run={() => {
-                      choose(undefined);
-                      notify("");
-                      setPublishError("");
-                      setPublishedId("");
-                      writeByline(profileLine);
-                      setDraft({
-                        id: p.id,
-                        title: p.title,
-                        description: excerpts.slice(0, 4000),
-                        gallery: [],
-                      });
-                    }}
-                  />
-                )}
-                {!!uid && db && page && (
-                  <>
-                    <EntryAction
-                      icon={Globe}
-                      tone={3}
-                      label={l("Yayın", "Public")}
-                      hint={l("Yayını düzenle", "Edit publication")}
-                      disabled={saving}
-                      run={() => {
-                        choose(undefined);
-                        notify("");
-                        setPublishError("");
-                        setPublishedId("");
-                        void viewPublication(page, true);
-                      }}
-                    />
-                    <EntryAction
-                      icon={EyeOff}
-                      tone={1}
-                      label={l("Gizle", "Hide")}
-                      hint={l("Yayını kaldır", "Unpublish")}
-                      disabled={saving}
-                      run={() => setRemoving(p.id)}
-                    />
-                  </>
-                )}
-                <EntryAction
-                  icon={Share}
-                  tone={5}
-                  label={l("Dışa aktar", "Export")}
-                  run={() => open(p, "export")}
-                />
-                <EntryAction
-                  icon={Pencil}
-                  tone={4}
-                  label={l("Düzenle", "Edit")}
-                  run={() => open(p, "edit")}
-                />
-                <BookMenu
-                  videos={videos}
-                  db={uid ? db : null}
-                  book={p}
-                  moments={moments}
-                  tr={tr}
-                  copy={async () => {
-                    await createBook(
-                      p.title.slice(0, 108) + l(" · Kopya", " · Copy"),
-                      p.settings,
-                    );
-                    refresh((n) => n + 1);
-                  }}
-                  remove={async () => {
-                    if (db && uid)
-                      await db
-                        .from("portfolios")
-                        .delete()
-                        .eq("id", p.id)
-                        .select("id")
-                        .single()
-                        .throwOnError();
-                    else localChange(p, true);
-                    refresh((n) => n + 1);
-                  }}
-                />
-              </EntryActions>
+              {mine.length === 1 ? (
+                actions
+              ) : (
+                <ActionDrawer
+                  title={p.title}
+                  expanded={drawer === p.id}
+                  toggle={() => expand(drawer === p.id ? "" : p.id)}
+                >
+                  {actions}
+                </ActionDrawer>
+              )}
               {!!uid && db && page && (
                 <View style={footer}>{reactions(page)}</View>
               )}
@@ -1219,6 +1440,7 @@ export function PortfolioLibrary({
                 ),
               ].join(" · ")}
 
+              onHold={() => hold({ id: p.id, title: p.title, published: true })}
               onOpen={() => void viewPublication(p)}
             />
             <PublicActions db={db} uid={uid} id={p.id} tr={tr}>

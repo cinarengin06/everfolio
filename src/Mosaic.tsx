@@ -7,6 +7,7 @@ import type { Entry } from "./timeline";
 import { Cover } from "./Media";
 import Play from "lucide-react-native/icons/play";
 export function Mosaic({
+  onHold,
   onPhoto,
   mode,
   rows,
@@ -20,6 +21,7 @@ export function Mosaic({
   covers: Record<string, string | number>;
   videos: Record<string, string[]>;
   tr: boolean;
+  onHold?: (x: Entry) => void;
   onPhoto: (x: Entry) => void;
   view: (x: Entry) => void;
 }) {
@@ -81,6 +83,11 @@ export function Mosaic({
                       key={x.id}
                       accessibilityRole="button"
                       accessibilityLabel={x.title}
+                      onLongPress={
+                        onHold && (!preview || items.length === 1)
+                          ? () => onHold(x)
+                          : undefined
+                      }
                       onPress={() => (preview ? set(mode + key) : onPhoto(x))}
                       style={{
                         width: preview
@@ -149,6 +156,7 @@ export function Mosaic({
                           accessibilityLabel={
                             l("Anıyı aç: ", "Open memory: ") + x.title
                           }
+                          onLongPress={onHold ? () => onHold(x) : undefined}
                           onPress={() => view(x)}
                           style={{
                             position: "absolute",
