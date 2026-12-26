@@ -181,6 +181,8 @@ export function PortfolioLibrary({
   tr,
   open,
   moments,
+  publishTarget,
+  onPublishTargetHandled,
 }: {
   create?: () => void;
 
@@ -197,8 +199,10 @@ export function PortfolioLibrary({
   studentId: string;
   uid: string;
   tr: boolean;
-  open: (portfolio: SavedPortfolio, action?: "edit" | "export") => void;
+  open: (portfolio: SavedPortfolio, action?: "edit" | "export", published?: boolean) => void;
   moments: Moment[];
+  publishTarget?: SavedPortfolio;
+  onPublishTargetHandled?: () => void;
 }) {
   const { s, c } = useDesign();
   const [reading, read] = useState<PublishedPortfolio>();
@@ -709,6 +713,34 @@ export function PortfolioLibrary({
       })
       .join("\n\n");
   }
+  useEffect(() => {
+    if (!publishTarget) return;
+    const target = publishTarget;
+    if (!db || !uid) {
+      onPublishTargetHandled?.();
+      return;
+    }
+    choose(undefined);
+    notify("");
+    setPublishError("");
+    setPublishedId("");
+    const publishedPage = pages.find((page) => page.id === target.id);
+    if (publishedPage) {
+      void viewPublication(publishedPage, true).finally(() =>
+        onPublishTargetHandled?.(),
+      );
+    } else {
+      writeByline(profileLine);
+      setDraft({
+        id: target.id,
+        title: target.title,
+        description: excerptFor(target).slice(0, 4000),
+        gallery: [],
+      });
+      onPublishTargetHandled?.();
+    }
+  }, [publishTarget, db, uid, pages, profileLine, onPublishTargetHandled]);
+
   function extraActions(p: SavedPortfolio) {
     const page = pages.find((x) => x.id === p.id);
     const excerpts = excerptFor(p);
@@ -1035,7 +1067,7 @@ export function PortfolioLibrary({
                     page ? l("Herkese açık", "Public") : l("Özel", "Private"),
                   ].join(" · ")}
                   favorite={favoriteAction(p.id)}
-                  onOpen={() => open(p)}
+                  onOpen={() => open(p, undefined, !!page)}
                 />
                 {!!uid && db && page && (
                   <View style={footer}>{reactions(page)}</View>
