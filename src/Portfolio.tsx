@@ -1134,8 +1134,8 @@ export function Portfolio({
                         <Text style={{ color: "#4D5665", fontSize: 15, lineHeight: 22 }}>
                           {l(
                             pendingDelete
-                              ? pendingDelete.display_name + " profiline ait eklenen tüm anılar, fotoğraflar, videolar, belgeler ve portfolyolar kalıcı olarak silinecektir. Bu işlem geri alınamaz.",
-                            "All memories, photos, videos, documents and portfolios added to this child's profile will be permanently deleted. This cannot be undone."
+                              ? pendingDelete.display_name + " profiline ait eklenen tüm anılar, fotoğraflar, videolar, belgeler ve portfolyolar kalıcı olarak silinecektir. Bu işlem geri alınamaz."
+                              : "All memories, photos, videos, documents and portfolios added to this child's profile will be permanently deleted. This cannot be undone."
                           )}
                         </Text>
                       </View>
