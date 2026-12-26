@@ -1694,7 +1694,6 @@ export function Portfolio({
                           })}
                       </View>
                     )}
-                    {shortcuts}
                   </>
                 ) : (
                   <>
@@ -1719,6 +1718,7 @@ export function Portfolio({
                     </Pressable>
                   </>
                 )}
+                {shortcuts}
                 {!db && (
                   <Text style={s.meta}>
                     {l(
