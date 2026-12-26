@@ -1,3 +1,4 @@
+import { Cinema, CinemaImage, cinemaCell, cinemaGrid } from "./Cinema";
 import Heart from "lucide-react-native/icons/heart";
 import {
   readPortfolioFavorites,
@@ -48,7 +49,7 @@ import Album from "lucide-react-native/icons/book-open";
 import { tones, Button, Field, useDesign, Loading, Sheet } from "./design";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AlbumArt } from "./AlbumArt";
-import { Cover, StoryPhoto } from "./Media";
+import { StoryPhoto } from "./Media";
 import { portfolioPalettes } from "./exportHtml";
 import { useEffect, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -76,7 +77,6 @@ export function PortfolioCard({
   image,
   onHold,
   onOpen,
-  onPhoto,
   favorite,
 }: {
   title: string;
@@ -86,142 +86,68 @@ export function PortfolioCard({
   image?: string | number;
   onHold?: () => void;
   onOpen: () => void;
-  onPhoto?: () => void;
   favorite?: ReactNode;
 }) {
-  const { s, c } = useDesign();
   const { byline, text } = publicText(description);
-  const topic = title.toLocaleLowerCase("tr");
-  const tile = /stem|robot|bilim|kodlama|science|teknoloji/.test(topic)
-    ? 1
-    : /spor|başarı|madalya|ödül|yarış|sport|award|swim/.test(topic)
-      ? 2
-      : theme === 1
-        ? 1
-        : 3;
-  const warm = tile === 2 || (tile === 3 && theme === 2);
-  const custom = theme > 2 ? portfolioPalettes[theme] : undefined;
-  const Motif = custom
-    ? themeIcons[theme]
-    : tile === 1
+  const Motif =
+    themeIcons[theme] ??
+    (/robot|stem/i.test(title)
       ? Orbit
-      : tile === 2
+      : /spor|sport/i.test(title)
         ? Medal
-        : Album;
+        : Album);
   return (
-    <View style={{ position: "relative" }}>
+    <View>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={[title, byline, meta].filter(Boolean).join(", ")}
+        accessibilityLabel={[title, byline, meta, text]
+          .filter(Boolean)
+          .join(", ")}
         onLongPress={onHold}
         onPress={onOpen}
-        style={({ pressed }) => ({ gap: 9, opacity: pressed ? 0.76 : 1 })}
+        style={({ pressed }) => ({
+          opacity: pressed ? 0.76 : 1,
+          width: "100%",
+          aspectRatio: 0.73,
+          maxHeight: 340,
+          minHeight: 208,
+          overflow: "hidden",
+          borderRadius: 11,
+          backgroundColor: portfolioPalettes[theme]?.ink ?? "#273330",
+          justifyContent: "flex-end",
+          padding: 12,
+          gap: 5,
+        })}
       >
-        <View
+        <CinemaImage image={image} />
+        {image == null && <Motif size={36} color="#C8ED9B" />}
+        <Text
+          numberOfLines={3}
+          adjustsFontSizeToFit
+          minimumFontScale={0.8}
           style={{
-            borderRadius: 8,
-            boxShadow: c.isLight
-              ? "0 3px 7px rgba(15,28,48,0.15)"
-              : "0 5px 9px rgba(15,28,48,0.21)",
+            fontSize: 18,
+            fontWeight: "800",
+            letterSpacing: -0.4,
+            color: "#fff",
           }}
         >
-          <View
-            style={{
-              overflow: "hidden",
-              borderRadius: 8,
-              minHeight: 164,
-              backgroundColor: custom
-                ? custom.ink
-                : warm
-                  ? "#A14931"
-                  : "#102A48",
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 12,
-              paddingLeft: 30,
-              paddingRight: 16,
-              paddingVertical: 18,
-            }}
-          >
-            <Image
-              accessible={false}
-              source={require("../assets/brand/linen.png")}
-              resizeMode="stretch"
-              style={{
-                position: "absolute",
-                opacity: custom?.ink ? 0.13 : 1,
-                top: warm ? "-100%" : 0,
-                left: 0,
-                width: "100%",
-                height: "200%",
-              }}
-            />
-            <View style={{ flex: 1, gap: 8 }}>
-              <Text
-                numberOfLines={3}
-                adjustsFontSizeToFit
-                minimumFontScale={0.74}
-                style={[s.heading, { color: "#FFF2D7", fontSize: 24 }]}
-              >
-                {title}
-              </Text>
-              <Text style={[s.meta, { color: "#FFF8E9", fontSize: 13 }]}>
-                {meta}
-              </Text>
-              <Motif
-                size={27}
-                color={custom?.cover ?? "#FFDC97"}
-                strokeWidth={1.3}
-              />
-            </View>
-            {image != null && (
-              <Pressable
-                accessibilityRole="imagebutton"
-                accessibilityLabel={title}
-                onLongPress={onHold}
-                onPress={onPhoto ?? onOpen}
-                style={{ width: "41%", aspectRatio: 1.09 }}
-              >
-                <ThumbnailImage
-                  accessibilityLabel={title}
-                  source={typeof image === "string" ? { uri: image } : image}
-                  resizeMode="cover"
-                  style={{
-                    width: "100%",
-                    height: "100%",
-                    borderWidth: 1,
-                    borderColor: "#F6D9A4AA",
-                    borderRadius: 3,
-                  }}
-                />
-              </Pressable>
-            )}
-          </View>
-        </View>
+          {title}
+        </Text>
         {!!byline && (
-          <Text style={[s.label, { paddingHorizontal: 6 }]}>{byline}</Text>
-        )}
-        {!!text.trim() && (
           <Text
-            style={[
-              s.body,
-              {
-                fontSize: 14,
-                lineHeight: 20,
-                color: c.sub,
-                paddingHorizontal: 6,
-              },
-            ]}
             numberOfLines={2}
+            style={{ fontSize: 12, color: "#C8ED9B", fontWeight: "600" }}
           >
-            {text.trim()}
+            {byline}
           </Text>
         )}
+        <Text numberOfLines={2} style={{ fontSize: 11, color: "#eee" }}>
+          {meta}
+        </Text>
       </Pressable>
       {favorite && (
-        <View style={{ position: "absolute", top: 10, end: 10 }}>
-          {favorite}
-        </View>
+        <View style={{ position: "absolute", top: 6, end: 6 }}>{favorite}</View>
       )}
     </View>
   );
@@ -369,6 +295,7 @@ export function PortfolioLibrary({
   const { s, c } = useDesign();
   const [reading, read] = useState<PublishedPortfolio>();
   const close = () => read(undefined);
+  const reader = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const slides = reading?.gallery?.map(jpeg) ?? [];
   const edgeBack = useEdgeBack(!!reading, close);
   const section = publicOnly ? "shared" : selectedSection;
@@ -777,7 +704,8 @@ export function PortfolioLibrary({
             s.row,
             {
               minHeight: 44,
-              paddingHorizontal: 12,
+              paddingHorizontal: 3,
+              gap: 3,
               borderRadius: 22,
               backgroundColor: active || pressed ? color + "20" : "transparent",
             },
@@ -827,7 +755,7 @@ export function PortfolioLibrary({
           borderRadius: 22,
           alignItems: "center",
           justifyContent: "center",
-          backgroundColor: c.card,
+          backgroundColor: "#FFFFFFED",
           opacity: pressed ? 0.75 : 1,
         })}
         disabled={togglingFavorite}
@@ -849,12 +777,40 @@ export function PortfolioLibrary({
             .finally(() => setTogglingFavorite(false));
         }}
       >
-        <Heart size={21} color={c.accent} fill={selected ? c.accent : "none"} />
+        <Heart
+          size={21}
+          color={selected ? "#D8414D" : "#24332E"}
+          fill={selected ? "#D8414D" : "none"}
+        />
       </Pressable>
     );
   }
   return (
     <View style={s.stack}>
+      {!publicOnly && (
+        <View style={s.between}>
+          <Text style={[s.title, { flex: 1 }]}>
+            {l("Portfolyolarım", "Portfolios")}
+          </Text>
+          {create && !feed && !viewingFavorites && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={l("Portfolyo Oluştur", "Create portfolio")}
+              onPress={create}
+              style={{
+                width: 44,
+                height: 44,
+                borderRadius: 22,
+                alignItems: "center",
+                justifyContent: "center",
+                backgroundColor: c.soft,
+              }}
+            >
+              <Plus size={23} color={c.accent} />
+            </Pressable>
+          )}
+        </View>
+      )}
       {tabs}
       <Sheet open={!!held} close={dismiss}>
         {held && (
@@ -1009,13 +965,6 @@ export function PortfolioLibrary({
             )}
           </View>
         </View>
-      ) : create && !viewingFavorites ? (
-        <Button
-          primary
-          icon={Plus}
-          text={l("Portfolyo Oluştur", "Create portfolio")}
-          press={create}
-        />
       ) : null}
       {(loading || saving) && (
         <Loading
@@ -1026,610 +975,621 @@ export function PortfolioLibrary({
           }
         />
       )}
-      {!loading &&
-        !feed &&
-        listedMine.map((p) => {
-          const page = pages.find((x) => x.id === p.id);
-          const excerpts = p.settings.ids
-            .flatMap((id) => {
-              const m = moments.find(
-                (x) => x.id === id && x.status === "published",
-              );
-              if (!m) return [];
-              const edit = p.settings.edits[id];
-              return [
-                [
-                  edit?.title ?? m.title,
-                  m.event_date,
-                  edit?.description ?? m.description,
-                  m.tags.map((t) => "#" + t).join(" "),
-                ]
-                  .filter(Boolean)
-                  .join("\n"),
-              ];
-            })
-            .join("\n\n");
-          const actions = (
-            <EntryActions>
-              <EntryAction
-                icon={Eye}
-                tone={0}
-                label={l("Görüntüle", "View")}
-                run={() => open(p)}
-              />
-              {!!uid && db && !page && (
+      <View style={cinemaGrid}>
+        {!loading &&
+          !feed &&
+          listedMine.map((p) => {
+            const page = pages.find((x) => x.id === p.id);
+            const excerpts = p.settings.ids
+              .flatMap((id) => {
+                const m = moments.find(
+                  (x) => x.id === id && x.status === "published",
+                );
+                if (!m) return [];
+                const edit = p.settings.edits[id];
+                return [
+                  [
+                    edit?.title ?? m.title,
+                    m.event_date,
+                    edit?.description ?? m.description,
+                    m.tags.map((t) => "#" + t).join(" "),
+                  ]
+                    .filter(Boolean)
+                    .join("\n"),
+                ];
+              })
+              .join("\n\n");
+            const actions = (
+              <EntryActions>
                 <EntryAction
-                  icon={Globe}
-                  tone={3}
-                  label={l("Yayınla", "Publish")}
-                  disabled={saving}
-                  hint={l("Herkese açık yap", "Make public")}
-                  run={() => {
-                    choose(undefined);
-                    notify("");
-                    setPublishError("");
-                    setPublishedId("");
-                    writeByline(profileLine);
-                    setDraft({
-                      id: p.id,
-                      title: p.title,
-                      description: excerpts.slice(0, 4000),
-                      gallery: [],
-                    });
-                  }}
+                  icon={Eye}
+                  tone={0}
+                  label={l("Görüntüle", "View")}
+                  run={() => open(p)}
                 />
-              )}
-              {!!uid && db && page && (
-                <>
+                {!!uid && db && !page && (
                   <EntryAction
                     icon={Globe}
                     tone={3}
-                    label={l("Yayın", "Public")}
-                    hint={l("Yayını düzenle", "Edit publication")}
+                    label={l("Yayınla", "Publish")}
                     disabled={saving}
+                    hint={l("Herkese açık yap", "Make public")}
                     run={() => {
                       choose(undefined);
                       notify("");
                       setPublishError("");
                       setPublishedId("");
-                      void viewPublication(page, true);
+                      writeByline(profileLine);
+                      setDraft({
+                        id: p.id,
+                        title: p.title,
+                        description: excerpts.slice(0, 4000),
+                        gallery: [],
+                      });
                     }}
                   />
-                  <EntryAction
-                    icon={EyeOff}
-                    tone={1}
-                    label={l("Gizle", "Hide")}
-                    hint={l("Yayını kaldır", "Unpublish")}
-                    disabled={saving}
-                    run={() => setRemoving(p.id)}
-                  />
-                </>
-              )}
-              <EntryAction
-                icon={Share}
-                tone={5}
-                label={l("Dışa aktar", "Export")}
-                run={() => open(p, "export")}
-              />
-              <EntryAction
-                icon={Pencil}
-                tone={4}
-                label={l("Düzenle", "Edit")}
-                run={() => open(p, "edit")}
-              />
-              <BookMenu
-                videos={videos}
-                db={uid ? db : null}
-                book={p}
-                moments={moments}
-                tr={tr}
-                copy={async () => {
-                  await createBook(
-                    p.title.slice(0, 108) + l(" · Kopya", " · Copy"),
-                    p.settings,
-                  );
-                  refresh((n) => n + 1);
-                }}
-                remove={async () => {
-                  if (db && uid)
-                    await db
-                      .from("portfolios")
-                      .delete()
-                      .eq("id", p.id)
-                      .select("id")
-                      .single()
-                      .throwOnError();
-                  else localChange(p, true);
-                  refresh((n) => n + 1);
-                }}
-              />
-            </EntryActions>
-          );
-          return (
-            <View
-              style={{
-                gap: 6,
-                borderBottomColor: c.line,
-                borderBottomWidth: 1,
-                paddingBottom: 8,
-              }}
-              key={p.id}
-            >
-              {page && publishedId === p.id && (
-                <Text
-                  accessibilityRole="alert"
-                  style={[s.label, { color: c.accent, padding: 8 }]}
-                >
-                  {l(
-                    "Yayınlandı · Herkese Açık sekmesinde görebilirsin.",
-                    "Published · View it under Public.",
-                  )}
-                </Text>
-              )}
-              <PortfolioCard
-                onHold={() =>
-                  hold({ id: p.id, title: p.title, published: !!page })
-                }
-                title={p.title}
-                description={page?.description || excerpts}
-                theme={p.settings.theme}
-                image={
-                  p.settings.photos
-                    ? p.settings.ids.map((id) => covers[id]).find(Boolean)
-                    : undefined
-                }
-                meta={[
-                  p.settings.ids.length + " " + l("anı", "entries"),
-                  ...(p.settings.ids.some((id) => videos[id]?.length)
-                    ? ["▶ Video"]
-                    : []),
-                  page ? l("Herkese açık", "Public") : l("Özel", "Private"),
-                ].join(" · ")}
-                favorite={favoriteAction(p.id)}
-                onOpen={() => open(p)}
-              />
-              {mine.length === 1 ? (
-                actions
-              ) : (
-                <ActionDrawer
-                  title={p.title}
-                  expanded={drawer === p.id}
-                  toggle={() => expand(drawer === p.id ? "" : p.id)}
-                >
-                  {actions}
-                </ActionDrawer>
-              )}
-              {!!uid && db && page && (
-                <View style={footer}>{reactions(page)}</View>
-              )}
-              {db && page && removing === p.id && (
-                <View style={s.stack}>
-                  <Text style={s.body}>
-                    {l(
-                      "Yayın ve aldığı oylar kaldırılsın mı? Portfolyon sende kalacak.",
-                      "Remove the publication and its votes? Your portfolio will remain private.",
-                    )}
-                  </Text>
-                  <View style={s.wrap}>
-                    <Button
+                )}
+                {!!uid && db && page && (
+                  <>
+                    <EntryAction
+                      icon={Globe}
+                      tone={3}
+                      label={l("Yayın", "Public")}
+                      hint={l("Yayını düzenle", "Edit publication")}
                       disabled={saving}
-                      icon={X}
-                      text={l("İptal", "Cancel")}
-                      press={() => setRemoving(undefined)}
+                      run={() => {
+                        choose(undefined);
+                        notify("");
+                        setPublishError("");
+                        setPublishedId("");
+                        void viewPublication(page, true);
+                      }}
                     />
-                    <Button
-                      disabled={saving}
+                    <EntryAction
                       icon={EyeOff}
-                      text={l("Yayını kaldır", "Unpublish")}
-                      press={() =>
-                        void update(async () => {
-                          await db
-                            .from("published_portfolios")
-                            .delete()
-                            .eq("id", p.id)
-                            .throwOnError();
-                          setRemoving(undefined);
-                        })
-                      }
+                      tone={1}
+                      label={l("Gizle", "Hide")}
+                      hint={l("Yayını kaldır", "Unpublish")}
+                      disabled={saving}
+                      run={() => setRemoving(p.id)}
                     />
-                  </View>
-                </View>
-              )}
-              {db && draft?.id === p.id && (
-                <Sheet open close={closePublication}>
-                  <Text style={s.heading}>
-                    {page
-                      ? l("Yayını düzenle", "Edit publication")
-                      : l("Portfolyoyu yayınla", "Publish portfolio")}
-                  </Text>
-
-                  <Text style={s.body}>
+                  </>
+                )}
+                <EntryAction
+                  icon={Share}
+                  tone={5}
+                  label={l("Dışa aktar", "Export")}
+                  run={() => open(p, "export")}
+                />
+                <EntryAction
+                  icon={Pencil}
+                  tone={4}
+                  label={l("Düzenle", "Edit")}
+                  run={() => open(p, "edit")}
+                />
+                <BookMenu
+                  videos={videos}
+                  db={uid ? db : null}
+                  book={p}
+                  moments={moments}
+                  tr={tr}
+                  copy={async () => {
+                    await createBook(
+                      p.title.slice(0, 108) + l(" · Kopya", " · Copy"),
+                      p.settings,
+                    );
+                    refresh((n) => n + 1);
+                  }}
+                  remove={async () => {
+                    if (db && uid)
+                      await db
+                        .from("portfolios")
+                        .delete()
+                        .eq("id", p.id)
+                        .select("id")
+                        .single()
+                        .throwOnError();
+                    else localChange(p, true);
+                    refresh((n) => n + 1);
+                  }}
+                />
+              </EntryActions>
+            );
+            return (
+              <View
+                style={[
+                  cinemaCell,
+                  (drawer === p.id ||
+                    removing === p.id ||
+                    mine.length === 1) && { width: "100%" },
+                ]}
+                key={p.id}
+              >
+                {page && publishedId === p.id && (
+                  <Text
+                    accessibilityRole="alert"
+                    style={[s.label, { color: c.accent, padding: 8 }]}
+                  >
                     {l(
-                      "Aşağıdaki metin ve seçtiğin fotoğraflar herkese açık olacak. Yayınlamadan önce kişisel bilgileri kontrol et.",
-                      "The text and selected photos below will be public. Review personal information before publishing.",
+                      "Yayınlandı · Herkese Açık sekmesinde görebilirsin.",
+                      "Published · View it under Public.",
                     )}
                   </Text>
-                  <Field
-                    label={l(
-                      "Herkese açık ad soyad · sınıf",
-                      "Public full name · grade",
-                    )}
-                    maxLength={150}
-                    value={byline}
-                    onChangeText={writeByline}
-                    placeholder={l(
-                      "Ad Soyad · 6. sınıf",
-                      "Full name · Grade 6",
-                    )}
-                  />
-                  <Text style={s.meta}>
-                    {l(
-                      "Bu satırı herkes görebilir. Gizlemek için boş bırak.",
-                      "Anyone can see this line. Leave it blank to hide it.",
-                    )}
-                  </Text>
-                  {profileLine !== byline && !!profileLine && (
-                    <Button
-                      text={l("Profilden doldur", "Use profile details")}
-                      press={() => writeByline(profileLine)}
-                    />
-                  )}
-                  <Field
-                    label={l("Herkese açık başlık", "Public title")}
-                    value={draft.title}
-                    maxLength={120}
-                    onChangeText={(title) => setDraft({ ...draft, title })}
-                  />
-                  <Field
-                    label={l("Herkese açık tanıtım", "Public introduction")}
-                    value={draft.description}
-                    multiline
-                    maxLength={4000}
-                    onChangeText={(description) =>
-                      setDraft({ ...draft, description })
-                    }
-                  />
-                  <Text style={s.label}>
-                    {l("Herkese açık fotoğraflar", "Public photos")} ·{" "}
-                    {draft.gallery?.length ?? 0}
-                  </Text>
-                  <Button
-                    disabled={saving || loadingChoices || choices?.id === p.id}
-                    icon={Images}
-                    text={
-                      loadingChoices
-                        ? l("Hazırlanıyor…", "Preparing…")
-                        : l(
-                            "Anılardan fotoğraf seç",
-                            "Choose photos from memories",
-                          )
-                    }
-                    press={() => void preparePhotos(p)}
-                  />
-                  {choices?.id === p.id && (
-                    <>
-                      <Text style={s.meta}>
-                        {l(
-                          "Yayınlamak istediğin fotoğraflara dokun. İlk 24 fotoğraf gösteriliyor.",
-                          "Tap photos to include. Showing the first 24 photos.",
-                        )}
-                      </Text>
-                      <ScrollView
-                        horizontal
-                        contentContainerStyle={{ gap: 10 }}
-                      >
-                        {Object.keys(choices.urls).map((photo, index) => {
-                          const selected =
-                            draft.gallery?.includes(photo) ?? false;
-                          return (
-                            <Pressable
-                              key={index}
-                              accessibilityRole="checkbox"
-                              accessibilityState={{ checked: selected }}
-                              accessibilityLabel={
-                                l("Fotoğraf ", "Photo ") + (index + 1)
-                              }
-                              disabled={
-                                saving ||
-                                (!selected &&
-                                  (draft.gallery?.length ?? 0) >= 24)
-                              }
-                              onPress={() =>
-                                setDraft({
-                                  ...draft,
-                                  gallery: selected
-                                    ? draft.gallery?.filter((x) => x !== photo)
-                                    : [...(draft.gallery ?? []), photo],
-                                })
-                              }
-                              style={{ gap: 5 }}
-                            >
-                              <ThumbnailImage
-                                source={{ uri: previewPhoto(photo) }}
-                                style={{
-                                  width: 116,
-                                  height: 116,
-                                  borderRadius: 14,
-                                }}
-                                resizeMode="contain"
-                              />
-                              <Text style={[s.label, { color: c.accent }]}>
-                                {selected
-                                  ? l("✓ Seçildi", "✓ Selected")
-                                  : l("+ Ekle", "+ Add")}
-                              </Text>
-                            </Pressable>
-                          );
-                        })}
-                      </ScrollView>
-                    </>
-                  )}
-                  {!!photoMessage && <Text style={s.meta}>{photoMessage}</Text>}
-                  {!!draft.gallery?.length && (
-                    <>
-                      <Text style={s.meta}>
-                        {l(
-                          "İlk fotoğraf kapaktır. Paylaşmak istemediklerini kaldır. En fazla 24 fotoğraf.",
-                          "The first photo is the cover. Remove any photos you want to keep private. Up to 24 photos.",
-                        )}
-                      </Text>
-                      <ScrollView
-                        horizontal
-                        contentContainerStyle={{ gap: 10 }}
-                      >
-                        {draft.gallery.map((photo, i) => (
-                          <View key={i} style={{ width: 128, gap: 4 }}>
-                            <StoryPhoto
-                              uri={previewPhoto(photo)}
-                              label={draft.title}
-                              photos={draftSlides}
-                            >
-                              <ThumbnailImage
-                                source={{ uri: previewPhoto(photo) }}
-                                style={{ height: 128, borderRadius: 14 }}
-                                resizeMode="contain"
-                              />
-                            </StoryPhoto>
-                            <Button
-                              disabled={saving}
-                              icon={X}
-                              text={l("Kaldır", "Remove")}
-                              press={() =>
-                                setDraft({
-                                  ...draft,
-                                  gallery: draft.gallery?.filter(
-                                    (_, index) => i !== index,
-                                  ),
-                                })
-                              }
-                            />
-                          </View>
-                        ))}
-                      </ScrollView>
+                )}
+                <PortfolioCard
+                  onHold={() =>
+                    hold({ id: p.id, title: p.title, published: !!page })
+                  }
+                  title={p.title}
+                  description={page?.description || excerpts}
+                  theme={p.settings.theme}
+                  image={
+                    p.settings.photos
+                      ? p.settings.ids.map((id) => covers[id]).find(Boolean)
+                      : undefined
+                  }
+                  meta={[
+                    p.settings.ids.length + " " + l("anı", "entries"),
+                    ...(p.settings.ids.some((id) => videos[id]?.length)
+                      ? ["▶ Video"]
+                      : []),
+                    page ? l("Herkese açık", "Public") : l("Özel", "Private"),
+                  ].join(" · ")}
+                  favorite={favoriteAction(p.id)}
+                  onOpen={() => open(p)}
+                />
+                {mine.length === 1 ? (
+                  actions
+                ) : (
+                  <ActionDrawer
+                    title={p.title}
+                    expanded={drawer === p.id}
+                    toggle={() => expand(drawer === p.id ? "" : p.id)}
+                  >
+                    {actions}
+                  </ActionDrawer>
+                )}
+                {!!uid && db && page && (
+                  <View style={footer}>{reactions(page)}</View>
+                )}
+                {db && page && removing === p.id && (
+                  <View style={s.stack}>
+                    <Text style={s.body}>
+                      {l(
+                        "Yayın ve aldığı oylar kaldırılsın mı? Portfolyon sende kalacak.",
+                        "Remove the publication and its votes? Your portfolio will remain private.",
+                      )}
+                    </Text>
+                    <View style={s.wrap}>
                       <Button
                         disabled={saving}
                         icon={X}
-                        text={l("Tüm fotoğrafları kaldır", "Remove all photos")}
-                        press={() => setDraft({ ...draft, gallery: [] })}
+                        text={l("İptal", "Cancel")}
+                        press={() => setRemoving(undefined)}
                       />
-                    </>
-                  )}
-                  {excerpts.length > 4000 && (
+                      <Button
+                        disabled={saving}
+                        icon={EyeOff}
+                        text={l("Yayını kaldır", "Unpublish")}
+                        press={() =>
+                          void update(async () => {
+                            await db
+                              .from("published_portfolios")
+                              .delete()
+                              .eq("id", p.id)
+                              .throwOnError();
+                            setRemoving(undefined);
+                          })
+                        }
+                      />
+                    </View>
+                  </View>
+                )}
+                {db && draft?.id === p.id && (
+                  <Sheet open close={closePublication}>
+                    <Text style={s.heading}>
+                      {page
+                        ? l("Yayını düzenle", "Edit publication")
+                        : l("Portfolyoyu yayınla", "Publish portfolio")}
+                    </Text>
+
+                    <Text style={s.body}>
+                      {l(
+                        "Aşağıdaki metin ve seçtiğin fotoğraflar herkese açık olacak. Yayınlamadan önce kişisel bilgileri kontrol et.",
+                        "The text and selected photos below will be public. Review personal information before publishing.",
+                      )}
+                    </Text>
+                    <Field
+                      label={l(
+                        "Herkese açık ad soyad · sınıf",
+                        "Public full name · grade",
+                      )}
+                      maxLength={150}
+                      value={byline}
+                      onChangeText={writeByline}
+                      placeholder={l(
+                        "Ad Soyad · 6. sınıf",
+                        "Full name · Grade 6",
+                      )}
+                    />
                     <Text style={s.meta}>
                       {l(
-                        "Metin 4000 karakterle sınırlı. Sonunu kontrol edin.",
-                        "Text limited to 4000 characters. Check the ending.",
+                        "Bu satırı herkes görebilir. Gizlemek için boş bırak.",
+                        "Anyone can see this line. Leave it blank to hide it.",
                       )}
                     </Text>
-                  )}
-                  <View style={s.wrap}>
-                    <Button
-                      disabled={saving}
-                      icon={Refresh}
-                      text={l("Anılardan doldur", "Refill from entries")}
-                      press={() =>
-                        setDraft({
-                          ...draft,
-                          description: excerpts.slice(0, 4000),
-                        })
+                    {profileLine !== byline && !!profileLine && (
+                      <Button
+                        text={l("Profilden doldur", "Use profile details")}
+                        press={() => writeByline(profileLine)}
+                      />
+                    )}
+                    <Field
+                      label={l("Herkese açık başlık", "Public title")}
+                      value={draft.title}
+                      maxLength={120}
+                      onChangeText={(title) => setDraft({ ...draft, title })}
+                    />
+                    <Field
+                      label={l("Herkese açık tanıtım", "Public introduction")}
+                      value={draft.description}
+                      multiline
+                      maxLength={4000}
+                      onChangeText={(description) =>
+                        setDraft({ ...draft, description })
                       }
                     />
+                    <Text style={s.label}>
+                      {l("Herkese açık fotoğraflar", "Public photos")} ·{" "}
+                      {draft.gallery?.length ?? 0}
+                    </Text>
                     <Button
-                      disabled={saving}
-                      icon={X}
-                      text={l("Vazgeç", "Cancel")}
-                      press={closePublication}
+                      disabled={
+                        saving || loadingChoices || choices?.id === p.id
+                      }
+                      icon={Images}
+                      text={
+                        loadingChoices
+                          ? l("Hazırlanıyor…", "Preparing…")
+                          : l(
+                              "Anılardan fotoğraf seç",
+                              "Choose photos from memories",
+                            )
+                      }
+                      press={() => void preparePhotos(p)}
                     />
-                  </View>
-                  {(!draft.title.trim() || !draft.description.trim()) && (
-                    <Text style={{ color: c.danger }}>
-                      {l(
-                        "Başlık ve tanıtım metni gerekli.",
-                        "Enter a title and introduction.",
-                      )}
-                    </Text>
-                  )}
-                  {excess > 0 && (
-                    <Text accessibilityRole="alert" style={{ color: c.danger }}>
-                      {l(
-                        "Tanıtım metnini {n} karakter kısalt.",
-                        "Shorten the introduction by {n} characters.",
-                      ).replace("{n}", String(excess))}
-                    </Text>
-                  )}
-                  {exceedsLimit && (
-                    <Text style={{ color: c.danger }}>
-                      {l(
-                        "Fotoğraflar yayın sınırını aşıyor. Birkaçını kaldır.",
-                        "Photos exceed the publication limit. Remove some photos.",
-                      )}
-                    </Text>
-                  )}
-                  {!!publishError && (
-                    <Text accessibilityRole="alert" style={{ color: c.danger }}>
-                      {publishError}
-                    </Text>
-                  )}
-                  <Button
-                    primary
-                    icon={Globe}
-                    text={
-                      saving
-                        ? l("Hazırlanıyor…", "Preparing…")
-                        : page
-                          ? l("Yayını güncelle", "Update publication")
-                          : l("Herkese açık yayınla", "Publish publicly")
-                    }
-                    disabled={
-                      saving ||
-                      excess > 0 ||
-                      exceedsLimit ||
-                      !draft.title.trim() ||
-                      !draft.description.trim()
-                    }
-                    press={() =>
-                      void update(async () => {
-                        const table = db.from("published_portfolios");
-                        const selectedPhotos = draft.gallery ?? [];
-                        const newPhotos = selectedPhotos.filter((photo) =>
-                          photo.startsWith(":"),
-                        );
-                        const sources = new Map<string, string[]>();
-                        if (newPhotos.length) {
-                          const { data, error } = await db.storage
-                            .from("everfolio")
-                            .createSignedUrls(
-                              newPhotos.map((photo) => photo.slice(1)),
-                              600,
+                    {choices?.id === p.id && (
+                      <>
+                        <Text style={s.meta}>
+                          {l(
+                            "Yayınlamak istediğin fotoğraflara dokun. İlk 24 fotoğraf gösteriliyor.",
+                            "Tap photos to include. Showing the first 24 photos.",
+                          )}
+                        </Text>
+                        <ScrollView
+                          horizontal
+                          contentContainerStyle={{ gap: 10 }}
+                        >
+                          {Object.keys(choices.urls).map((photo, index) => {
+                            const selected =
+                              draft.gallery?.includes(photo) ?? false;
+                            return (
+                              <Pressable
+                                key={index}
+                                accessibilityRole="checkbox"
+                                accessibilityState={{ checked: selected }}
+                                accessibilityLabel={
+                                  l("Fotoğraf ", "Photo ") + (index + 1)
+                                }
+                                disabled={
+                                  saving ||
+                                  (!selected &&
+                                    (draft.gallery?.length ?? 0) >= 24)
+                                }
+                                onPress={() =>
+                                  setDraft({
+                                    ...draft,
+                                    gallery: selected
+                                      ? draft.gallery?.filter(
+                                          (x) => x !== photo,
+                                        )
+                                      : [...(draft.gallery ?? []), photo],
+                                  })
+                                }
+                                style={{ gap: 5 }}
+                              >
+                                <ThumbnailImage
+                                  source={{ uri: previewPhoto(photo) }}
+                                  style={{
+                                    width: 116,
+                                    height: 116,
+                                    borderRadius: 14,
+                                  }}
+                                  resizeMode="contain"
+                                />
+                                <Text style={[s.label, { color: c.accent }]}>
+                                  {selected
+                                    ? l("✓ Seçildi", "✓ Selected")
+                                    : l("+ Ekle", "+ Add")}
+                                </Text>
+                              </Pressable>
                             );
-                          if (error) throw error;
-                          for (const [index, photo] of newPhotos.entries()) {
-                            const uri = data[index]?.signedUrl;
-                            if (!uri) throw Error("missing photo");
-                            sources.set(photo, [uri]);
-                          }
+                          })}
+                        </ScrollView>
+                      </>
+                    )}
+                    {!!photoMessage && (
+                      <Text style={s.meta}>{photoMessage}</Text>
+                    )}
+                    {!!draft.gallery?.length && (
+                      <>
+                        <Text style={s.meta}>
+                          {l(
+                            "İlk fotoğraf kapaktır. Paylaşmak istemediklerini kaldır. En fazla 24 fotoğraf.",
+                            "The first photo is the cover. Remove any photos you want to keep private. Up to 24 photos.",
+                          )}
+                        </Text>
+                        <ScrollView
+                          horizontal
+                          contentContainerStyle={{ gap: 10 }}
+                        >
+                          {draft.gallery.map((photo, i) => (
+                            <View key={i} style={{ width: 128, gap: 4 }}>
+                              <StoryPhoto
+                                uri={previewPhoto(photo)}
+                                label={draft.title}
+                                photos={draftSlides}
+                              >
+                                <ThumbnailImage
+                                  source={{ uri: previewPhoto(photo) }}
+                                  style={{ height: 128, borderRadius: 14 }}
+                                  resizeMode="contain"
+                                />
+                              </StoryPhoto>
+                              <Button
+                                disabled={saving}
+                                icon={X}
+                                text={l("Kaldır", "Remove")}
+                                press={() =>
+                                  setDraft({
+                                    ...draft,
+                                    gallery: draft.gallery?.filter(
+                                      (_, index) => i !== index,
+                                    ),
+                                  })
+                                }
+                              />
+                            </View>
+                          ))}
+                        </ScrollView>
+                        <Button
+                          disabled={saving}
+                          icon={X}
+                          text={l(
+                            "Tüm fotoğrafları kaldır",
+                            "Remove all photos",
+                          )}
+                          press={() => setDraft({ ...draft, gallery: [] })}
+                        />
+                      </>
+                    )}
+                    {excerpts.length > 4000 && (
+                      <Text style={s.meta}>
+                        {l(
+                          "Metin 4000 karakterle sınırlı. Sonunu kontrol edin.",
+                          "Text limited to 4000 characters. Check the ending.",
+                        )}
+                      </Text>
+                    )}
+                    <View style={s.wrap}>
+                      <Button
+                        disabled={saving}
+                        icon={Refresh}
+                        text={l("Anılardan doldur", "Refill from entries")}
+                        press={() =>
+                          setDraft({
+                            ...draft,
+                            description: excerpts.slice(0, 4000),
+                          })
                         }
-                        const encoded = await pdfPhotos(
-                          newPhotos,
-                          {},
-                          sources,
-                          24,
-                          960,
-                        );
-                        const gallery = selectedPhotos.map((photo) => {
-                          if (!photo.startsWith(":")) return photo;
-                          const result = encoded.get(photo)?.[0];
-                          if (!result) throw Error("missing photo");
-                          return result;
-                        });
-                        if (
-                          gallery.reduce(
-                            (sum, photo) => sum + photo.length,
-                            0,
-                          ) > 12_000_000
-                        )
-                          throw Object.assign(new Error("gallery size"), {
-                            code: "23514",
-                          });
-                        // A cover is optional. Keep the selected gallery even if the device cannot resize a data URI.
-                        let thumbnail: string | null = null;
-                        if (gallery.length) {
-                          if (gallery[0].length <= 200000)
-                            thumbnail = gallery[0];
-                          else
-                            try {
-                              const thumb = (
-                                await pdfPhotos(
-                                  ["cover"],
-                                  { cover: jpeg(gallery[0]) },
-                                  undefined,
-                                  1,
-                                  300,
-                                )
-                              ).get("cover")?.[0];
-                              if (thumb && thumb.length <= 200000)
-                                thumbnail = thumb;
-                            } catch {
-                              thumbnail = null;
+                      />
+                      <Button
+                        disabled={saving}
+                        icon={X}
+                        text={l("Vazgeç", "Cancel")}
+                        press={closePublication}
+                      />
+                    </View>
+                    {(!draft.title.trim() || !draft.description.trim()) && (
+                      <Text style={{ color: c.danger }}>
+                        {l(
+                          "Başlık ve tanıtım metni gerekli.",
+                          "Enter a title and introduction.",
+                        )}
+                      </Text>
+                    )}
+                    {excess > 0 && (
+                      <Text
+                        accessibilityRole="alert"
+                        style={{ color: c.danger }}
+                      >
+                        {l(
+                          "Tanıtım metnini {n} karakter kısalt.",
+                          "Shorten the introduction by {n} characters.",
+                        ).replace("{n}", String(excess))}
+                      </Text>
+                    )}
+                    {exceedsLimit && (
+                      <Text style={{ color: c.danger }}>
+                        {l(
+                          "Fotoğraflar yayın sınırını aşıyor. Birkaçını kaldır.",
+                          "Photos exceed the publication limit. Remove some photos.",
+                        )}
+                      </Text>
+                    )}
+                    {!!publishError && (
+                      <Text
+                        accessibilityRole="alert"
+                        style={{ color: c.danger }}
+                      >
+                        {publishError}
+                      </Text>
+                    )}
+                    <Button
+                      primary
+                      icon={Globe}
+                      text={
+                        saving
+                          ? l("Hazırlanıyor…", "Preparing…")
+                          : page
+                            ? l("Yayını güncelle", "Update publication")
+                            : l("Herkese açık yayınla", "Publish publicly")
+                      }
+                      disabled={
+                        saving ||
+                        excess > 0 ||
+                        exceedsLimit ||
+                        !draft.title.trim() ||
+                        !draft.description.trim()
+                      }
+                      press={() =>
+                        void update(async () => {
+                          const table = db.from("published_portfolios");
+                          const selectedPhotos = draft.gallery ?? [];
+                          const newPhotos = selectedPhotos.filter((photo) =>
+                            photo.startsWith(":"),
+                          );
+                          const sources = new Map<string, string[]>();
+                          if (newPhotos.length) {
+                            const { data, error } = await db.storage
+                              .from("everfolio")
+                              .createSignedUrls(
+                                newPhotos.map((photo) => photo.slice(1)),
+                                600,
+                              );
+                            if (error) throw error;
+                            for (const [index, photo] of newPhotos.entries()) {
+                              const uri = data[index]?.signedUrl;
+                              if (!uri) throw Error("missing photo");
+                              sources.set(photo, [uri]);
                             }
-                        }
-                        const values = {
-                          gallery,
-                          thumbnail: thumbnail ?? null,
-                          theme: p.settings.theme,
-                          title: draft.title.trim(),
-                          description: publicDescription,
-                        };
-                        const publish = (
-                          fields: typeof values & { theme_music?: boolean },
-                        ) =>
-                          (page
-                            ? table.update(fields).eq("id", p.id)
-                            : table.insert({ id: p.id, ...fields })
-                          )
-                            .select("id")
-                            .single();
-                        const result = await publish({
-                          ...values,
-                          theme_music: p.settings.music === "theme",
-                        });
-                        if (result.error) {
-                          // Older servers only know the three original cover colours.
-                          if (
-                            result.error.code !== "PGRST204" ||
-                            !result.error.message.includes("theme_music")
-                          )
-                            throw result.error;
-                          const legacy = await publish({
-                            ...values,
-                            theme: values.theme > 2 ? 0 : values.theme,
+                          }
+                          const encoded = await pdfPhotos(
+                            newPhotos,
+                            {},
+                            sources,
+                            24,
+                            960,
+                          );
+                          const gallery = selectedPhotos.map((photo) => {
+                            if (!photo.startsWith(":")) return photo;
+                            const result = encoded.get(photo)?.[0];
+                            if (!result) throw Error("missing photo");
+                            return result;
                           });
-                          if (legacy.error) throw legacy.error;
-                        }
-                      }, p.id)
-                    }
-                  />
-                </Sheet>
-              )}
-            </View>
-          );
-        })}
-      {!loading &&
-        (feed || viewingFavorites) &&
-        db &&
-        listedPublic.map((p) => (
-          <View
-            style={{
-              gap: 6,
-              borderBottomColor: c.line,
-              borderBottomWidth: 1,
-              paddingBottom: 8,
-            }}
-            key={p.id}
-          >
-            <PortfolioCard
-              title={p.title}
-              description={p.description}
-              theme={p.theme ?? 0}
-              image={p.thumbnail ? jpeg(p.thumbnail) : undefined}
-              meta={[
-                mine.some((book) => book.id === p.id)
-                  ? l("Portfolyom", "My portfolio")
-                  : l("Herkese açık", "Public"),
-                new Date(p.published_at).toLocaleDateString(
-                  dateLocale("en-US"),
-                ),
-              ].join(" · ")}
+                          if (
+                            gallery.reduce(
+                              (sum, photo) => sum + photo.length,
+                              0,
+                            ) > 12_000_000
+                          )
+                            throw Object.assign(new Error("gallery size"), {
+                              code: "23514",
+                            });
+                          // A cover is optional. Keep the selected gallery even if the device cannot resize a data URI.
+                          let thumbnail: string | null = null;
+                          if (gallery.length) {
+                            if (gallery[0].length <= 200000)
+                              thumbnail = gallery[0];
+                            else
+                              try {
+                                const thumb = (
+                                  await pdfPhotos(
+                                    ["cover"],
+                                    { cover: jpeg(gallery[0]) },
+                                    undefined,
+                                    1,
+                                    300,
+                                  )
+                                ).get("cover")?.[0];
+                                if (thumb && thumb.length <= 200000)
+                                  thumbnail = thumb;
+                              } catch {
+                                thumbnail = null;
+                              }
+                          }
+                          const values = {
+                            gallery,
+                            thumbnail: thumbnail ?? null,
+                            theme: p.settings.theme,
+                            title: draft.title.trim(),
+                            description: publicDescription,
+                          };
+                          const publish = (
+                            fields: typeof values & { theme_music?: boolean },
+                          ) =>
+                            (page
+                              ? table.update(fields).eq("id", p.id)
+                              : table.insert({ id: p.id, ...fields })
+                            )
+                              .select("id")
+                              .single();
+                          const result = await publish({
+                            ...values,
+                            theme_music: p.settings.music === "theme",
+                          });
+                          if (result.error) {
+                            // Older servers only know the three original cover colours.
+                            if (
+                              result.error.code !== "PGRST204" ||
+                              !result.error.message.includes("theme_music")
+                            )
+                              throw result.error;
+                            const legacy = await publish({
+                              ...values,
+                              theme: values.theme > 2 ? 0 : values.theme,
+                            });
+                            if (legacy.error) throw legacy.error;
+                          }
+                        }, p.id)
+                      }
+                    />
+                  </Sheet>
+                )}
+              </View>
+            );
+          })}
+        {!loading &&
+          (feed || viewingFavorites) &&
+          db &&
+          listedPublic.map((p) => (
+            <View style={cinemaCell} key={p.id}>
+              <PortfolioCard
+                title={p.title}
+                description={p.description}
+                theme={p.theme ?? 0}
+                image={p.thumbnail ? jpeg(p.thumbnail) : undefined}
+                meta={[
+                  mine.some((book) => book.id === p.id)
+                    ? l("Portfolyom", "My portfolio")
+                    : l("Herkese açık", "Public"),
+                  new Date(p.published_at).toLocaleDateString(
+                    dateLocale("en-US"),
+                  ),
+                ].join(" · ")}
 
-              onHold={() => hold({ id: p.id, title: p.title, published: true })}
-              favorite={favoriteAction(p.id)}
-              onOpen={() => void viewPublication(p)}
-            />
-            <PublicActions db={db} uid={uid} id={p.id} tr={tr}>
-              {reactions(p)}
-            </PublicActions>
-          </View>
-        ))}
+                onHold={() =>
+                  hold({ id: p.id, title: p.title, published: true })
+                }
+                favorite={favoriteAction(p.id)}
+                onOpen={() => void viewPublication(p)}
+              />
+              <PublicActions compact db={db} uid={uid} id={p.id} tr={tr}>
+                {reactions(p)}
+              </PublicActions>
+            </View>
+          ))}
+      </View>
       {reading && (
         <Modal visible animationType="slide" onRequestClose={close}>
           <SafeAreaView
@@ -1650,6 +1610,7 @@ export function PortfolioLibrary({
               />
             </View>
             <ScrollView
+              ref={reader}
               contentContainerStyle={{
                 width: "100%",
                 maxWidth: 600,
@@ -1659,88 +1620,73 @@ export function PortfolioLibrary({
                 gap: 16,
               }}
             >
-              <View
-                style={[
-                  s.card,
-                  { backgroundColor: palette.cover, padding: 24 },
-                ]}
+              <Cinema
+                title={reading.title}
+                background={palette.ink}
+                photos={slides}
+                top={() => reader.current?.scrollTo({ y: 0, animated: false })}
+                meta={[
+                  publicText(reading.description).byline,
+                  new Date(reading.published_at).toLocaleDateString(
+                    dateLocale("en-US"),
+                  ),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
               >
                 {!!reading.gallery?.length && (
-                  <StoryPhoto
-                    label={reading.title}
-                    uri={slides[0]}
-                    photos={slides}
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    snapToInterval={292}
+                    decelerationRate="fast"
+                    contentContainerStyle={{ gap: 12 }}
                   >
-                    <Cover category="memory" height={186} uri={slides[0]} />
-                  </StoryPhoto>
+                    {slides.map((photo, index) => (
+                      <View key={index} style={{ width: 280, gap: 6 }}>
+                        <StoryPhoto
+                          uri={photo}
+                          label={reading.title}
+                          photos={slides}
+                        >
+                          <Image
+                            source={{ uri: photo }}
+                            resizeMode="contain"
+                            style={{
+                              width: 280,
+                              height: 300,
+                              borderRadius: 18,
+                              backgroundColor: c.card,
+                            }}
+                          />
+                        </StoryPhoto>
+                        <Text style={s.meta}>
+                          {index + 1} / {reading.gallery?.length}
+                        </Text>
+                      </View>
+                    ))}
+                  </ScrollView>
                 )}
-                <Text style={[s.meta, { color: palette.accent }]}>
-                  EVERFOLIO ·{" "}
-                  {new Date(reading.published_at).toLocaleDateString(
-                    dateLocale("en-US"),
-                  )}
-                </Text>
-                <Text style={[s.title, { color: palette.ink }]}>
-                  {reading.title}
-                </Text>
-                {!!publicText(reading.description).byline && (
-                  <Text style={[s.label, { color: palette.ink }]}>
-                    {publicText(reading.description).byline}
-                  </Text>
-                )}
-              </View>
+                {publicText(reading.description)
+                  .text.split(/\n\s*\n/)
+                  .filter((part) => part.trim())
+                  .map((part, index) => {
+                    const [heading, ...body] = part.trim().split("\n");
+                    return (
+                      <View key={index} style={s.card}>
+                        {body.length > 0 && (
+                          <Text style={s.heading}>{heading}</Text>
+                        )}
+                        <Text selectable style={s.body}>
+                          {body.length ? body.join("\n") : heading}
+                        </Text>
+                      </View>
+                    );
+                  })}
+              </Cinema>
               {reading.theme_music && (
                 <MusicPicker theme={reading.theme ?? 0} choice="theme" />
               )}
-              {!!reading.gallery?.length && (
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  snapToInterval={292}
-                  decelerationRate="fast"
-                  contentContainerStyle={{ gap: 12 }}
-                >
-                  {slides.map((photo, index) => (
-                    <View key={index} style={{ width: 280, gap: 6 }}>
-                      <StoryPhoto
-                        uri={photo}
-                        label={reading.title}
-                        photos={slides}
-                      >
-                        <Image
-                          source={{ uri: photo }}
-                          resizeMode="contain"
-                          style={{
-                            width: 280,
-                            height: 300,
-                            borderRadius: 18,
-                            backgroundColor: c.card,
-                          }}
-                        />
-                      </StoryPhoto>
-                      <Text style={s.meta}>
-                        {index + 1} / {reading.gallery?.length}
-                      </Text>
-                    </View>
-                  ))}
-                </ScrollView>
-              )}
-              {publicText(reading.description)
-                .text.split(/\n\s*\n/)
-                .filter((part) => part.trim())
-                .map((part, index) => {
-                  const [heading, ...body] = part.trim().split("\n");
-                  return (
-                    <View key={index} style={s.card}>
-                      {body.length > 0 && (
-                        <Text style={s.heading}>{heading}</Text>
-                      )}
-                      <Text selectable style={s.body}>
-                        {body.length ? body.join("\n") : heading}
-                      </Text>
-                    </View>
-                  );
-                })}
               {db && (
                 <>
                   <PublicActions db={db} uid={uid} id={reading.id} tr={tr}>
@@ -1791,9 +1737,8 @@ export function PortfolioTabs({
       accessibilityRole="tablist"
       style={{
         flexDirection: "row",
-        backgroundColor: c.bg,
-        borderBottomWidth: 1,
-        borderColor: c.line,
+        gap: 6,
+        paddingVertical: 5,
       }}
     >
       {(["mine", "shared", "favorites"] as const).map((next) => {
@@ -1813,8 +1758,8 @@ export function PortfolioTabs({
               minHeight: 44,
               alignItems: "center",
               justifyContent: "center",
-              borderBottomWidth: 3,
-              borderBottomColor: active ? c.action : "transparent",
+              borderRadius: 24,
+              backgroundColor: active ? c.action : c.soft,
               opacity: pressed ? 0.7 : 1,
             })}
           >
@@ -1826,8 +1771,8 @@ export function PortfolioTabs({
                 s.label,
                 {
                   textAlign: "center",
-                  fontSize: 15,
-                  color: active ? c.accent : c.body,
+                  fontSize: 13,
+                  color: active ? c.onAction : c.body,
                 },
               ]}
             >

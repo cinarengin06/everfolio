@@ -1,3 +1,4 @@
+import { Cinema, cinemaGrid, cinemaCell } from "./Cinema";
 import { currentLanguage, localize as l } from "./languages";
 import ThumbsUp from "lucide-react-native/icons/thumbs-up";
 import ThumbsDown from "lucide-react-native/icons/thumbs-down";
@@ -312,41 +313,45 @@ export function DemoBooks({
       {!matches.length && (
         <Text style={s.body}>{l("Sonuç bulunamadı.", "No results.")}</Text>
       )}
-      {matches.map((book) => (
-        <View key={book.title} style={s.card}>
-          <PortfolioCard
-            title={book.title}
-            theme={books.indexOf(book) % 3}
-            meta={book.rows.length + l(" anı", " memories")}
-            description={
-              (shared
-                ? (tr ? "Öğrenci: " : "Student: ") + book.author + "\n\n"
-                : "") + book.description
-            }
-            image={book.rows[0].photo}
-            onOpen={() => open(book)}
-          />
-          {shared && (
-            <View style={s.row}>
-              <ThumbsUp size={18} color={c.accent} />
-              <Text style={s.label}>{[32, 18, 24][books.indexOf(book)]}</Text>
-              <ThumbsDown size={18} color={c.sub} />
-              <Text style={s.meta}>0</Text>
-              <Text style={[s.meta, { flex: 1, textAlign: "right" }]}>
-                {l("Örnek paylaşım", "Sample post")}
-              </Text>
-            </View>
-          )}
-        </View>
-      ))}
+      <View style={cinemaGrid}>
+        {matches.map((book) => (
+          <View key={book.title} style={cinemaCell}>
+            <PortfolioCard
+              title={book.title}
+              theme={books.indexOf(book) % 3}
+              meta={book.rows.length + l(" anı", " memories")}
+              description={
+                (shared
+                  ? (tr ? "Öğrenci: " : "Student: ") + book.author + "\n\n"
+                  : "") + book.description
+              }
+              image={book.rows[0].photo}
+              onOpen={() => open(book)}
+            />
+            {shared && (
+              <View style={s.row}>
+                <ThumbsUp size={18} color={c.accent} />
+                <Text style={s.label}>{[32, 18, 24][books.indexOf(book)]}</Text>
+                <ThumbsDown size={18} color={c.sub} />
+                <Text style={s.meta}>0</Text>
+                <Text style={[s.meta, { flex: 1, textAlign: "right" }]}>
+                  {l("Örnek paylaşım", "Sample post")}
+                </Text>
+              </View>
+            )}
+          </View>
+        ))}
+      </View>
     </View>
   );
 }
 export function DemoReading({
+  top,
   book,
   tr,
   close,
 }: {
+  top: () => void;
   book: DemoBook;
   tr: boolean;
   close: () => void;
@@ -359,20 +364,28 @@ export function DemoReading({
         text={l("Portfolyom", "My Portfolio")}
         press={close}
       />
-      <Text style={s.title}>{book.title}</Text>
-      <Text style={s.meta}>{book.author}</Text>
-      {book.rows.map((row) => (
-        <View key={row.id} style={s.card}>
-          <StoryPhoto
-            uri={row.photo}
-            photos={book.rows.map((x) => x.photo)}
-            label={row.title}
-          />
-          <Text style={s.meta}>{displayDate(row.event_date, tr)}</Text>
-          <Text style={s.heading}>{row.title}</Text>
-          <Text style={s.body}>{row.description}</Text>
-        </View>
-      ))}
+      <Cinema
+        title={book.title}
+        summary={book.description}
+        photos={book.rows.map((x) => x.photo)}
+        top={top}
+        meta={book.author + " · " + book.rows.length + l(" anı", " memories")}
+      >
+        {book.rows.map((row) => (
+          <View key={row.id} style={s.stack}>
+            <StoryPhoto
+              uri={row.photo}
+              photos={book.rows.map((x) => x.photo)}
+              label={row.title}
+            />
+            <Text style={[s.meta, { color: "#C8ED9B" }]}>
+              {displayDate(row.event_date, tr)}
+            </Text>
+            <Text style={s.title}>{row.title}</Text>
+            <Text style={s.body}>{row.description}</Text>
+          </View>
+        ))}
+      </Cinema>{" "}
     </View>
   );
 }

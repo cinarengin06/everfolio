@@ -27,12 +27,14 @@ export function sharePublished(id: string) {
   return send(base + "p/" + id);
 }
 export function PublicActions({
+  compact = false,
   children,
   db,
   id,
   tr,
   uid,
 }: {
+  compact?: boolean;
   children: React.ReactNode;
   db: DB;
   id: string;
@@ -48,7 +50,13 @@ export function PublicActions({
       <View
         style={[
           s.row,
-          { borderTopWidth: 1, borderTopColor: c.line, paddingTop: 6, gap: 4 },
+          {
+            flexWrap: "wrap",
+            borderTopWidth: 1,
+            borderTopColor: c.line,
+            paddingTop: 6,
+            gap: 4,
+          },
         ]}
       >
         {children}
@@ -92,7 +100,7 @@ export function PublicActions({
           ]}
         >
           <ShareIcon size={21} color={tones[5][2]} strokeWidth={2.1} />
-          <Text style={s.label}>{l("Paylaş", "Share")}</Text>
+          {!compact && <Text style={s.label}>{l("Paylaş", "Share")}</Text>}
         </Pressable>
       </View>
       {message && (

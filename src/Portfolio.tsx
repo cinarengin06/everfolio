@@ -1,3 +1,4 @@
+import {StatusBar} from "expo-status-bar";
 import { claimThemePrompt } from "./favoriteStore";
 import { ThemePicker } from "./ThemePicker";
 import { localize as l } from "./languages";
@@ -99,7 +100,7 @@ import {
   Tile,
   lift,
   tokens,
-  useDesign,
+  CinemaMode, useDesign,
 } from "./design";
 import { extra } from "./intelligence";
 import { useTranslation } from "react-i18next";
@@ -190,7 +191,7 @@ export function Portfolio({
   const current = students.find((x) => x.id === selected) ?? students[0],
     id = current?.id;
   const tab = !id ? 4 : page;
-  const { s, c } = useDesign();
+
   const [removed, hide] = useState<string[]>([]);
   const [heldId, holdId] = useState("");
   const [sheet, present] = useState("");
@@ -203,6 +204,8 @@ export function Portfolio({
     "mine" | "shared" | "favorites"
   >("mine");
   const [portfolioPreview, setPortfolioPreview] = useState(false);
+  const cinema = tab === 3 && (!builder || portfolioPreview);
+  const { s, c } = useDesign(cinema);
   const builderRef = useRef(builder);
   useEffect(() => {
     builderRef.current = builder;
@@ -760,6 +763,8 @@ export function Portfolio({
   });
   return (
     <SafeAreaView {...edgeBack} style={{ flex: 1, backgroundColor: c.bg }}>
+      <CinemaMode.Provider value={cinema}>
+      {cinema && <StatusBar style="light"/>}
       <ArchiveProvider>
         {tab === 2 && !!progressLabel && <Loading label={progressLabel} />}
         {tab === 2 && !!notice && (
@@ -1652,14 +1657,14 @@ export function Portfolio({
                 )}
               </>
             ) : demo && book ? (
-              <DemoReading book={book} tr={tr} close={closeBook} />
+              <DemoReading top={top} book={book} tr={tr} close={closeBook} />
             ) : builder ? (
               <>
                 <Button
                   text={l("Portfolyolarıma dön", "Back to my portfolios")}
                   press={() => build(false)}
                 />
-                <Builder
+                <Builder top={top}
                   onRemoved={() => {
                     setSavedPortfolio(undefined);
                     build(false);
@@ -1703,7 +1708,7 @@ export function Portfolio({
               </>
             ) : (
               <>
-                {tab === 3 && (
+                {tab === 3 && demo && (
                   <View style={s.between}>
                     <Text style={s.title}>
                       {l("Portfolyolarım", "Portfolios")}
@@ -2405,7 +2410,7 @@ export function Portfolio({
           )}
           <Button text={l("Kapat", "Close")} press={() => present("")} />
         </Sheet>
-      </ArchiveProvider>
+      </ArchiveProvider></CinemaMode.Provider>
     </SafeAreaView>
   );
 }

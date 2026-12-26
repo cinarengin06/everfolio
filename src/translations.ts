@@ -3,6 +3,7 @@ export const translations: Record<
   string,
   readonly [string, string, string, string, string]
 > = {
+  "explore memories": ["Erinnerungen entdecken","Esplora i ricordi","Explorar recuerdos","استكشف الذكريات","Открыть воспоминания"],
   "separate with commas": [
     "Durch Kommas trennen",
     "Separa con virgole",
@@ -803,7 +804,7 @@ export const translations: Record<
     "Не могу обновить любимое. Попробуйте еще раз.",
   ],
   courage: ["Mut", "Coraggio", "Valentía", "الشجاعة", "Смелость"],
-  cover: ["Abdeckung", "Copertura", "Cubierta", "التغطية", "покрытие"],
+  cover: ["Titelbild", "Copertina", "Portada", "الغلاف", "Обложка"],
   "cover title": [
     "Titel auf dem Cover",
     "Titolo di copertina",

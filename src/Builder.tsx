@@ -1,3 +1,4 @@
+import { Cinema } from "./Cinema";
 import MonitorUp from "lucide-react-native/icons/monitor-up";
 import { ornaments } from "./palettes";
 import { ThemePicker, themeIcons } from "./ThemePicker";
@@ -42,6 +43,7 @@ import { displayDate, entryYear } from "./timeline";
 import { Cover, Clip, StoryPhoto, Preview } from "./Media";
 import { exportHtml, portfolioPalettes, type PdfLayout } from "./exportHtml";
 export function Builder({
+  top,
   rows,
   initialId,
   name,
@@ -57,6 +59,7 @@ export function Builder({
   onPreviewChange,
   onRemoved,
 }: {
+  top: () => void;
   rows: Moment[];
   initialId?: string;
   name: string;
@@ -494,39 +497,45 @@ export function Builder({
     JSON.stringify(saved.settings.edits) !== JSON.stringify(patch);
   return (
     <View style={s.stack}>
-      <View
-        style={{
-          backgroundColor: palette.cover,
-          ...lift,
-          padding: 20,
-          gap: 10,
-          borderRadius: 21,
-        }}
-      >
-        <Motif size={28} color={palette.accent} />
-        {cover && (!preview || photos) && covers[cover.id] && (
-          <StoryPhoto
-            uri={slides[0] ?? covers[cover.id]}
-            photos={slides}
-            label={title}
-          >
-            <Cover
-              uri={slides[0] ?? covers[cover.id]}
-              category={cover.category}
-              height={186}
-            />
-          </StoryPhoto>
-        )}
-        <Text style={{ color: palette.accent, fontFamily: "InterSemi" }}>
-          {name} / {selected.length}
-        </Text>
-        <Text
-          style={{ fontFamily: headingFont, fontSize: 28, color: palette.ink }}
+      {!preview && (
+        <View
+          style={{
+            backgroundColor: palette.cover,
+            ...lift,
+            padding: 20,
+            gap: 10,
+            borderRadius: 21,
+          }}
         >
-          {title}
-        </Text>
-      </View>
-      {preview && !busy && <MusicPicker theme={theme} choice={music} />}
+          <Motif size={28} color={palette.accent} />
+          {cover && (!preview || photos) && covers[cover.id] && (
+            <StoryPhoto
+              uri={slides[0] ?? covers[cover.id]}
+              photos={slides}
+              label={title}
+            >
+              <Cover
+                uri={slides[0] ?? covers[cover.id]}
+                category={cover.category}
+                height={186}
+              />
+            </StoryPhoto>
+          )}
+          <Text style={{ color: palette.accent, fontFamily: "InterSemi" }}>
+            {name} / {selected.length}
+          </Text>
+          <Text
+            style={{
+              fontFamily: headingFont,
+              fontSize: 28,
+              color: palette.ink,
+            }}
+          >
+            {title}
+          </Text>
+        </View>
+      )}
+
       {!preview ? (
         <>
           {chips(purposes, title, (i) => setTitle(purposes[i]))}
@@ -737,14 +746,17 @@ export function Builder({
           )}
         </>
       ) : null}
-      {selected.map((r, i) => (
-        <View key={r.id} style={s.card}>
-          {preview ? (
-            <>
-              <Text style={[s.meta, { color: c.accent }]}>
-                {i + 1} / {selected.length} · {displayDate(r.event_date, tr)}
-              </Text>
-              <Text style={s.heading}>{r.title}</Text>
+      {preview ? (
+        <Cinema
+          title={title}
+          meta={name + " · " + selected.length + " " + l("anı", "entries")}
+          summary={selected[0]?.description}
+          photos={photos ? slides : []}
+          background={palette.ink}
+          top={top}
+        >
+          {selected.map((r) => (
+            <View key={r.id} style={s.stack}>
               {photos &&
                 imagesFor(r.id).map((uri, index) => (
                   <StoryPhoto
@@ -760,60 +772,79 @@ export function Builder({
               {documents[r.id]?.map((f) => (
                 <Preview key={f.uri} {...f} name={r.title} />
               ))}
+              <Text style={[s.meta, { color: "#C8ED9B", letterSpacing: 1.2 }]}>
+                {displayDate(r.event_date, tr)}
+              </Text>
+              <Text style={s.title}>{r.title}</Text>
               <Text style={s.body}>{r.description}</Text>
-              {!!r.tags.length && (
-                <Text style={s.meta}>
-                  {r.tags.map((t) => "#" + t).join("  ")}
-                </Text>
-              )}
-            </>
-          ) : (
-            <>
               <View style={s.wrap}>
-                <Text style={s.label}>{i + 1}</Text>
-                {i > 0 && (
-                  <Button
-                    icon={ArrowUp}
-                    iconAbove
-                    text={l("Yukarı", "Up")}
-                    press={() => {
-                      const next = [...ids];
-                      next.splice(i, 1);
-                      next.splice(i - 1, 0, r.id);
-                      select(next);
-                    }}
-                  />
-                )}
-                {i > 0 && (
-                  <Button
-                    icon={Images}
-                    iconAbove
-                    text={l("Kapak yap", "Use as cover")}
-                    press={() =>
-                      select([r.id, ...ids.filter((k) => k !== r.id)])
-                    }
-                  />
-                )}
+                {r.tags.map((tag, i) => (
+                  <Text
+                    key={i}
+                    style={[
+                      s.label,
+                      {
+                        backgroundColor: "#273330",
+                        color: "#C8ED9B",
+                        paddingHorizontal: 14,
+                        paddingVertical: 8,
+                        borderRadius: 20,
+                      },
+                    ]}
+                  >
+                    {tag}
+                  </Text>
+                ))}
               </View>
-              {(["title", "description"] as const).map((k) => (
-                <Field
-                  key={k}
-                  label={
-                    k === "title"
-                      ? l("Başlık", "Title")
-                      : l("Açıklama", "Description")
-                  }
-                  multiline
-                  value={r[k]}
-                  onChangeText={(v) =>
-                    change({ ...patch, [r.id]: { ...patch[r.id], [k]: v } })
-                  }
+            </View>
+          ))}
+        </Cinema>
+      ) : (
+        selected.map((r, i) => (
+          <View key={r.id} style={s.card}>
+            <View style={s.wrap}>
+              <Text style={s.label}>{i + 1}</Text>
+              {i > 0 && (
+                <Button
+                  icon={ArrowUp}
+                  iconAbove
+                  text={l("Yukarı", "Up")}
+                  press={() => {
+                    const next = [...ids];
+                    next.splice(i, 1);
+                    next.splice(i - 1, 0, r.id);
+                    select(next);
+                  }}
                 />
-              ))}
-            </>
-          )}
-        </View>
-      ))}
+              )}
+              {i > 0 && (
+                <Button
+                  icon={Images}
+                  iconAbove
+                  text={l("Kapak yap", "Use as cover")}
+                  press={() => select([r.id, ...ids.filter((k) => k !== r.id)])}
+                />
+              )}
+            </View>
+            {(["title", "description"] as const).map((k) => (
+              <Field
+                key={k}
+                label={
+                  k === "title"
+                    ? l("Başlık", "Title")
+                    : l("Açıklama", "Description")
+                }
+                multiline
+                value={r[k]}
+                onChangeText={(v) =>
+                  change({ ...patch, [r.id]: { ...patch[r.id], [k]: v } })
+                }
+              />
+            ))}
+          </View>
+        ))
+      )}
+      {preview && !busy && <MusicPicker theme={theme} choice={music} />}
       {preview && (
         <Text style={s.meta}>
           {photos
