@@ -121,7 +121,6 @@ export function Account({
   }
   return (
     <>
-      <LegalLinks />
       <ProfileRow
         danger
         icon={Trash}
