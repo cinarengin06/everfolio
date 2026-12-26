@@ -71,50 +71,45 @@ function Root() {
             justifyContent: "center",
           }}
         >
-          {language === "en" || language === "tr" ? (
+          <View
+            style={{
+              alignItems: "center",
+              gap: 14,
+              paddingHorizontal: 28,
+            }}
+          >
             <Image
               fadeDuration={0}
-              accessibilityLabel={
-                language !== "tr"
-                  ? "Everfolio. Moments that last forever."
-                  : "Everfolio. Küçük anlar, sonsuz hatıralar."
-              }
-              source={
-                language !== "tr"
-                  ? require("../assets/brand/splash-en.png")
-                  : require("../assets/brand/splash-tr.png")
-              }
-              style={{ width: 320, height: 320 }}
+              source={require("../assets/brand/mark.png")}
+              style={{ width: 116, height: 116 }}
               resizeMode="contain"
               onLoadEnd={() => paint(true)}
             />
-          ) : (
-            <View
-              style={{ alignItems: "center", gap: 12, paddingHorizontal: 24 }}
+            <Text
+              style={{
+                fontSize: 36,
+                color: "#17283D",
+                fontWeight: "700",
+                letterSpacing: -0.8,
+              }}
             >
-              <Image
-                fadeDuration={0}
-                source={require("../assets/brand/mark.png")}
-                style={{ width: 116, height: 116 }}
-                resizeMode="contain"
-                onLoadEnd={() => paint(true)}
-              />
-              <Text
-                style={{ fontSize: 36, color: "#17283D", fontWeight: "700" }}
-              >
-                Everfolio
-              </Text>
-              <Text
-                style={{ textAlign: "center", fontSize: 17, color: "#46556B" }}
-              >
-                {word(
-                  language,
-                  "Küçük anlar, sonsuz hatıralar.",
-                  "Moments that last forever.",
-                )}
-              </Text>
-            </View>
-          )}
+              Everfolio
+            </Text>
+            <Text
+              style={{
+                textAlign: "center",
+                fontSize: 17,
+                lineHeight: 25,
+                color: "#46556B",
+              }}
+            >
+              {word(
+                language,
+                "Küçük anılar, sonsuz hatıralar.",
+                "Small moments, lasting memories.",
+              )}
+            </Text>
+          </View>
         </View>
       )}
     </>
