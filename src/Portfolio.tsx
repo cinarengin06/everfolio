@@ -1059,8 +1059,8 @@ export function Portfolio({
                                   Alert.alert(
                                     l("Çocuğu sil?", "Delete child?"),
                                     l(
-                                      "Profil listeden kaldırılacak. Anıları ve dosyaları korunacak.",
-                                      "The profile will be removed from the list. Memories and files will be preserved.",
+                                      "Bu çocuğa ait tüm anılar, dosyalar ve portfolyolar kalıcı olarak silinecek. Bu işlem geri alınamaz.",
+                                      "All memories, files and portfolios belonging to this child will be permanently deleted. This cannot be undone.",
                                     ),
                                     [
                                       {
