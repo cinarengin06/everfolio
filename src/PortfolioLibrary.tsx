@@ -1685,52 +1685,65 @@ export function PortfolioLibrary({
                   .filter(Boolean)
                   .join(" · ")}
               >
-                {!!reading.gallery?.length && (
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    snapToInterval={292}
-                    decelerationRate="fast"
-                    contentContainerStyle={{ gap: 12 }}
-                  >
-                    {slides.map((photo, index) => (
-                      <View key={index} style={{ width: 280, gap: 6 }}>
-                        <StoryPhoto
-                          uri={photo}
-                          label={reading.title}
-                          photos={slides}
-                        >
-                          <Image
-                            source={{ uri: photo }}
-                            resizeMode="contain"
-                            style={{
-                              width: 280,
-                              height: 300,
-                              borderRadius: 18,
-                              backgroundColor: c.card,
-                            }}
-                          />
-                        </StoryPhoto>
-                        <Text style={s.meta}>
-                          {index + 1} / {reading.gallery?.length}
-                        </Text>
-                      </View>
-                    ))}
-                  </ScrollView>
-                )}
                 {publicText(reading.description)
                   .text.split(/\n\s*\n/)
                   .filter((part) => part.trim())
                   .map((part, index) => {
-                    const [heading, ...body] = part.trim().split("\n");
+                    const [heading, date, ...body] = part.trim().split("\n");
                     return (
-                      <View key={index} style={s.card}>
-                        {body.length > 0 && (
-                          <Text style={s.heading}>{heading}</Text>
+                      <View key={index} style={s.stack}>
+                        {index === 0 && !!slides.length && (
+                          <ScrollView
+                            horizontal
+                            showsHorizontalScrollIndicator={false}
+                            snapToInterval={292}
+                            decelerationRate="fast"
+                            contentContainerStyle={{ gap: 12 }}
+                          >
+                            {slides.map((photo, photoIndex) => (
+                              <View
+                                key={photoIndex}
+                                style={{ width: 280, gap: 6 }}
+                              >
+                                <StoryPhoto
+                                  uri={photo}
+                                  label={reading.title}
+                                  photos={slides}
+                                >
+                                  <Image
+                                    source={{ uri: photo }}
+                                    resizeMode="contain"
+                                    style={{
+                                      width: 280,
+                                      height: 300,
+                                      borderRadius: 18,
+                                      backgroundColor: c.card,
+                                    }}
+                                  />
+                                </StoryPhoto>
+                                <Text style={s.meta}>
+                                  {photoIndex + 1} / {slides.length}
+                                </Text>
+                              </View>
+                            ))}
+                          </ScrollView>
                         )}
-                        <Text selectable style={s.body}>
-                          {body.length ? body.join("\n") : heading}
-                        </Text>
+                        {!!date && (
+                          <Text
+                            style={[
+                              s.meta,
+                              { color: "#C8ED9B", letterSpacing: 1.2 },
+                            ]}
+                          >
+                            {date}
+                          </Text>
+                        )}
+                        <Text style={s.title}>{heading}</Text>
+                        {!!body.length && (
+                          <Text selectable style={s.body}>
+                            {body.join("\n")}
+                          </Text>
+                        )}
                       </View>
                     );
                   })}
