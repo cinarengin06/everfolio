@@ -427,7 +427,11 @@ export function Capture({
         ) : (
           <Field
             label={label}
-
+            placeholder={
+              k === "tags"
+                ? l("Virgül ile ayırın", "Separate with commas")
+                : undefined
+            }
             value={k === "grade" ? v(k) : (values[k] ?? "")}
             editable={!busy}
             maxLength={k === "transcript" ? 10000 : 4000}

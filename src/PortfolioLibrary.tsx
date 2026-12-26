@@ -25,7 +25,7 @@ import { useEdgeBack } from "./edgeBack";
 import { BookMenu, PublicActions } from "./Distribution";
 
 import { randomUUID } from "expo-crypto";
-import { loadPdfPhotoSources, pdfPhotos } from "./pdfPhotos";
+import { pdfPhotos } from "./pdfPhotos";
 import { Image } from "react-native";
 import ThumbsUp from "lucide-react-native/icons/thumbs-up";
 import ThumbsDown from "lucide-react-native/icons/thumbs-down";
@@ -534,15 +534,24 @@ export function PortfolioLibrary({
   }
   const palette =
     portfolioPalettes[reading?.theme ?? 0] ?? portfolioPalettes[0];
-  const [choices, choose] = useState<{ id: string; photos: string[] }>();
+  const [choices, choose] = useState<{
+    id: string;
+    urls: Record<string, string>;
+  }>();
+  const [loadingChoices, setLoadingChoices] = useState(false);
+  const photoRequest = useRef(0);
   const [publishError, setPublishError] = useState("");
   const [publishedId, setPublishedId] = useState("");
-  const draftSlides = draft?.gallery?.map(jpeg) ?? [];
+  const previewPhoto = (photo: string) =>
+    photo.startsWith(":") ? (choices?.urls[photo] ?? "") : jpeg(photo);
+  const draftSlides = draft?.gallery?.map(previewPhoto) ?? [];
   const exceedsLimit =
     (draft?.gallery ?? []).reduce((sum, photo) => sum + photo.length, 0) >
     12000000;
   function closePublication() {
     if (saving) return;
+    photoRequest.current++;
+    setLoadingChoices(false);
     choose(undefined);
     notify("");
     setPublishError("");
@@ -550,27 +559,62 @@ export function PortfolioLibrary({
   }
   const [photoMessage, notify] = useState("");
   async function preparePhotos(book: SavedPortfolio) {
-    if (!db || saving) return;
-    setSaving(true);
+    if (!db || saving || loadingChoices || choices?.id === book.id) return;
+    const request = ++photoRequest.current;
+    setLoadingChoices(true);
     notify("");
-    choose(undefined);
     try {
       const ids = book.settings.ids;
-      const sources = await loadPdfPhotoSources(db, ids);
-      const images = await pdfPhotos(ids, {}, sources, 24, 960);
-      const gallery = Array.from(images.values()).flat();
-      if (!gallery.length)
+      if (!ids.length) {
         notify(l("Bu portfolyoda hazır fotoğraf yok.", "No photos available."));
-      else choose({ id: book.id, photos: gallery });
-    } catch {
-      notify(
-        l(
-          "Fotoğraflar hazırlanamadı. Tekrar dene.",
-          "Unable to prepare photos. Try again.",
+        return;
+      }
+      const { data } = await db
+        .from("assets")
+        .select("moment_id,storage_key")
+        .in("moment_id", ids)
+        .eq("status", "ready")
+        .like("mime", "image/%")
+        .order("storage_key")
+        .throwOnError();
+      if (request !== photoRequest.current) return;
+      const order = new Map(ids.map((id, index) => [id, index]));
+      const keys = [
+        ...new Set(
+          data
+            .sort(
+              (a, b) =>
+                (order.get(a.moment_id) ?? 0) - (order.get(b.moment_id) ?? 0),
+            )
+            .map((asset) => asset.storage_key),
+        ),
+      ].slice(0, 24);
+      if (!keys.length) {
+        notify(l("Bu portfolyoda hazır fotoğraf yok.", "No photos available."));
+        return;
+      }
+      const { data: signed, error } = await db.storage
+        .from("everfolio")
+        .createSignedUrls(keys, 3600);
+      if (request !== photoRequest.current) return;
+      if (error) throw error;
+      const urls = Object.fromEntries(
+        signed.flatMap((result, index) =>
+          result.signedUrl ? [[":" + keys[index], result.signedUrl]] : [],
         ),
       );
+      if (!Object.keys(urls).length) throw Error("no signed photos");
+      choose({ id: book.id, urls });
+    } catch {
+      if (request === photoRequest.current)
+        notify(
+          l(
+            "Fotoğraflar hazırlanamadı. Tekrar dene.",
+            "Unable to prepare photos. Try again.",
+          ),
+        );
     } finally {
-      setSaving(false);
+      if (request === photoRequest.current) setLoadingChoices(false);
     }
   }
   async function update(
@@ -584,6 +628,8 @@ export function PortfolioLibrary({
       setPublishError("");
       await action();
       if (publicationId) setPublishedId(publicationId);
+      photoRequest.current++;
+      setLoadingChoices(false);
       choose(undefined);
       notify("");
       setDraft(undefined);
@@ -1157,12 +1203,16 @@ export function PortfolioLibrary({
                     {draft.gallery?.length ?? 0}
                   </Text>
                   <Button
-                    disabled={saving}
+                    disabled={saving || loadingChoices || choices?.id === p.id}
                     icon={Images}
-                    text={l(
-                      "Anılardan fotoğraf seç",
-                      "Choose photos from memories",
-                    )}
+                    text={
+                      loadingChoices
+                        ? l("Hazırlanıyor…", "Preparing…")
+                        : l(
+                            "Anılardan fotoğraf seç",
+                            "Choose photos from memories",
+                          )
+                    }
                     press={() => void preparePhotos(p)}
                   />
                   {choices?.id === p.id && (
@@ -1177,7 +1227,7 @@ export function PortfolioLibrary({
                         horizontal
                         contentContainerStyle={{ gap: 10 }}
                       >
-                        {choices.photos.map((photo, index) => {
+                        {Object.keys(choices.urls).map((photo, index) => {
                           const selected =
                             draft.gallery?.includes(photo) ?? false;
                           return (
@@ -1204,7 +1254,7 @@ export function PortfolioLibrary({
                               style={{ gap: 5 }}
                             >
                               <Image
-                                source={{ uri: jpeg(photo) }}
+                                source={{ uri: previewPhoto(photo) }}
                                 style={{
                                   width: 116,
                                   height: 116,
@@ -1239,12 +1289,12 @@ export function PortfolioLibrary({
                         {draft.gallery.map((photo, i) => (
                           <View key={i} style={{ width: 128, gap: 4 }}>
                             <StoryPhoto
-                              uri={jpeg(photo)}
+                              uri={previewPhoto(photo)}
                               label={draft.title}
                               photos={draftSlides}
                             >
                               <Image
-                                source={{ uri: jpeg(photo) }}
+                                source={{ uri: previewPhoto(photo) }}
                                 style={{ height: 128, borderRadius: 14 }}
                                 resizeMode="contain"
                               />
@@ -1349,7 +1399,47 @@ export function PortfolioLibrary({
                     press={() =>
                       void update(async () => {
                         const table = db.from("published_portfolios");
-                        const gallery = draft.gallery ?? [];
+                        const selectedPhotos = draft.gallery ?? [];
+                        const newPhotos = selectedPhotos.filter((photo) =>
+                          photo.startsWith(":"),
+                        );
+                        const sources = new Map<string, string[]>();
+                        if (newPhotos.length) {
+                          const { data, error } = await db.storage
+                            .from("everfolio")
+                            .createSignedUrls(
+                              newPhotos.map((photo) => photo.slice(1)),
+                              600,
+                            );
+                          if (error) throw error;
+                          for (const [index, photo] of newPhotos.entries()) {
+                            const uri = data[index]?.signedUrl;
+                            if (!uri) throw Error("missing photo");
+                            sources.set(photo, [uri]);
+                          }
+                        }
+                        const encoded = await pdfPhotos(
+                          newPhotos,
+                          {},
+                          sources,
+                          24,
+                          960,
+                        );
+                        const gallery = selectedPhotos.map((photo) => {
+                          if (!photo.startsWith(":")) return photo;
+                          const result = encoded.get(photo)?.[0];
+                          if (!result) throw Error("missing photo");
+                          return result;
+                        });
+                        if (
+                          gallery.reduce(
+                            (sum, photo) => sum + photo.length,
+                            0,
+                          ) > 12_000_000
+                        )
+                          throw Object.assign(new Error("gallery size"), {
+                            code: "23514",
+                          });
                         // A cover is optional. Keep the selected gallery even if the device cannot resize a data URI.
                         let thumbnail: string | null = null;
                         if (gallery.length) {

@@ -3,6 +3,13 @@ export const translations: Record<
   string,
   readonly [string, string, string, string, string]
 > = {
+  "separate with commas": [
+    "Durch Kommas trennen",
+    "Separa con virgole",
+    "Separa con comas",
+    "افصل بفواصل",
+    "Разделяйте запятыми",
+  ],
   "select the song again. mp3, m4a, aac or wav \u00b7 up to 20 mb.": [
     "Wähle das Lied erneut. MP3, M4A, AAC oder WAV · Bis 20 MB.",
     "Scegli di nuovo il brano. MP3, M4A, AAC o WAV · Fino a 20 MB.",
