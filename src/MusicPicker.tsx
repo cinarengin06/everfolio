@@ -24,6 +24,7 @@ function NativeTrack({
   const player = useVideoPlayer(uri, (p) => {
     p.loop = true;
     p.volume = 0.45;
+    p.audioMixingMode = "doNotMix";
   });
   const { isPlaying: playing } = useEvent(player, "playingChange", {
     isPlaying: player.playing,
@@ -32,8 +33,10 @@ function NativeTrack({
     status: player.status,
   });
   useEffect(() => {
-    if (autoPlay) void player.play();
-  }, [autoPlay, player]);
+    if (autoPlay && status === "readyToPlay") {
+      void player.play();
+    }
+  }, [autoPlay, status, player]);
   const failed = status === "error";
   const Icon = playing ? Pause : Play;
   const label = playing ? l("Müziği durdur", "Pause music") : l("Müziği başlat", "Play music");
