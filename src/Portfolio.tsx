@@ -1581,13 +1581,10 @@ export function Portfolio({
                       style={[s.title, { flexShrink: 1, fontSize: 32 }]}
                     >
                       {tr
-                        ? possessive(firstName) + " Hikâyesi"
+                        ? l("Merhaba, ", "Hello, ") + possessive(firstName) + " yolculuğu"
                         : i18n.language === "en"
-                          ? firstName + "’s Story"
-                          : l("Hikâye", "Story of {name}").replace(
-                              "{name}",
-                              firstName,
-                            )}
+                          ? "Hello, " + firstName + "’s journey"
+                          : l("Merhaba, ", "Hello, ") + firstName + "’s story"}
                     </Text>
                     {students.length > 1 && (
                       <ChevronDown size={17} color={c.sub} />
