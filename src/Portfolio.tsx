@@ -1718,40 +1718,7 @@ export function Portfolio({
                       </Text>
                     </Pressable>
                   </>
-                ) : !complete.length && writable ? (
-                  <View style={s.card}>
-                    <Text style={[s.label, { color: c.accent }]}>
-                      {l("İlk anı", "First memory")}
-                    </Text>
-                    <Text style={s.heading}>
-                      {l("İlk hikâyeniz ne olsun?", "Begin with a memory")}
-                    </Text>
-                    <Text style={s.body}>
-                      {l(
-                        "Bir fotoğraf, sertifika veya proje seç. İstersen sadece birkaç cümle yaz.",
-                        "Choose a photo, certificate or project. Review your draft before saving.",
-                      )}
-                    </Text>
-                  </View>
-                ) : (
-                  <Text style={s.body}>
-                    {l(
-                      "Bu dönem için henüz kayıt yok.",
-                      "No entries for this period.",
-                    )}
-                  </Text>
                 )}
-                {writable && !complete.length && (
-                  <Button
-                    primary
-                    text={l(
-                      "İlk anıyı veya başarıyı ekle",
-                      "Add a first memory or achievement",
-                    )}
-                    press={() => go(2)}
-                  />
-                )}
-                {!homeRecent.length && !!complete.length && shortcuts}
                 {!db && (
                   <Text style={s.meta}>
                     {l(
