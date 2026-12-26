@@ -151,24 +151,14 @@ export function Family({
   }, [owner]);
   const active = group?.students.filter((s) => !s.archived_at) ?? [];
   async function deleteProfile(student: Student) {
-    await db
-      .from("students")
-      .update({ archived_at: new Date().toISOString() })
-      .eq("id", student.id)
-      .eq("family_id", student.family_id)
-      .is("archived_at", null)
-      .throwOnError();
+    await db.rpc("delete_student", { target_student: student.id }).throwOnError();
     set((old) =>
       old.map((g) =>
         g.id !== student.family_id
           ? g
           : {
               ...g,
-              students: g.students.map((item) =>
-                item.id === student.id
-                  ? { ...item, archived_at: new Date().toISOString() }
-                  : item,
-              ),
+              students: g.students.filter((item) => item.id !== student.id),
             },
       ),
     );
