@@ -213,6 +213,7 @@ export function Portfolio({
   const [bookAction, setBookAction] = useState<"edit" | "export">();
   const [savedPortfolio, setSavedPortfolio] = useState<SavedPortfolio>();
   const [savedPublished, setSavedPublished] = useState(false);
+  const [portfolioRevision, setPortfolioRevision] = useState(0);
   const [publishTarget, setPublishTarget] = useState<SavedPortfolio>();
   const [sessionYear, scope] = useState("");
   const [deleting, block] = useState(false);
@@ -1668,6 +1669,20 @@ export function Portfolio({
                 />
                 <Builder top={top}
                   published={savedPublished}
+                  onUnpublish={async () => {
+                    if (!savedPortfolio || !db) return;
+                    try {
+                      await db
+                        .from("published_portfolios")
+                        .delete()
+                        .eq("id", savedPortfolio.id)
+                        .throwOnError();
+                      setSavedPublished(false);
+                      setPortfolioRevision((value) => value + 1);
+                    } catch {
+                      issue(true);
+                    }
+                  }}
                   onPublish={() => {
                     if (savedPortfolio && db) {
                       setPublishTarget(savedPortfolio);
@@ -1772,7 +1787,7 @@ export function Portfolio({
                     videos={videos}
                     section={portfolioSection}
                     selectSection={setPortfolioSection}
-                    key={current.id}
+                    key={current.id + "-" + portfolioRevision}
                     db={db ?? client}
                     localBooks={localBooks}
                     localChange={(book, remove) =>
