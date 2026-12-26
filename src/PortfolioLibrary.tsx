@@ -667,13 +667,13 @@ export function PortfolioLibrary({
         accessibilityRole="button"
         accessibilityState={{ selected, disabled: togglingFavorite }}
         style={({ pressed }) => ({
-          width: 44,
-          height: 44,
+          minWidth: 42,
+          minHeight: 44,
+          paddingHorizontal: 8,
           borderRadius: 22,
           alignItems: "center",
           justifyContent: "center",
-          backgroundColor: "#FFFFFFED",
-          opacity: pressed ? 0.75 : 1,
+          opacity: pressed ? 0.6 : 1,
         })}
         disabled={togglingFavorite}
         accessibilityLabel={
@@ -1038,10 +1038,7 @@ export function PortfolioLibrary({
             const excerpts = excerptFor(p);
             return (
               <View
-                style={[
-                  cinemaCell,
-                  (removing === p.id || mine.length === 1) && { width: "100%" },
-                ]}
+                style={cinemaCell}
                 key={p.id}
               >
                 {page && publishedId === p.id && (
@@ -1074,11 +1071,13 @@ export function PortfolioLibrary({
                       : []),
                     page ? l("Herkese açık", "Public") : l("Özel", "Private"),
                   ].join(" · ")}
-                  favorite={favoriteAction(p.id)}
                   onOpen={() => open(p, undefined, !!page)}
                 />
-                {!!uid && db && page && (
-                  <View style={footer}>{reactions(page)}</View>
+                {!!uid && (
+                  <View style={footer}>
+                    {page ? reactions(page) : null}
+                    {favoriteAction(p.id)}
+                  </View>
                 )}
                 {db && page && removing === p.id && (
                   <View style={s.stack}>
@@ -1509,11 +1508,11 @@ export function PortfolioLibrary({
                 onHold={() =>
                   hold({ id: p.id, title: p.title, published: true })
                 }
-                favorite={favoriteAction(p.id)}
                 onOpen={() => void viewPublication(p)}
               />
               <PublicActions compact db={db} uid={uid} id={p.id} tr={tr}>
                 {reactions(p)}
+                {favoriteAction(p.id)}
               </PublicActions>
             </View>
           ))}
