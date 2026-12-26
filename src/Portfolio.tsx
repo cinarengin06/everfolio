@@ -1116,18 +1116,10 @@ export function Portfolio({
                   </ProfileGroup>
                 )}
                 {children}
+                {children}
                 {current && (
                   <ProfileGroup>
                     {collection("profile")}
-                    {db && current && !!complete.length && !state && (
-                      <ArchiveButton
-                        key={current.id}
-                        db={db}
-                        rows={complete}
-                        tr={tr}
-                        name={current.display_name}
-                      />
-                    )}
                   </ProfileGroup>
                 )}
 
@@ -1209,6 +1201,15 @@ export function Portfolio({
                           disabled={theme.saving || !theme.ready}
                           app
                         />
+                        {db && current && !!complete.length && !state && (
+                          <ArchiveButton
+                            key={current.id}
+                            db={db}
+                            rows={complete}
+                            tr={tr}
+                            name={current.display_name}
+                          />
+                        )}
                         {theme.failed && (
                           <Text
                             accessibilityRole="alert"
