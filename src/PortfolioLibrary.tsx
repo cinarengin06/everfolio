@@ -713,9 +713,15 @@ export function PortfolioLibrary({
       })
       .join("\n\n");
   }
+  const handledPublishTarget = useRef("");
   useEffect(() => {
-    if (!publishTarget) return;
+    if (!publishTarget) {
+      handledPublishTarget.current = "";
+      return;
+    }
+    if (loading || handledPublishTarget.current === publishTarget.id) return;
     const target = publishTarget;
+    handledPublishTarget.current = target.id;
     if (!db || !uid) {
       onPublishTargetHandled?.();
       return;
@@ -739,7 +745,7 @@ export function PortfolioLibrary({
       });
       onPublishTargetHandled?.();
     }
-  }, [publishTarget, db, uid, pages, profileLine, onPublishTargetHandled]);
+  }, [publishTarget, loading, db, uid, pages, profileLine, onPublishTargetHandled]);
 
   function extraActions(p: SavedPortfolio) {
     const page = pages.find((x) => x.id === p.id);
