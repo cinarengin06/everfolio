@@ -280,6 +280,19 @@ export function Portfolio({
     ) ??
     list.find((x) => x.status === "published") ??
     list[0];
+  const homeEntries = list.filter((x) => x.status === "published");
+  const homeRecent = [...homeEntries]
+    .sort((a, b) =>
+      (b.event_date ?? "").localeCompare(a.event_date ?? ""),
+    )
+    .filter((x) => x.id !== featured?.id)
+    .slice(0, 3);
+  const homeStats = [
+    { label: l("Anı", "Memories"), value: homeEntries.length, tint: "#DDEBE7" },
+    { label: l("Başarı", "Achievements"), value: homeEntries.filter((x) => x.category === "achievement" || x.category === "certificate").length, tint: "#F7E9D2" },
+    { label: l("Proje", "Projects"), value: homeEntries.filter((x) => x.category === "project").length, tint: "#E4EAF1" },
+    { label: l("Etkinlik", "Activities"), value: homeEntries.filter((x) => x.category === "activity").length, tint: "#F4E2DC" },
+  ];
   const extraPhotos = useExtraPhotos(
     db,
     featured ? extraKeys[featured.id] : undefined,
@@ -1601,6 +1614,30 @@ export function Portfolio({
                     .filter(Boolean)
                     .join(" · ")}
                 </Text>
+                <View style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
+                  {homeStats.map((stat) => (
+                    <View
+                      key={stat.label}
+                      style={{
+                        flex: 1,
+                        minWidth: 0,
+                        borderRadius: 15,
+                        paddingVertical: 12,
+                        paddingHorizontal: 8,
+                        backgroundColor: stat.tint,
+                        alignItems: "center",
+                        gap: 3,
+                      }}
+                    >
+                      <Text style={[s.title, { fontSize: 23, color: "#26344D" }]}>
+                        {stat.value}
+                      </Text>
+                      <Text style={[s.meta, { fontSize: 11, color: "#526477" }]} numberOfLines={1}>
+                        {stat.label}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
 
                 {featured ? (
                   <>
@@ -1686,8 +1723,41 @@ export function Portfolio({
                         </Text>
                       )}
                     </View>
+                    {!!homeRecent.length && (
+                      <>
+                        {heading(l("Hikâyeden son sayfalar", "More recent moments"), 1)}
+                        <View style={{ flexDirection: "row", gap: 10 }}>
+                          {homeRecent.map((entry) => (
+                            <Pressable
+                              key={entry.id}
+                              accessibilityRole="button"
+                              onPress={() => view(entry)}
+                              style={{
+                                flex: 1,
+                                minWidth: 0,
+                                borderRadius: 16,
+                                overflow: "hidden",
+                                backgroundColor: c.card,
+                                borderWidth: 1,
+                                borderColor: c.line,
+                              }}
+                            >
+                              {cover(entry, 104)}
+                              <View style={{ padding: 9, gap: 4 }}>
+                                <Text numberOfLines={2} style={[s.label, { color: c.ink }]}>
+                                  {entry.title}
+                                </Text>
+                                <Text numberOfLines={1} style={s.meta}>
+                                  {displayDate(entry.event_date, tr)}
+                                </Text>
+                              </View>
+                            </Pressable>
+                          ))}
+                        </View>
+                      </>
+                    )}
                     {!!homeYears.size &&
-                      heading(l("Yıllara göre", "By year"), 1)}
+                      heading(l("Yıllara göre hikâyeniz", "Your story through the years"), 1)}
                     {!!homeYears.size && (
                       <View
                         style={{
