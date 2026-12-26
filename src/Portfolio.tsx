@@ -174,6 +174,8 @@ export function Portfolio({
   const theme = useTheme();
   const [tour, showTour] = useState(false);
   const [profile, setProfile] = useState<Student | "new" | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<Student | null>(null);
+  const [deleteAcknowledged, setDeleteAcknowledged] = useState(false);
   const [notice, setNotice] = useState("");
   const [progressLabel, progress] = useState("");
   const [page, setPage] = useState(0),
@@ -1055,35 +1057,10 @@ export function Portfolio({
                                 accessibilityLabel={
                                   x.display_name + ", " + l("Sil", "Delete")
                                 }
-                                onPress={() =>
-                                  Alert.alert(
-                                    l("Çocuğu sil?", "Delete child?"),
-                                    l(
-                                      "Bu çocuğa ait tüm anılar, dosyalar ve portfolyolar kalıcı olarak silinecek. Bu işlem geri alınamaz.",
-                                      "All memories, files and portfolios belonging to this child will be permanently deleted. This cannot be undone.",
-                                    ),
-                                    [
-                                      {
-                                        text: l("Vazgeç", "Cancel"),
-                                        style: "cancel",
-                                      },
-                                      {
-                                        text: l("Sil", "Delete"),
-                                        style: "destructive",
-                                        onPress: () =>
-                                          void deleteProfile(x).catch(() =>
-                                            Alert.alert(
-                                              l("Silinemedi", "Could not delete"),
-                                              l(
-                                                "Lütfen tekrar deneyin.",
-                                                "Please try again.",
-                                              ),
-                                            ),
-                                          ),
-                                      },
-                                    ],
-                                  )
-                                }
+                                onPress={() => {
+                                  setDeleteAcknowledged(false);
+                                  setPendingDelete(x);
+                                }}
                                 style={{
                                   minWidth: 44,
                                   height: 44,
@@ -1116,12 +1093,114 @@ export function Portfolio({
                   </ProfileGroup>
                 )}
                 {children}
-                {children}
                 {current && (
                   <ProfileGroup>
                     {collection("profile")}
                   </ProfileGroup>
                 )}
+
+                <Modal
+                  visible={!!pendingDelete}
+                  transparent
+                  animationType="fade"
+                  onRequestClose={() => {
+                    setPendingDelete(null);
+                    setDeleteAcknowledged(false);
+                  }}
+                >
+                  <View
+                    style={{
+                      flex: 1,
+                      backgroundColor: "rgba(20, 28, 40, 0.56)",
+                      justifyContent: "center",
+                      padding: 24,
+                    }}
+                  >
+                    <View
+                      style={{
+                        backgroundColor: "#F9F6EF",
+                        borderRadius: 24,
+                        padding: 24,
+                        gap: 16,
+                      }}
+                    >
+                      <View style={{ gap: 8 }}>
+                        <Text style={{ color: "#A54432", fontSize: 12, fontWeight: "700", letterSpacing: 1 }}>
+                          {l("GERİ ALINAMAZ İŞLEM", "IRREVERSIBLE ACTION")}
+                        </Text>
+                        <Text style={{ color: "#26344D", fontSize: 22, fontWeight: "700" }}>
+                          {l("Çocuğu ve tüm içeriklerini sil", "Delete child and all content")}
+                        </Text>
+                        <Text style={{ color: "#4D5665", fontSize: 15, lineHeight: 22 }}>
+                          {l(
+                            pendingDelete
+                              ? pendingDelete.display_name + " profiline ait eklenen tüm anılar, fotoğraflar, videolar, belgeler ve portfolyolar kalıcı olarak silinecektir. Bu işlem geri alınamaz.",
+                            "All memories, photos, videos, documents and portfolios added to this child's profile will be permanently deleted. This cannot be undone."
+                          )}
+                        </Text>
+                      </View>
+                      <Pressable
+                        accessibilityRole="checkbox"
+                        accessibilityState={{ checked: deleteAcknowledged }}
+                        onPress={() => setDeleteAcknowledged((value) => !value)}
+                        style={{ flexDirection: "row", alignItems: "flex-start", gap: 12, paddingVertical: 8 }}
+                      >
+                        <View style={{
+                          width: 22, height: 22, borderRadius: 6, borderWidth: 1.5,
+                          borderColor: deleteAcknowledged ? "#26344D" : "#9AA1AA",
+                          backgroundColor: deleteAcknowledged ? "#26344D" : "transparent",
+                          alignItems: "center", justifyContent: "center",
+                        }}>
+                          {deleteAcknowledged && <Text style={{ color: "#FFFFFF", fontWeight: "700" }}>✓</Text>}
+                        </View>
+                        <Text style={{ flex: 1, color: "#26344D", fontSize: 14, lineHeight: 21 }}>
+                          {l(
+                            "Bu çocuğa ait tüm içeriklerin geri alınamayacak şekilde silineceğini okudum ve kabul ediyorum.",
+                            "I understand and accept that all content belonging to this child will be permanently deleted and cannot be recovered."
+                          )}
+                        </Text>
+                      </Pressable>
+                      <Pressable
+                        accessibilityRole="button"
+                        disabled={!deleteAcknowledged || !pendingDelete}
+                        onPress={() => {
+                          const target = pendingDelete;
+                          if (!target) return;
+                          setPendingDelete(null);
+                          setDeleteAcknowledged(false);
+                          void deleteProfile(target).catch(() =>
+                            Alert.alert(
+                              l("Silinemedi", "Could not delete"),
+                              l("Lütfen tekrar deneyin.", "Please try again."),
+                            ),
+                          );
+                        }}
+                        style={{
+                          minHeight: 50, borderRadius: 14, alignItems: "center",
+                          justifyContent: "center", paddingHorizontal: 16,
+                          backgroundColor: deleteAcknowledged ? "#A54432" : "#D8D5CF",
+                          opacity: deleteAcknowledged ? 1 : 0.65,
+                        }}
+                      >
+                        <Text style={{ color: "#FFFFFF", fontSize: 14, fontWeight: "700", textAlign: "center" }}>
+                          {l("Tüm içerikleri kalıcı olarak sil", "Permanently delete all content")}
+                        </Text>
+                      </Pressable>
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={() => {
+                          setPendingDelete(null);
+                          setDeleteAcknowledged(false);
+                        }}
+                        style={{ minHeight: 44, alignItems: "center", justifyContent: "center" }}
+                      >
+                        <Text style={{ color: "#26344D", fontWeight: "600" }}>
+                          {l("Vazgeç", "Cancel")}
+                        </Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                </Modal>
 
                 {tour && (
                   <Modal
