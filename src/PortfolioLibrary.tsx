@@ -344,18 +344,18 @@ export function PortfolioLibrary({
           .select("id,gallery")
           .in("id", withoutThumbnail.map((page) => page.id))
           .throwOnError();
-        const covers = new Map(
+        const covers: Record<string, string | undefined> = Object.fromEntries(
           (fullPages ?? []).map((page) => [
             page.id,
-            Array.isArray(page.gallery) && page.gallery.length
+            Array.isArray(page.gallery) && typeof page.gallery[0] === "string"
               ? page.gallery[0]
               : undefined,
           ]),
         );
         for (const page of published) {
           if (!page.thumbnail) {
-            const cover = covers.get(page.id);
-            if (typeof cover === "string" && cover) page.thumbnail = cover;
+            const cover = covers[page.id];
+            if (cover) page.thumbnail = cover;
           }
         }
       }
