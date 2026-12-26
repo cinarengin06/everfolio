@@ -274,18 +274,13 @@ export function Portfolio({
   const covers = { ...posters, ...photos };
   const firstName = current?.display_name.trim().split(/\s+/)[0];
   useLaunchReady(state === "error" || (!state && coversReady));
-  const featured =
-    list.find(
-      (x) => x.status === "published" && (covers[x.id] || videos[x.id]?.length),
-    ) ??
-    list.find((x) => x.status === "published") ??
-    list[0];
   const homeEntries = list.filter((x) => x.status === "published");
   const homeRecent = [...homeEntries]
     .sort((a, b) =>
-      (b.event_date ?? "").localeCompare(a.event_date ?? ""),
+      (b.created_at ?? b.event_date ?? "").localeCompare(
+        a.created_at ?? a.event_date ?? "",
+      ),
     )
-    .filter((x) => x.id !== featured?.id)
     .slice(0, 3);
   const homeStats = [
     { label: l("Anı", "Memories"), value: homeEntries.length, tint: "#DDEBE7" },
@@ -293,18 +288,6 @@ export function Portfolio({
     { label: l("Proje", "Projects"), value: homeEntries.filter((x) => x.category === "project").length, tint: "#E4EAF1" },
     { label: l("Etkinlik", "Activities"), value: homeEntries.filter((x) => x.category === "activity").length, tint: "#F4E2DC" },
   ];
-  const extraPhotos = useExtraPhotos(
-    db,
-    featured ? extraKeys[featured.id] : undefined,
-  );
-  const morePhotos = db
-    ? extraPhotos
-    : featured
-      ? (localFiles[featured.id] ?? [])
-          .filter((f) => f.mime.startsWith("image/"))
-          .slice(1)
-          .map((f) => f.uri)
-      : [];
   const localImages = Object.fromEntries(
     Object.entries(localFiles).map(([key, files]) => [
       key,
@@ -748,6 +731,13 @@ export function Portfolio({
           key={key}
           index={i}
           label={label}
+          count={
+            key === "memory" ? homeStats[0].value
+              : key === "achievement" ? homeStats[1].value
+                : key === "project" ? homeStats[2].value
+                  : key === "activity" ? homeStats[3].value
+                    : undefined
+          }
           icon={<Icon size={24} strokeWidth={2.1} color={tones[i][2]} />}
           press={() => {
             go(key === "portfolio" ? 3 : 1);
@@ -1614,148 +1604,38 @@ export function Portfolio({
                     .filter(Boolean)
                     .join(" · ")}
                 </Text>
-                <View style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
-                  {homeStats.map((stat) => (
-                    <View
-                      key={stat.label}
-                      style={{
-                        flex: 1,
-                        minWidth: 0,
-                        borderRadius: 15,
-                        paddingVertical: 12,
-                        paddingHorizontal: 8,
-                        backgroundColor: stat.tint,
-                        alignItems: "center",
-                        gap: 3,
-                      }}
-                    >
-                      <Text style={[s.title, { fontSize: 23, color: "#26344D" }]}>
-                        {stat.value}
-                      </Text>
-                      <Text style={[s.meta, { fontSize: 11, color: "#526477" }]} numberOfLines={1}>
-                        {stat.label}
-                      </Text>
-                    </View>
-                  ))}
-                </View>
-
-                {featured ? (
+                {homeRecent.length > 0 ? (
                   <>
-                    {heading(l("Son Anılar", "Recent memories"), 1)}
-                    <View
-                      style={{
-                        borderBottomWidth: 1,
-                        borderColor: c.line,
-                        paddingBottom: 14,
-                      }}
-                    >
-                      <AttachmentGallery compact key={featured.id}>
-                        {photos[featured.id] != null ? (
-                          [photos[featured.id], ...morePhotos].map((uri, i) => (
-                            <Pressable
-                              key={i}
-                              accessibilityRole="button"
-                              onLongPress={
-                                demo ? undefined : () => hold(featured)
-                              }
-                              onPress={() => view(featured)}
-                            >
-                              <PostImage
-                                uri={uri}
-                                label={featured.title}
-                                video={i === 0 && !!videos[featured.id]?.length}
-                              />
-                            </Pressable>
-                          ))
-                        ) : (
-                          <Pressable
-                            accessibilityRole="button"
-                            accessibilityLabel={featured.title}
-                            onLongPress={
-                              demo ? undefined : () => hold(featured)
-                            }
-                            onPress={() => view(featured)}
-                          >
-                            {cover(featured, 210)}
-                          </Pressable>
-                        )}
-                      </AttachmentGallery>
-                      <View style={[s.row, { paddingTop: 9 }]}>
+                    {heading(l("Eklenen Son Anılar", "Recently Added Memories"), 1)}
+                    <View style={{ flexDirection: "row", gap: 10 }}>
+                      {homeRecent.map((entry) => (
                         <Pressable
+                          key={entry.id}
                           accessibilityRole="button"
-                          onLongPress={demo ? undefined : () => hold(featured)}
-                          onPress={() => view(featured)}
-                          style={{ flex: 1, gap: 3 }}
+                          onLongPress={demo ? undefined : () => hold(entry)}
+                          onPress={() => view(entry)}
+                          style={{
+                            flex: 1,
+                            minWidth: 0,
+                            borderRadius: 16,
+                            overflow: "hidden",
+                            backgroundColor: c.card,
+                            borderWidth: 1,
+                            borderColor: c.line,
+                          }}
                         >
-                          <Text style={[s.heading, { fontSize: 24 }]}>
-                            {featured.title}
-                          </Text>
-                          <Text style={s.meta}>
-                            {[
-                              displayDate(featured.event_date, tr),
-                              typeName(featured.category),
-                            ]
-                              .filter(Boolean)
-                              .join(" · ")}
-                          </Text>
+                          {cover(entry, 112)}
+                          <View style={{ padding: 9, gap: 4 }}>
+                            <Text numberOfLines={2} style={[s.label, { color: c.ink }]}>
+                              {entry.title}
+                            </Text>
+                            <Text numberOfLines={1} style={s.meta}>
+                              {displayDate(entry.event_date, tr)}
+                            </Text>
+                          </View>
                         </Pressable>
-                        {!demo && (
-                          <EntryActions compact>
-                            <ShareMemory
-                              key={"share-" + featured.id}
-                              videos={videos}
-                              db={db}
-                              item={featured}
-                              tr={tr}
-                              local={localFiles[featured.id]}
-                              cover={photos[featured.id]}
-                              reportError={setShareProblem}
-                            />
-                          </EntryActions>
-                        )}
-                      </View>
-                      {shareProblem && (
-                        <Text
-                          accessibilityRole="alert"
-                          style={{ color: c.danger }}
-                        >
-                          {l("Anı paylaşılamadı.", "Could not share memory.")}
-                        </Text>
-                      )}
+                      ))}
                     </View>
-                    {!!homeRecent.length && (
-                      <>
-                        {heading(l("Hikâyeden son sayfalar", "More recent moments"), 1)}
-                        <View style={{ flexDirection: "row", gap: 10 }}>
-                          {homeRecent.map((entry) => (
-                            <Pressable
-                              key={entry.id}
-                              accessibilityRole="button"
-                              onPress={() => view(entry)}
-                              style={{
-                                flex: 1,
-                                minWidth: 0,
-                                borderRadius: 16,
-                                overflow: "hidden",
-                                backgroundColor: c.card,
-                                borderWidth: 1,
-                                borderColor: c.line,
-                              }}
-                            >
-                              {cover(entry, 104)}
-                              <View style={{ padding: 9, gap: 4 }}>
-                                <Text numberOfLines={2} style={[s.label, { color: c.ink }]}>
-                                  {entry.title}
-                                </Text>
-                                <Text numberOfLines={1} style={s.meta}>
-                                  {displayDate(entry.event_date, tr)}
-                                </Text>
-                              </View>
-                            </Pressable>
-                          ))}
-                        </View>
-                      </>
-                    )}
                     {!!homeYears.size &&
                       heading(l("Yıllara göre hikâyeniz", "Your story through the years"), 1)}
                     {!!homeYears.size && (
