@@ -1732,7 +1732,7 @@ export function Portfolio({
                     press={() => go(2)}
                   />
                 )}
-                {!featured && !!complete.length && shortcuts}
+                {!homeRecent.length && !!complete.length && shortcuts}
                 {!db && (
                   <Text style={s.meta}>
                     {l(
