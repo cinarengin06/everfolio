@@ -11,6 +11,7 @@ import { GradePicker } from "./GradePicker";
 import Check from "lucide-react-native/icons/check";
 import Eye from "lucide-react-native/icons/eye";
 import Globe from "lucide-react-native/icons/globe";
+import EyeOff from "lucide-react-native/icons/eye-off";
 import Film from "lucide-react-native/icons/film";
 import Images from "lucide-react-native/icons/images";
 import { EntryAction, EntryActions } from "./EntryActions";
@@ -60,6 +61,7 @@ export function Builder({
   onPreviewChange,
   onRemoved,
   onPublish,
+  onUnpublish,
   published = false,
 }: {
   top: () => void;
@@ -78,6 +80,7 @@ export function Builder({
   onRemoved: () => void;
   onPreviewChange: (visible: boolean) => void;
   onPublish?: () => void;
+  onUnpublish?: () => void | Promise<void>;
   published?: boolean;
 }) {
   const { i18n } = useTranslation(),
@@ -874,12 +877,22 @@ export function Builder({
                 tone={3}
                 label={published
                   ? l("Yayını düzenle", "Edit publication")
-                  : l("Portfolyoyu yayınla", "Publish portfolio")}
+                  : l("Yayınla", "Publish")}
                 hint={published
                   ? l("Herkese açık yayını yönet", "Manage public publication")
                   : l("Herkese açık yap", "Make this portfolio public")}
                 disabled={busy || hasChanges}
                 run={onPublish}
+              />
+            )}
+            {saved && db && published && onUnpublish && (
+              <EntryAction
+                icon={EyeOff}
+                tone={1}
+                label={l("Yayından kaldır", "Unpublish")}
+                hint={l("Portfolyo özel alanında kalır", "Keep the portfolio private")}
+                disabled={busy}
+                run={() => void onUnpublish()}
               />
             )}
             {saved && db && !hasChanges && (
