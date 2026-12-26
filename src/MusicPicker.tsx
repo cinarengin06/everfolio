@@ -11,7 +11,15 @@ import { useDesign } from "./design";
 import { pickSong, soundtrack, isSong } from "./music";
 import { localize as l } from "./languages";
 import { themeLabels } from "./ThemePicker";
-function NativeTrack({ uri }: { uri: string }) {
+function NativeTrack({
+  uri,
+  autoPlay = false,
+  compact = false,
+}: {
+  uri: string;
+  autoPlay?: boolean;
+  compact?: boolean;
+}) {
   const { s, c } = useDesign();
   const player = useVideoPlayer(uri, (p) => {
     p.loop = true;
@@ -23,23 +31,40 @@ function NativeTrack({ uri }: { uri: string }) {
   const { status } = useEvent(player, "statusChange", {
     status: player.status,
   });
+  useEffect(() => {
+    if (autoPlay) void player.play();
+  }, [autoPlay, player]);
   const failed = status === "error";
   const Icon = playing ? Pause : Play;
+  const label = playing ? l("Müziği durdur", "Pause music") : l("Müziği başlat", "Play music");
   return failed ? (
     <Text style={s.meta}>{l("Şarkı açılamadı.", "Cannot open song.")}</Text>
   ) : (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={label}
       onPress={() => (playing ? player.pause() : player.play())}
       style={[
         s.row,
-        { padding: 10, backgroundColor: c.action, borderRadius: 20 },
+        compact
+          ? {
+              width: 36,
+              height: 36,
+              padding: 0,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: c.action,
+              borderRadius: 18,
+            }
+          : { padding: 10, backgroundColor: c.action, borderRadius: 20 },
       ]}
     >
       <Icon color={c.onAction} size={17} />
-      <Text style={[s.label, { color: c.onAction }]}>
-        {playing ? l("Duraklat", "Pause") : l("Dinle", "Listen")}
-      </Text>
+      {!compact && (
+        <Text style={[s.label, { color: c.onAction }]}>
+          {playing ? l("Duraklat", "Pause") : l("Dinle", "Listen")}
+        </Text>
+      )}
     </Pressable>
   );
 }
@@ -47,10 +72,14 @@ export function MusicPicker({
   choice,
   theme,
   change,
+  autoPlay = false,
+  compact = false,
 }: {
   choice: string;
   theme: number;
   change?: (x: string) => void;
+  autoPlay?: boolean;
+  compact?: boolean;
 }) {
   const { s, c } = useDesign();
   const [track, setTrack] = useState<{
@@ -80,6 +109,14 @@ export function MusicPicker({
     };
   }, [theme, choice]);
   if (!change && choice === "off") return null;
+  if (compact) {
+    if (!uri || Platform.OS === "web") return null;
+    return (
+      <View style={{ alignItems: "flex-end", minHeight: 36 }}>
+        <NativeTrack key={choice + ":" + theme} uri={uri} autoPlay={autoPlay} compact />
+      </View>
+    );
+  }
   return (
     <View style={s.card}>
       <View style={s.between}>
@@ -94,7 +131,7 @@ export function MusicPicker({
           </Text>
         </View>
         {!!uri && Platform.OS !== "web" && (
-          <NativeTrack key={choice} uri={uri} />
+          <NativeTrack key={choice + ":" + theme} uri={uri} autoPlay={autoPlay} />
         )}
       </View>
       {!!uri && Platform.OS === "web" && (
