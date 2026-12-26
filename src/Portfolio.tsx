@@ -43,7 +43,6 @@ import { ShareMemory } from "./ShareMemory";
 import Trophy from "lucide-react-native/icons/trophy";
 import FlaskConical from "lucide-react-native/icons/flask-conical";
 import Volleyball from "lucide-react-native/icons/volleyball";
-import import 
 import {
   useWindowDimensions,
   View,
