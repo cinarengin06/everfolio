@@ -13,3 +13,15 @@ android/
 __pycache__/
 .pytest_cache/
 .venv/
+
+# Firebase configuration
+/GoogleService-Info.plist
+/google-services.json
+**/GoogleService-Info.plist
+**/google-services.json
+
+# Local EAS signing credentials and private keys
+credentials.json
+*.keystore
+*.pem
+*.key

@@ -1,5 +1,25 @@
 {
   "build": {
-    "development": { "developmentClient": true, "distribution": "internal" }
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal"
+    },
+    "play-closed": {
+      "distribution": "store",
+      "environment": "preview",
+      "android": {
+        "buildType": "app-bundle"
+      }
+    },
+    "app-store": {
+      "distribution": "store",
+      "environment": "production",
+      "ios": {
+        "simulator": false
+      }
+    }
+  },
+  "cli": {
+    "appVersionSource": "remote"
   }
 }
