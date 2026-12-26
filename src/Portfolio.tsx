@@ -1,3 +1,4 @@
+import { claimThemePrompt } from "./favoriteStore";
 import { ThemePicker } from "./ThemePicker";
 import { localize as l } from "./languages";
 import { LanguagePicker } from "./LanguagePicker";
@@ -34,9 +35,7 @@ import {
   useExtraPhotos,
 } from "./Media";
 import { ArchiveProvider, ArchiveButton, Collections } from "./Collections";
-import { favoriteKey, isFavorite, setFavorite } from "./favoriteStore";
 import { useLaunchReady } from "./launch";
-import Heart from "lucide-react-native/icons/heart";
 import { modes, useTheme } from "./theme";
 import { ShareMemory } from "./ShareMemory";
 import Trophy from "lucide-react-native/icons/trophy";
@@ -116,55 +115,6 @@ const kinds = {
   activity: ["Etkinlik", "Activity", Palette, "#F8DDD3", "#A54432"],
   memory: ["Anı", "Memory", BookOpen, "#E2EDF4", "#385F83"],
 } as const;
-function MemoryHeart({ storageKey, tr }: { storageKey: string; tr: boolean }) {
-  const [liked, setLiked] = useState(false);
-  const [busy, wait] = useState(true);
-  const [failed, fail] = useState(false);
-  useEffect(() => {
-    let active = true;
-    async function load() {
-      try {
-        const saved = await isFavorite(storageKey);
-        if (active) setLiked(saved);
-      } catch {
-        if (active) fail(true);
-      } finally {
-        if (active) wait(false);
-      }
-    }
-    void load();
-    return () => {
-      active = false;
-    };
-  }, [storageKey]);
-  async function toggle() {
-    wait(true);
-    try {
-      await setFavorite(storageKey, !liked);
-      setLiked(!liked);
-      fail(false);
-    } catch {
-      fail(true);
-    } finally {
-      wait(false);
-    }
-  }
-  return (
-    <EntryAction
-      icon={Heart}
-      tone={3}
-      label={failed ? l("Tekrar dene", "Retry") : l("Favori", "Favorite")}
-      hint={
-        liked
-          ? l("Favoriden çıkar", "Remove from favorites")
-          : l("Favoriye ekle", "Add to favorites")
-      }
-      selected={liked}
-      disabled={busy}
-      run={() => void toggle()}
-    />
-  );
-}
 function possessive(name: string) {
   const lower = name.toLocaleLowerCase("tr");
   const v = lower.match(/[aeıioöuü]/g)?.pop();
@@ -374,24 +324,17 @@ export function Portfolio({
 
   const kind = (x: Entry) =>
     kinds[x.category as keyof typeof kinds] ?? kinds.memory;
-  function collection(placement: "bell" | "profile" | "favorites") {
+  function collection(placement: "bell" | "profile") {
     return (
       <Collections
         placement={placement}
-        onHold={demo ? undefined : hold}
-        onPhoto={(x) => {
-          scope("");
-          view(x);
-        }}
-        covers={placement === "favorites" ? covers : undefined}
         key={id + placement}
         rows={complete}
         tr={tr}
         db={db}
-        uid={uid}
         view={(row) => {
           scope("");
-          go(placement === "favorites" ? 3 : 1);
+          go(1);
           view(row);
         }}
       />
@@ -441,6 +384,24 @@ export function Portfolio({
     row: Moment,
     files?: { uri: string; name: string; mime: string; replaces?: string }[],
   ) {
+    const previous = all.filter(
+      (entry) =>
+        entry.student_id === row.student_id &&
+        entry.status === "published" &&
+        !removed.includes(entry.id),
+    );
+    if (
+      uid &&
+      row.status === "published" &&
+      previous.length === 1 &&
+      !previous.some((entry) => entry.id === row.id)
+    ) {
+      void claimThemePrompt(uid)
+        .then((show) => {
+          if (show) present("theme-choice");
+        })
+        .catch(() => {});
+    }
     if (files?.length)
       setLocalFiles((old) => ({
         ...old,
@@ -1372,11 +1333,6 @@ export function Portfolio({
                     ))
                 ) : (
                   <EntryActions>
-                    <MemoryHeart
-                      key={item.id}
-                      storageKey={favoriteKey(uid, item.id)}
-                      tr={tr}
-                    />
                     {writable && (
                       <EntryAction
                         icon={Pencil}
@@ -1567,11 +1523,6 @@ export function Portfolio({
                         </Pressable>
                         {!demo && (
                           <EntryActions compact>
-                            <MemoryHeart
-                              key={featured.id}
-                              storageKey={favoriteKey(uid, featured.id)}
-                              tr={tr}
-                            />
                             <ShareMemory
                               key={"share-" + featured.id}
                               videos={videos}
@@ -1767,35 +1718,12 @@ export function Portfolio({
                       selectSection={setPortfolioSection}
                     />
                     {portfolioSection === "favorites" ? (
-                      samples
-                        .filter((x) =>
-                          ["bike", "robot", "tennis"].includes(x.id),
-                        )
-                        .map((row) => (
-                          <View key={row.id} style={s.card}>
-                            <Pressable
-                              onPress={() => {
-                                scope("");
-                                view(row);
-                              }}
-                            >
-                              <PostImage uri={row.photo} label={row.title} />
-                            </Pressable>
-                            <Pressable
-                              accessibilityRole="button"
-                              onPress={() => {
-                                scope("");
-                                view(row);
-                              }}
-                            >
-                              <Text style={s.heading}>{row.title}</Text>
-                              <Text style={s.meta}>
-                                {displayDate(row.event_date, tr)}
-                              </Text>
-                              <Text style={s.body}>{row.description}</Text>
-                            </Pressable>
-                          </View>
-                        ))
+                      <Text style={s.meta}>
+                        {l(
+                          "Henüz favori portfolyo yok.",
+                          "No favorite portfolios yet.",
+                        )}
+                      </Text>
                     ) : (
                       <DemoBooks
                         stories={samples}
@@ -1827,7 +1755,6 @@ export function Portfolio({
                       current.grade ? displayGrade(current.grade, tr) : ""
                     }
                     videos={videos}
-                    favorites={collection("favorites")}
                     section={portfolioSection}
                     selectSection={setPortfolioSection}
                     key={current.id}
@@ -2419,6 +2346,19 @@ export function Portfolio({
                   {l("Anı paylaşılamadı.", "Could not share memory.")}
                 </Text>
               )}
+            </>
+          )}
+          {sheet === "theme-choice" && (
+            <>
+              <Text style={s.heading}>
+                {l("Everfolio’yu kişiselleştir", "Make Everfolio yours")}
+              </Text>
+              <ThemePicker
+                app
+                active={theme.palette}
+                select={theme.setPalette}
+                disabled={theme.saving || !theme.ready}
+              />
             </>
           )}
           {sheet === "student" &&

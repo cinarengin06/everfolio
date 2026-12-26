@@ -6,10 +6,6 @@ import { ProfileRow } from "./ProfileMenu";
 import Download from "lucide-react-native/icons/download";
 import Chart from "lucide-react-native/icons/chart-no-axes-column";
 
-import Heart from "lucide-react-native/icons/heart";
-import Undo2 from "lucide-react-native/icons/undo-2";
-import { favoriteKey, isFavorite, setFavorite } from "./favoriteStore";
-import { PortfolioCard } from "./PortfolioLibrary";
 import Bell from "lucide-react-native/icons/bell";
 import { Pressable, Text, View, AppState, Linking, Alert } from "react-native";
 import { useState, useEffect, useRef } from "react";
@@ -75,57 +71,21 @@ export function ArchiveButton({
 }
 
 export function Collections({
-  onHold,
-  onPhoto,
   placement,
-  covers,
   rows,
   tr,
   db,
-  uid,
   view,
 }: {
-  placement: "bell" | "profile" | "favorites";
-  covers?: Record<string, string | number>;
+  placement: "bell" | "profile";
   rows: Moment[];
   tr: boolean;
   db: DB | null;
-  uid: string;
-  onHold?: (r: Moment) => void;
-  onPhoto?: (r: Moment) => void;
   view: (r: Moment) => void;
 }) {
   const { s, c } = useDesign();
-  const [loading, wait] = useState(false);
-  const [panel, open] = useState(""),
-    [favorites, set] = useState<Moment[]>([]),
-    [failure, fail] = useState(false);
-  const [removedFavorite, setRemovedFavorite] = useState<Moment>();
-  const [changingFavorite, setChangingFavorite] = useState(false);
-  const [favoriteError, setFavoriteError] = useState(false);
-  const favoriteLock = useRef(false);
-
-  async function changeFavorite(row: Moment, selected: boolean) {
-    if (favoriteLock.current) return;
-    favoriteLock.current = true;
-    setChangingFavorite(true);
-    setFavoriteError(false);
-    try {
-      await setFavorite(favoriteKey(uid, row.id), selected);
-      set((old) => {
-        const ids = new Set(old.map((favorite) => favorite.id));
-        if (selected) ids.add(row.id);
-        else ids.delete(row.id);
-        return rows.filter((favorite) => ids.has(favorite.id));
-      });
-      setRemovedFavorite(selected ? undefined : row);
-    } catch {
-      setFavoriteError(true);
-    } finally {
-      favoriteLock.current = false;
-      setChangingFavorite(false);
-    }
-  }
+  const [panel, open] = useState("");
+  const [failure, fail] = useState(false);
   const [inbox, receive] = useState<
     Database["public"]["Tables"]["activity_inbox"]["Row"][]
   >([]);
@@ -175,109 +135,6 @@ export function Collections({
     if (error) fail(true);
     else queue(data);
   }
-  useEffect(() => {
-    if (placement !== "favorites") return;
-    let active = true;
-    void Promise.resolve()
-      .then(() => {
-        if (!active) return [];
-        wait(true);
-        fail(false);
-        return Promise.all(
-          rows.map(async (row) => {
-            return (await isFavorite(favoriteKey(uid, row.id)))
-              ? row
-              : undefined;
-          }),
-        );
-      })
-      .then((items) => {
-        if (active)
-          set(items.filter((row): row is Moment => row !== undefined));
-      })
-      .catch(() => {
-        if (active) fail(true);
-      })
-      .finally(() => {
-        if (active) wait(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [placement, rows, uid]);
-
-  if (placement === "favorites")
-    return (
-      <View style={s.stack}>
-        {removedFavorite && (
-          <View style={s.card}>
-            <Text accessibilityLiveRegion="polite" style={s.body}>
-              {removedFavorite.title} ·{" "}
-              {l("Favoriden çıkarıldı", "Removed from favorites")}
-            </Text>
-            <Button
-              icon={Undo2}
-              text={l("Geri al", "Undo")}
-              disabled={changingFavorite}
-              press={() => void changeFavorite(removedFavorite, true)}
-            />
-          </View>
-        )}
-        {favoriteError && (
-          <Text accessibilityRole="alert" style={{ color: c.danger }}>
-            {l(
-              "Favori güncellenemedi. Tekrar dene.",
-              "Could not update favorite. Try again.",
-            )}
-          </Text>
-        )}
-        {loading ? (
-          <Text style={s.meta}>{l("Yükleniyor…", "Loading…")}</Text>
-        ) : failure ? (
-          <Text style={{ color: c.danger }}>
-            {l("Favoriler açılamadı.", "Could not load favorites.")}
-          </Text>
-        ) : !favorites.length ? (
-          <Text style={s.meta}>
-            {l("Henüz favori anı yok.", "No favorite memories yet.")}
-          </Text>
-        ) : (
-          favorites.map((row) => (
-            <View key={row.id} style={s.card}>
-              <PortfolioCard
-                title={row.title}
-                description={row.description}
-                image={covers?.[row.id]}
-                meta={displayDate(row.event_date, tr)}
-                onPhoto={onPhoto ? () => onPhoto(row) : undefined}
-                onHold={onHold ? () => onHold(row) : undefined}
-                onOpen={() => view(row)}
-              />
-              <View style={{ alignItems: "flex-end" }}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    l("Favoriden çıkar", "Remove from favorites") +
-                    " · " +
-                    row.title
-                  }
-                  disabled={changingFavorite}
-                  onPress={() => void changeFavorite(row, false)}
-                  style={{
-                    width: 44,
-                    height: 44,
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <Heart size={23} color="#F45860" fill="#F45860" />
-                </Pressable>
-              </View>
-            </View>
-          ))
-        )}
-      </View>
-    );
   const names: Record<string, string> = {
     memory: l("Aileye yeni anı eklendi", "New family memory"),
     edit: l("Anı güncellendi", "Memory updated"),
@@ -462,10 +319,7 @@ export function Collections({
           />
         ) : (
           <>
-            {loading && (
-              <Text style={s.meta}>{l("Yükleniyor…", "Loading…")}</Text>
-            )}
-            {!loading && !list.length && (
+            {!list.length && (
               <Text style={s.meta}>
                 {l("Henüz kayıt yok.", "No entries yet.")}
               </Text>

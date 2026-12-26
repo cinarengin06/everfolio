@@ -9,7 +9,7 @@ import { useTranslation } from "react-i18next";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { Button, Sheet, useDesign } from "./design";
 import type { Database } from "./auth";
-import { favoriteKey } from "./favoriteStore";
+import { favoriteKey, writePortfolioFavorites } from "./favoriteStore";
 
 export function LegalLinks() {
   const { c, s } = useDesign();
@@ -102,6 +102,7 @@ export function Account({
         .throwOnError();
       if (data !== true) throw Error();
       finish(true);
+      await writePortfolioFavorites(uid, []).catch(() => {});
       if (Platform.OS !== "web")
         await Promise.allSettled([
           ...families.map((id) =>

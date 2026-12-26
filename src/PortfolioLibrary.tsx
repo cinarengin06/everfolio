@@ -1,3 +1,8 @@
+import Heart from "lucide-react-native/icons/heart";
+import {
+  readPortfolioFavorites,
+  writePortfolioFavorites,
+} from "./favoriteStore";
 import { ThumbnailImage } from "./ThumbnailImage";
 import { useRef, type ReactNode } from "react";
 import {
@@ -317,7 +322,6 @@ export function PortfolioLibrary({
   studentName = "",
   studentGrade = "",
   videos,
-  favorites,
   section: selectedSection,
   selectSection,
   db,
@@ -337,7 +341,6 @@ export function PortfolioLibrary({
   studentGrade?: string;
   db: SupabaseClient<Database> | null;
   videos: Record<string, string[]>;
-  favorites: import("react").ReactNode;
   section: "mine" | "shared" | "favorites";
   selectSection: (section: "mine" | "shared" | "favorites") => void;
   localBooks: SavedPortfolio[];
@@ -357,6 +360,9 @@ export function PortfolioLibrary({
   const edgeBack = useEdgeBack(!!reading, close);
   const section = publicOnly ? "shared" : selectedSection;
   const feed = section === "shared";
+  const viewingFavorites = section === "favorites";
+  const [favoriteIds, setFavoriteIds] = useState<string[]>();
+  const [togglingFavorite, setTogglingFavorite] = useState(false);
   const [mine, setMine] = useState<SavedPortfolio[]>([]);
   const [pages, setPages] = useState<PublishedPortfolio[]>([]);
   const [drawer, expand] = useState("");
@@ -431,6 +437,9 @@ export function PortfolioLibrary({
       setPages([]);
       setMine([]);
       fail(false);
+      const favorites = uid ? await readPortfolioFavorites(uid) : [];
+      if (!active) return;
+      setFavoriteIds(favorites);
       if (!uid && !feed) {
         setMine(localBooks.filter((p) => p.student_id === studentId));
         setPages([]);
@@ -456,13 +465,15 @@ export function PortfolioLibrary({
       if (feed && filter) query.ilike("title", "%" + filter + "%");
       const published = feed
         ? (await query.range(offset, offset + 49).throwOnError()).data
-        : saved.length
+        : saved.length || (viewingFavorites && favorites.length)
           ? (
               await query
-                .in(
-                  "id",
-                  saved.map((p) => p.id),
-                )
+                .in("id", [
+                  ...new Set([
+                    ...saved.map((p) => p.id),
+                    ...(viewingFavorites ? favorites : []),
+                  ]),
+                ])
                 .throwOnError()
             ).data
           : [];
@@ -528,6 +539,7 @@ export function PortfolioLibrary({
     db,
     studentId,
     feed,
+    viewingFavorites,
     publicOnly,
     uid,
     revision,
@@ -780,13 +792,45 @@ export function PortfolioLibrary({
         }}
       />
     ) : null;
-  if (section === "favorites")
+  const listedMine = viewingFavorites
+    ? mine.filter((p) => favoriteIds?.includes(p.id))
+    : mine;
+  const listedPublic = viewingFavorites
+    ? pages.filter(
+        (p) =>
+          favoriteIds?.includes(p.id) && !mine.some((book) => book.id === p.id),
+      )
+    : pages;
+  function favoriteAction(id: string) {
+    if (!uid || !favoriteIds) return null;
+    const selected = favoriteIds.includes(id);
     return (
-      <View style={s.stack}>
-        {tabs}
-        {favorites}
-      </View>
+      <EntryAction
+        icon={Heart}
+        tone={3}
+        selected={selected}
+        disabled={togglingFavorite}
+        label={l("Favori", "Favorite")}
+        hint={
+          selected
+            ? l("Favoriden çıkar", "Remove from favorites")
+            : l("Favoriye ekle", "Add to favorites")
+        }
+        run={() => {
+          const next = selected
+            ? favoriteIds.filter((value) => value !== id)
+            : [...favoriteIds, id];
+          setTogglingFavorite(true);
+          void writePortfolioFavorites(uid, next)
+            .then(
+              () => setFavoriteIds(next),
+              () => fail(true),
+            )
+            .finally(() => setTogglingFavorite(false));
+        }}
+      />
     );
+  }
   return (
     <View style={s.stack}>
       {tabs}
@@ -943,7 +987,7 @@ export function PortfolioLibrary({
             )}
           </View>
         </View>
-      ) : create ? (
+      ) : create && !viewingFavorites ? (
         <Button
           primary
           icon={Plus}
@@ -962,7 +1006,7 @@ export function PortfolioLibrary({
       )}
       {!loading &&
         !feed &&
-        mine.map((p) => {
+        listedMine.map((p) => {
           const page = pages.find((x) => x.id === p.id);
           const excerpts = p.settings.ids
             .flatMap((id) => {
@@ -1121,6 +1165,9 @@ export function PortfolioLibrary({
                 ].join(" · ")}
                 onOpen={() => open(p)}
               />
+              {favoriteIds && uid && (
+                <EntryActions compact>{favoriteAction(p.id)}</EntryActions>
+              )}
               {mine.length === 1 ? (
                 actions
               ) : (
@@ -1528,9 +1575,9 @@ export function PortfolioLibrary({
           );
         })}
       {!loading &&
-        feed &&
+        (feed || viewingFavorites) &&
         db &&
-        pages.map((p) => (
+        listedPublic.map((p) => (
           <View
             style={{
               gap: 6,
@@ -1558,6 +1605,7 @@ export function PortfolioLibrary({
               onOpen={() => void viewPublication(p)}
             />
             <PublicActions db={db} uid={uid} id={p.id} tr={tr}>
+              {favoriteAction(p.id)}
               {reactions(p)}
             </PublicActions>
           </View>
@@ -1684,14 +1732,25 @@ export function PortfolioLibrary({
           </SafeAreaView>
         </Modal>
       )}
-      {!loading && !error && (feed ? !pages.length : !mine.length) && (
-        <View style={s.card}>
-          <AlbumArt />
-          <Text style={[s.meta, { textAlign: "center" }]}>
-            {l("Henüz portfolyo yok.", "No portfolios yet.")}
-          </Text>
-        </View>
-      )}
+      {!loading &&
+        !error &&
+        (viewingFavorites
+          ? !listedMine.length && !listedPublic.length
+          : feed
+            ? !pages.length
+            : !mine.length) && (
+          <View style={s.card}>
+            <AlbumArt />
+            <Text style={[s.meta, { textAlign: "center" }]}>
+              {viewingFavorites
+                ? l(
+                    "Henüz favori portfolyo yok.",
+                    "No favorite portfolios yet.",
+                  )
+                : l("Henüz portfolyo yok.", "No portfolios yet.")}
+            </Text>
+          </View>
+        )}
     </View>
   );
 }
