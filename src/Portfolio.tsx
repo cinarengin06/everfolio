@@ -55,6 +55,7 @@ import {
   Linking,
   Modal,
   AppState,
+  Alert,
   BackHandler,
   Platform,
   Image,
@@ -133,6 +134,7 @@ type Props = {
   db: SupabaseClient<Database> | null;
   students: Student[];
   saveProfile?: (values: ProfileFields, student?: Student) => Promise<Student>;
+  deleteProfile?: (student: Student) => Promise<void>;
   demoStart?: () => void;
   writable: boolean;
   uid: string;
@@ -146,6 +148,7 @@ export function Portfolio({
   db,
   students: supplied,
   saveProfile,
+  deleteProfile,
   demoStart,
   writable: allowWrite,
   uid,
@@ -1045,6 +1048,56 @@ export function Portfolio({
                                 <Pencil size={18} color={tones[4][2]} />
                               </Pressable>
                             )}
+                            {writable && deleteProfile && !demo && (
+                              <Pressable
+                                accessibilityRole="button"
+                                accessibilityLabel={
+                                  x.display_name + ", " + l("Sil", "Delete")
+                                }
+                                onPress={() =>
+                                  Alert.alert(
+                                    l("Çocuğu sil?", "Delete child?"),
+                                    l(
+                                      "Profil listeden kaldırılacak. Anıları ve dosyaları korunacak.",
+                                      "The profile will be removed from the list. Memories and files will be preserved.",
+                                    ),
+                                    [
+                                      {
+                                        text: l("Vazgeç", "Cancel"),
+                                        style: "cancel",
+                                      },
+                                      {
+                                        text: l("Sil", "Delete"),
+                                        style: "destructive",
+                                        onPress: () =>
+                                          void deleteProfile(x).catch(() =>
+                                            Alert.alert(
+                                              l("Silinemedi", "Could not delete"),
+                                              l(
+                                                "Lütfen tekrar deneyin.",
+                                                "Please try again.",
+                                              ),
+                                            ),
+                                          ),
+                                      },
+                                    ],
+                                  )
+                                }
+                                style={{
+                                  minWidth: 44,
+                                  height: 44,
+                                  paddingHorizontal: 10,
+                                  justifyContent: "center",
+                                  alignItems: "center",
+                                  borderRadius: 22,
+                                  backgroundColor: "#FCE8E5",
+                                }}
+                              >
+                                <Text style={{ color: "#A54432", fontWeight: "600" }}>
+                                  {l("Sil", "Delete")}
+                                </Text>
+                              </Pressable>
+                            )}
                           </View>
                         );
                       })}
@@ -1052,7 +1105,7 @@ export function Portfolio({
                       <ProfileRow
                         tone={1}
                         icon={UserPlus}
-                        label={l("Öğrenci ekle", "Add student")}
+                        label={l("Çocuk ekle", "Add child")}
                         press={() => {
                           setProfile("new");
                           top();
