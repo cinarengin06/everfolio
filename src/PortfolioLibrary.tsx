@@ -6,7 +6,7 @@ import {
 } from "./favoriteStore";
 import { ThumbnailImage } from "./ThumbnailImage";
 import { useRef, type ReactNode } from "react";
-import { Image, Text, View, Pressable, Modal, ScrollView } from "react-native";
+import { Image, Text, View, Pressable, Modal, ScrollView, TextInput } from "react-native";
 import Trash2 from "lucide-react-native/icons/trash-2";
 import { sharePublished, BookMenu, PublicActions } from "./Distribution";
 import { MusicPicker } from "./MusicPicker";
@@ -20,7 +20,6 @@ import Globe from "lucide-react-native/icons/globe";
 import Images from "lucide-react-native/icons/images";
 import Refresh from "lucide-react-native/icons/refresh-cw";
 import X from "lucide-react-native/icons/x";
-import Search from "lucide-react-native/icons/search";
 
 import ArrowLeft from "lucide-react-native/icons/arrow-left";
 import ArrowRight from "lucide-react-native/icons/arrow-right";
@@ -252,6 +251,15 @@ export function PortfolioLibrary({
   const [discovery, search] = useState(""),
     [filter, apply] = useState(""),
     [offset, paginate] = useState(0);
+
+  useEffect(() => {
+    if (!feed) return;
+    const timer = setTimeout(() => {
+      apply(discovery.trim());
+      paginate(0);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [discovery, feed]);
   async function createBook(
     title: string,
     settings: SavedPortfolio["settings"],
@@ -974,49 +982,43 @@ export function PortfolioLibrary({
       )}
       {feed ? (
         <View style={s.stack}>
-          <Field
-            label={l(
+          <TextInput
+            accessibilityLabel={l(
               "Herkese açık portfolyoları keşfet",
-              "Discover portfolios",
+              "Discover public portfolios",
             )}
             value={discovery}
             onChangeText={search}
-            placeholder={l("Başlığa göre ara", "Search by title")}
+            placeholder={l(
+              "Herkese açık portfolyoları keşfet",
+              "Discover public portfolios",
+            )}
+            placeholderTextColor={c.sub}
+            returnKeyType="search"
+            onSubmitEditing={() => {
+              apply(discovery.trim());
+              paginate(0);
+            }}
+            style={s.input}
           />
-          <View style={s.wrap}>
-            <Button
-              icon={Search}
-              text={l("Ara", "Search")}
-              press={() => {
-                apply(discovery.trim());
-                paginate(0);
-              }}
-            />
-            {!!filter && (
-              <Button
-                text={l("Tümü", "All")}
-                press={() => {
-                  search("");
-                  apply("");
-                  paginate(0);
-                }}
-              />
-            )}
-            {offset > 0 && (
-              <Button
-                icon={ArrowLeft}
-                text={l("Önceki", "Previous")}
-                press={() => paginate((n) => Math.max(0, n - 50))}
-              />
-            )}
-            {pages.length >= 50 && (
-              <Button
-                icon={ArrowRight}
-                text={l("Sonraki", "Next")}
-                press={() => paginate((n) => n + 50)}
-              />
-            )}
-          </View>
+          {(offset > 0 || pages.length >= 50) && (
+            <View style={s.wrap}>
+              {offset > 0 && (
+                <Button
+                  icon={ArrowLeft}
+                  text={l("Önceki", "Previous")}
+                  press={() => paginate((n) => Math.max(0, n - 50))}
+                />
+              )}
+              {pages.length >= 50 && (
+                <Button
+                  icon={ArrowRight}
+                  text={l("Sonraki", "Next")}
+                  press={() => paginate((n) => n + 50)}
+                />
+              )}
+            </View>
+          )}
         </View>
       ) : null}
       {(loading || saving) && (
