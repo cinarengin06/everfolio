@@ -335,6 +335,30 @@ export function PortfolioLibrary({
                 .throwOnError()
             ).data
           : [];
+      // Older publications may have a gallery but no generated thumbnail.
+      // Fetch only those missing covers so discovery cards can still show their first photo.
+      const withoutThumbnail = published.filter((page) => !page.thumbnail);
+      if (withoutThumbnail.length) {
+        const { data: fullPages } = await db
+          .from("published_portfolios")
+          .select("id,gallery")
+          .in("id", withoutThumbnail.map((page) => page.id))
+          .throwOnError();
+        const covers = new Map(
+          (fullPages ?? []).map((page) => [
+            page.id,
+            Array.isArray(page.gallery) && page.gallery.length
+              ? page.gallery[0]
+              : undefined,
+          ]),
+        );
+        for (const page of published) {
+          if (!page.thumbnail) {
+            const cover = covers.get(page.id);
+            if (typeof cover === "string" && cover) page.thumbnail = cover;
+          }
+        }
+      }
       if (feed && !filter && !offset && saved.length) {
         const missing = saved.filter(
           (book) => !published.some((page) => page.id === book.id),
@@ -1436,7 +1460,8 @@ export function PortfolioLibrary({
                                     { cover: jpeg(gallery[0]) },
                                     undefined,
                                     1,
-                                    300,
+                                    160,
+                                    0.35,
                                   )
                                 ).get("cover")?.[0];
                                 if (thumb && thumb.length <= 200000)
