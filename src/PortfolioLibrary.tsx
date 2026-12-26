@@ -1548,6 +1548,14 @@ export function PortfolioLibrary({
                 gap: 16,
               }}
             >
+              {reading.theme_music && (
+                <MusicPicker
+                  theme={reading.theme ?? 0}
+                  choice="theme"
+                  autoPlay
+                  compact
+                />
+              )}
               <Cinema
                 title={reading.title}
                 background={palette.ink}
@@ -1612,9 +1620,6 @@ export function PortfolioLibrary({
                     );
                   })}
               </Cinema>
-              {reading.theme_music && (
-                <MusicPicker theme={reading.theme ?? 0} choice="theme" />
-              )}
               {db && (
                 <>
                   <PublicActions db={db} uid={uid} id={reading.id} tr={tr}>
