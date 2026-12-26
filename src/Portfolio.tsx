@@ -395,7 +395,7 @@ export function Portfolio({
     setPrintProblem(false);
     setPage(n);
     if (n === 0) scope("");
-    if (n !== 2) clear();
+    clear();
     top();
   }
   const incoming = useIncomingFiles(!!writable && !!id);
@@ -2483,10 +2483,14 @@ export function Portfolio({
                 style={{
                   flex: 1,
                   alignItems: "center",
+                  justifyContent: "center",
                   gap: 2,
-                  borderRadius: 20,
-
-                  minHeight: 52,
+                  borderRadius: 16,
+                  minHeight: 58,
+                  marginHorizontal: 2,
+                  backgroundColor: i === tab
+                    ? (i === 2 ? c.action : c.soft)
+                    : "transparent",
                   opacity: i === 2 && !writable ? 0.35 : 1,
                 }}
               >
@@ -2497,11 +2501,15 @@ export function Portfolio({
                     borderRadius: 17,
                     alignItems: "center",
                     justifyContent: "center",
-                    backgroundColor: i === 2 ? c.action : "transparent",
+                    backgroundColor: i === 2
+                      ? c.action
+                      : i === tab
+                        ? c.accent
+                        : "transparent",
                   }}
                 >
                   <Icon
-                    color={i === 2 ? c.onAction : i === tab ? c.accent : c.ink}
+                    color={i === 2 ? c.onAction : i === tab ? (c.isLight ? "#FFFFFF" : c.onAction) : c.ink}
                     size={23}
                     strokeWidth={i === tab ? 2.5 : 1.6}
                   />
@@ -2512,7 +2520,7 @@ export function Portfolio({
                     adjustsFontSizeToFit
                     minimumFontScale={0.75}
                     style={{
-                      color: i === tab ? c.accent : c.ink,
+                      color: i === tab ? (i === 2 ? c.onAction : c.accent) : c.ink,
                       textAlign: "center",
                       fontSize: 11,
                       fontFamily: "InterSemi",
