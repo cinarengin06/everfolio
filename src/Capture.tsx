@@ -1224,21 +1224,31 @@ export function Capture({
         </Text>
       </View>
       {!saved && !busy && (initial || !files.length) && (
-        <View style={{ gap: 10 }}>
+        <View style={{ gap: 14 }}>
+          {!initial && (
+            <View style={{ alignItems: "center", gap: 6, paddingVertical: 8 }}>
+              <Text style={[s.heading, { textAlign: "center", fontSize: 25 }]}>
+                {l("Anılarını paylaşmaya hazır mısın?", "Ready to share a memory?")}
+              </Text>
+              <Text style={[s.body, { textAlign: "center", fontSize: 15 }]}>
+                {l(
+                  "Çocuğunun güzel anlarını kolayca kaydet.",
+                  "Save your child’s special moments with ease.",
+                )}
+              </Text>
+            </View>
+          )}
           <Button
             primary
             icon={Images}
-            text={l(
-              "Foto ve video · Galeri’den seç",
-              "Photos and video · Gallery",
-            )}
+            text={l("Fotoğraf Ekle", "Add photos")}
             press={() => void pick("gallery")}
           />
           <View style={s.row}>
             <View style={{ flex: 1 }}>
               <Button
                 icon={FolderOpen}
-                text={l("Dosyalarım", "Files")}
+                text={l("Belge Seç", "Choose document")}
                 press={() => void pick("files")}
               />
             </View>
@@ -1250,14 +1260,8 @@ export function Capture({
               />
             </View>
           </View>
-          <Text style={s.meta}>
-            {l(
-              "Video 30 sn · Fotoğraf 20 MB · Video ve ses 100 MB · Belge 30 MB · 6 dosya, toplam 160 MB",
-              "30s videos · Photos 20 MB · Video/audio 100 MB · Documents 30 MB · 6 files, 160 MB total",
-            )}
-          </Text>
           {!db && (
-            <Text style={s.body}>
+            <Text style={s.meta}>
               {l(
                 "Demo · Ekler yalnızca bu oturumda kalır. Kalıcı kayıt için giriş yapın.",
                 "Demo · Attachments last for this session. Sign in to keep them.",
@@ -1500,7 +1504,7 @@ export function Capture({
               <Text style={s.label}>
                 {confirmStudent
                   ? l("Öğrenciyi doğrulayın", "Confirm student")
-                  : l("Öğrenci", "Student")}
+                  : l("Çocuklarım", "My children")}
               </Text>
               <View style={s.wrap}>
                 {students.map((x) => (
