@@ -879,7 +879,6 @@ export function PortfolioLibrary({
 
   function extraActions(p: SavedPortfolio) {
     const page = pages.find((x) => x.id === p.id);
-    const excerpts = excerptFor(p);
     return (
       <>
         {!!uid && db && !page && (
