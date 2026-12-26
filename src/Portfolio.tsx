@@ -713,7 +713,7 @@ export function Portfolio({
     }
   }
   const shortcuts = (
-    <View style={[s.wrap, { alignItems: "stretch" }]}>
+    <View style={{ flexDirection: "row", flexWrap: "nowrap", gap: 7, alignItems: "stretch" }}>
       {(
         [
           [BookOpen, l("Anı", "Memories"), "memory"],
@@ -732,7 +732,8 @@ export function Portfolio({
                 : key === "project" ? homeStats[2].value
                   : homeStats[3].value
           }
-          icon={<Icon size={24} strokeWidth={2.1} color={tones[i][2]} />}
+          compact
+          icon={<Icon size={18} strokeWidth={2.1} color={tones[i][2]} />}
           press={() => {
             go(1);
             filter(key);
@@ -1694,6 +1695,28 @@ export function Portfolio({
                       </View>
                     )}
                     {shortcuts}
+                  </>
+                ) : (
+                  <>
+                    {heading(l("Eklenen Son Anılar", "Recently Added Memories"), 1)}
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => go(2)}
+                      style={{
+                        borderRadius: 16,
+                        borderWidth: 1,
+                        borderColor: c.line,
+                        backgroundColor: c.card,
+                        padding: 18,
+                      }}
+                    >
+                      <Text style={[s.heading, { color: c.accent, fontSize: 17 }]}>
+                        {l(
+                          (firstName ?? "Çınar") + "’ın ilk anısını hemen ekleyerek başla!",
+                          "Start by adding " + (firstName ?? "your child's") + " first memory!",
+                        )}
+                      </Text>
+                    </Pressable>
                   </>
                 ) : !complete.length && writable ? (
                   <View style={s.card}>
