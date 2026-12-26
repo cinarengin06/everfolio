@@ -3,7 +3,7 @@ import { currentLanguage, localize as l } from "./languages";
 import type { IncomingFiles } from "./incomingFiles";
 import { createVideoPlayer } from "expo-video";
 import Plus from "lucide-react-native/icons/plus";
-import Crop from "lucide-react-native/icons/crop";
+import Pencil from "lucide-react-native/icons/pencil";
 import TypeIcon from "lucide-react-native/icons/type";
 import Note from "lucide-react-native/icons/file-text";
 import Paperclip from "lucide-react-native/icons/paperclip";
@@ -491,7 +491,7 @@ export function Capture({
   }, [activeTab, busy, onProgress]);
   async function pick(source = "files") {
     fail("");
-    wait(l("Anınız oluşturuluyor…", "Creating your memory…"));
+    wait(l("İçerik ekleniyor…", "Adding content…"));
     try {
       let picked: DocumentPickerAsset[] = [];
       if (source === "shared" && incoming) {
@@ -610,11 +610,6 @@ export function Capture({
         next.at(-1)?.kind.startsWith("image/")
       )
         await localDraft(next.slice(-1));
-      if (source === "gallery" && next.length === files.length + 1) {
-        const item = next[next.length - 1];
-        if (item.kind.startsWith("image/"))
-          setCrop({ uri: item.preview!, item });
-      }
     } catch (e) {
       const reason = e instanceof Error ? e.message : "";
       fail(
@@ -1385,9 +1380,10 @@ export function Capture({
                   />
                 )}
                 <Button
-                  text={l("Kırp", "Crop")}
+                  icon={Pencil}
+                  text={l("Düzenle", "Edit")}
                   accessibilityLabel={
-                    l("Fotoğrafı kırp", "Crop photo") + " " + (index + 1)
+                    l("Fotoğrafı düzenle", "Edit photo") + " " + (index + 1)
                   }
                   press={() => void editPhoto(photo.id, photo.storage_key)}
                 />
@@ -1406,7 +1402,8 @@ export function Capture({
               <View style={s.card} key={photo.uri}>
                 <Preview photos={previews} {...photo} />
                 <Button
-                  text={l("Kırp", "Crop")}
+                  icon={Pencil}
+                  text={l("Düzenle", "Edit")}
                   press={() => setCrop({ uri: photo.uri, original: photo.uri })}
                 />
               </View>
@@ -1429,7 +1426,7 @@ export function Capture({
                 {x.kind.startsWith("image/") && (
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={l("Kırp", "Crop")}
+                    accessibilityLabel={l("Düzenle", "Edit")}
                     style={{
                       padding: 11,
                       borderRadius: 22,
@@ -1437,7 +1434,7 @@ export function Capture({
                     }}
                     onPress={() => setCrop({ uri: x.preview!, item: x })}
                   >
-                    <Crop color="white" size={21} />
+                    <Pencil color="white" size={21} />
                   </Pressable>
                 )}
                 <Pressable
