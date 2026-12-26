@@ -745,6 +745,109 @@ export function PortfolioLibrary({
       })
       .join("\n\n");
   }
+  async function publishBookDirect(book: SavedPortfolio) {
+    if (!db || !uid || saving) return;
+    await update(async () => {
+      const ids = book.settings.ids;
+      const { data: assets } = await db
+        .from("assets")
+        .select("moment_id,storage_key")
+        .in("moment_id", ids)
+        .eq("status", "ready")
+        .like("mime", "image/%")
+        .order("storage_key")
+        .throwOnError();
+      const order = new Map(ids.map((id, index) => [id, index]));
+      const keys = [
+        ...new Set(
+          assets
+            .sort(
+              (a, b) =>
+                (order.get(a.moment_id) ?? 0) - (order.get(b.moment_id) ?? 0),
+            )
+            .map((asset) => asset.storage_key),
+        ),
+      ].slice(0, 24);
+      const sources = new Map<string, string[]>();
+      if (keys.length) {
+        const { data: signed, error } = await db.storage
+          .from("everfolio")
+          .createSignedUrls(keys, 3600);
+        if (error) throw error;
+        for (const [index, key] of keys.entries()) {
+          const uri = signed[index]?.signedUrl;
+          if (!uri) throw Error("missing photo");
+          sources.set(":" + key, [uri]);
+        }
+      }
+      const encoded = await pdfPhotos(
+        keys.map((key) => ":" + key),
+        {},
+        sources,
+        24,
+        960,
+      );
+      const gallery = keys.flatMap((key) => {
+        const photo = encoded.get(":" + key)?.[0];
+        return photo ? [photo] : [];
+      });
+      if (
+        gallery.reduce((sum, photo) => sum + photo.length, 0) > 12_000_000
+      )
+        throw Object.assign(new Error("gallery size"), { code: "23514" });
+      let thumbnail: string | null = null;
+      if (gallery[0]) {
+        if (gallery[0].length <= 200000) thumbnail = gallery[0];
+        else {
+          try {
+            const thumb = (
+              await pdfPhotos(
+                ["cover"],
+                { cover: jpeg(gallery[0]) },
+                undefined,
+                1,
+                160,
+                0.35,
+              )
+            ).get("cover")?.[0];
+            if (thumb && thumb.length <= 200000) thumbnail = thumb;
+          } catch {
+            thumbnail = null;
+          }
+        }
+      }
+      const line = profileLine.trim();
+      const description =
+        (line ? (tr ? "Öğrenci: " : "Student: ") + line + "\n\n" : "") +
+        excerptFor(book).slice(0, 4000);
+      const values = {
+        gallery,
+        thumbnail,
+        theme: book.settings.theme,
+        title: book.title.trim(),
+        description,
+      };
+      const table = db.from("published_portfolios");
+      const publish = (fields: typeof values & { theme_music?: boolean }) =>
+        table.insert({ id: book.id, ...fields }).select("id").single();
+      const result = await publish({
+        ...values,
+        theme_music: book.settings.music === "theme",
+      });
+      if (result.error) {
+        if (
+          result.error.code !== "PGRST204" ||
+          !result.error.message.includes("theme_music")
+        )
+          throw result.error;
+        const legacy = await publish({
+          ...values,
+          theme: values.theme > 2 ? 0 : values.theme,
+        });
+        if (legacy.error) throw legacy.error;
+      }
+    }, book.id);
+  }
   const handledPublishTarget = useRef("");
   useEffect(() => {
     if (!publishTarget) {
@@ -768,14 +871,9 @@ export function PortfolioLibrary({
         onPublishTargetHandled?.(),
       );
     } else {
-      writeByline(profileLine);
-      setDraft({
-        id: target.id,
-        title: target.title,
-        description: excerptFor(target).slice(0, 4000),
-        gallery: [],
-      });
-      onPublishTargetHandled?.();
+      void publishBookDirect(target).finally(() =>
+        onPublishTargetHandled?.(),
+      );
     }
   }, [publishTarget, loading, db, uid, pages, profileLine, onPublishTargetHandled]);
 
@@ -793,17 +891,7 @@ export function PortfolioLibrary({
             hint={l("Herkese açık yap", "Make public")}
             run={() => {
               dismiss();
-              choose(undefined);
-              notify("");
-              setPublishError("");
-              setPublishedId("");
-              writeByline(profileLine);
-              setDraft({
-                id: p.id,
-                title: p.title,
-                description: excerpts.slice(0, 4000),
-                gallery: [],
-              });
+              void publishBookDirect(p);
             }}
           />
         )}
