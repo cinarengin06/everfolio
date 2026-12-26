@@ -1620,7 +1620,11 @@ export function PortfolioLibrary({
                 onHold={() =>
                   hold({ id: p.id, title: p.title, published: true })
                 }
-                onOpen={() => void viewPublication(p)}
+                onOpen={() => {
+                  const owned = mine.find((book) => book.id === p.id);
+                  if (owned) open(owned, undefined, true);
+                  else void viewPublication(p);
+                }}
               />
               <PublicActions compact db={db} uid={uid} id={p.id} tr={tr}>
                 {reactions(p)}
