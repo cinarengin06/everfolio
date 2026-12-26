@@ -177,11 +177,11 @@ async function videoSeconds(file: DocumentPickerAsset) {
   }
 }
 const types = [
+  ["memory", "Anı", "Memory"],
+  ["achievement", "Başarı", "Achievement"],
   ["project", "Proje", "Project"],
   ["activity", "Etkinlik", "Activity"],
   ["certificate", "Sertifika", "Certificate"],
-  ["achievement", "Başarı", "Achievement"],
-  ["memory", "Anı", "Memory"],
 ];
 export function Capture({
   incoming,
