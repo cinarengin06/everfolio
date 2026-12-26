@@ -97,7 +97,7 @@ export function StudentForm({
           ? l("Çocuğunu tanıyalım", "Your child’s profile")
           : student
             ? l("Profili düzenle", "Edit profile")
-            : l("Öğrenci ekle", "Add student")}
+            : l("Çocuk ekle", "Add child")}
       </Text>
       {!first && (
         <>
