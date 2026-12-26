@@ -10,6 +10,7 @@ import X from "lucide-react-native/icons/x";
 import { GradePicker } from "./GradePicker";
 import Check from "lucide-react-native/icons/check";
 import Eye from "lucide-react-native/icons/eye";
+import Globe from "lucide-react-native/icons/globe";
 import Film from "lucide-react-native/icons/film";
 import Images from "lucide-react-native/icons/images";
 import { EntryAction, EntryActions } from "./EntryActions";
@@ -58,6 +59,8 @@ export function Builder({
   initialAction,
   onPreviewChange,
   onRemoved,
+  onPublish,
+  published = false,
 }: {
   top: () => void;
   rows: Moment[];
@@ -74,6 +77,8 @@ export function Builder({
   onSaved: (portfolio: SavedPortfolio) => void;
   onRemoved: () => void;
   onPreviewChange: (visible: boolean) => void;
+  onPublish?: () => void;
+  published?: boolean;
 }) {
   const { i18n } = useTranslation(),
     tr = i18n.language === "tr",
@@ -863,6 +868,20 @@ export function Builder({
       <EntryActions>
         {preview ? (
           <>
+            {saved && db && onPublish && (
+              <EntryAction
+                icon={Globe}
+                tone={3}
+                label={published
+                  ? l("Yayını düzenle", "Edit publication")
+                  : l("Portfolyoyu yayınla", "Publish portfolio")}
+                hint={published
+                  ? l("Herkese açık yayını yönet", "Manage public publication")
+                  : l("Herkese açık yap", "Make this portfolio public")}
+                disabled={busy || hasChanges}
+                run={onPublish}
+              />
+            )}
             {saved && db && !hasChanges && (
               <BookMenu
                 linkOnly
