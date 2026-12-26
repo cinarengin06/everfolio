@@ -101,7 +101,7 @@ function preview(key: string, uri: string) {
 
 export function ThumbnailImage({ source, onError, ...props }: ImageProps) {
   const uri =
-    source && !Array.isArray(source) && typeof source === "object"
+    source && typeof source === "object" && "uri" in source
       ? source.uri
       : undefined;
   const key = uri ? storageKey(uri) : undefined;
