@@ -592,6 +592,7 @@ export function Tile({
   press,
   count,
   wide = false,
+  compact = false,
 }: {
   label: string;
   icon: ReactNode;
@@ -599,6 +600,7 @@ export function Tile({
   press: () => void;
   count?: number;
   wide?: boolean;
+  compact?: boolean;
 }) {
   const { c } = useDesign();
   return (
@@ -622,11 +624,12 @@ export function Tile({
         borderWidth: 1,
         borderColor: c.isLight ? c.line : "#FFFFFFAA",
         borderRadius: wide ? 18 : 14,
-        flexGrow: 1,
-        flexBasis: wide ? "45%" : "29%",
-        minHeight: wide ? 120 : 68,
+        flexGrow: compact ? 1 : 1,
+        flexBasis: compact ? 0 : wide ? "45%" : "29%",
+        minWidth: compact ? 0 : undefined,
+        minHeight: wide ? 120 : compact ? 72 : 68,
         paddingVertical: wide ? 12 : 7,
-        paddingHorizontal: 4,
+        paddingHorizontal: compact ? 2 : 4,
         alignItems: "center",
         justifyContent: "center",
         gap: wide ? 8 : 5,
@@ -641,14 +644,14 @@ export function Tile({
         style={{
           color: tokens.navy,
           fontFamily: "InterSemi",
-          fontSize: wide ? 16 : 12,
+          fontSize: wide ? 16 : compact ? 10 : 12,
           textAlign: "center",
         }}
       >
         {label}
       </Text>
       {count !== undefined && (
-        <Text style={{ color: tokens.navy, fontFamily: "InterSemi", fontSize: 14 }}>
+        <Text style={{ color: tokens.navy, fontFamily: "InterSemi", fontSize: compact ? 12 : 14 }}>
           {count}
         </Text>
       )}
