@@ -150,6 +150,29 @@ export function Family({
     return () => clearInterval(timer);
   }, [owner]);
   const active = group?.students.filter((s) => !s.archived_at) ?? [];
+  async function deleteProfile(student: Student) {
+    await db
+      .from("students")
+      .update({ archived_at: new Date().toISOString() })
+      .eq("id", student.id)
+      .eq("family_id", student.family_id)
+      .is("archived_at", null)
+      .throwOnError();
+    set((old) =>
+      old.map((g) =>
+        g.id !== student.family_id
+          ? g
+          : {
+              ...g,
+              students: g.students.map((item) =>
+                item.id === student.id
+                  ? { ...item, archived_at: new Date().toISOString() }
+                  : item,
+              ),
+            },
+      ),
+    );
+  }
   async function saveProfile(values: ProfileFields, student?: Student) {
     if (!id && !pendingFamily.current) {
       pendingFamily.current = (
@@ -213,6 +236,7 @@ export function Family({
       db={db}
       students={active}
       saveProfile={saveProfile}
+      deleteProfile={deleteProfile}
       writable={!!canWrite}
       owner={owner}
       exit={exit}
