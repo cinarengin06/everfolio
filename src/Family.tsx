@@ -270,7 +270,7 @@ export function Family({
           <ProfileSection
             tone={2}
             icon={Users}
-            label={l("Aile yönetimi", "Manage family")}
+            label={l("Aile Kodu Paylaş", "Share family code")}
             value={group?.name}
           >
             {groups.length > 1 && (
