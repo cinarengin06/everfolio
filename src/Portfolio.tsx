@@ -212,6 +212,8 @@ export function Portfolio({
   }, [builder]);
   const [bookAction, setBookAction] = useState<"edit" | "export">();
   const [savedPortfolio, setSavedPortfolio] = useState<SavedPortfolio>();
+  const [savedPublished, setSavedPublished] = useState(false);
+  const [publishTarget, setPublishTarget] = useState<SavedPortfolio>();
   const [sessionYear, scope] = useState("");
   const [deleting, block] = useState(false);
   const [blocked, setBlocked] = useState<string[]>([]);
@@ -1665,6 +1667,14 @@ export function Portfolio({
                   press={() => build(false)}
                 />
                 <Builder top={top}
+                  published={savedPublished}
+                  onPublish={() => {
+                    if (savedPortfolio && db) {
+                      setPublishTarget(savedPortfolio);
+                      build(false);
+                      top();
+                    }
+                  }}
                   onRemoved={() => {
                     setSavedPortfolio(undefined);
                     build(false);
@@ -1777,9 +1787,12 @@ export function Portfolio({
                     uid={db ? uid : ""}
                     tr={tr}
                     moments={complete}
-                    open={(p, action) => {
+                    publishTarget={publishTarget}
+                    onPublishTargetHandled={() => setPublishTarget(undefined)}
+                    open={(p, action, published) => {
                       setBookAction(action);
                       setSavedPortfolio(p);
+                      setSavedPublished(!!published);
                       build(true);
                       top();
                     }}
