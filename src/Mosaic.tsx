@@ -1,6 +1,7 @@
+import { ThumbnailImage } from "./ThumbnailImage";
 import { dateLocale, localize as l } from "./languages";
 import { useState } from "react";
-import { View, Text, Pressable, Image } from "react-native";
+import { View, Text, Pressable } from "react-native";
 import { useDesign } from "./design";
 import type { Entry } from "./timeline";
 import { Cover } from "./Media";
@@ -106,8 +107,8 @@ export function Mosaic({
                         }}
                       >
                         {uri ? (
-                          <Image
-                            source={typeof uri === "number" ? uri : { uri }}
+                          <ThumbnailImage
+                            source={typeof uri === "string" ? { uri } : uri}
                             style={{ width: "100%", height: "100%" }}
                           />
                         ) : (

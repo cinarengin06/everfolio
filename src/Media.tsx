@@ -1,3 +1,4 @@
+import { ThumbnailImage } from "./ThumbnailImage";
 import { localize as l } from "./languages";
 import { PhotoViewer } from "./PhotoViewer";
 import { videoFrame } from "./useVideoPosters";
@@ -110,7 +111,7 @@ export function PostImage({
           }}
         />
       ) : (
-        <Image
+        <ThumbnailImage
           accessibilityLabel={label}
           source={typeof uri === "number" ? uri : { uri }}
           resizeMode="contain"
@@ -350,8 +351,8 @@ export function Cover({
   useTranslation();
   if (uri)
     return (
-      <Image
-        fadeDuration={180}
+      <ThumbnailImage
+        fadeDuration={0}
         accessibilityLabel={l("Kayıt görseli", "Entry image")}
         style={{ width: "100%", height, borderRadius: 18 }}
         source={typeof uri === "string" ? { uri } : uri}

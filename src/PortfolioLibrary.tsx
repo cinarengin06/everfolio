@@ -1,3 +1,4 @@
+import { ThumbnailImage } from "./ThumbnailImage";
 import { useRef, type ReactNode } from "react";
 import {
   Animated,
@@ -169,7 +170,7 @@ export function PortfolioCard({
               onPress={onPhoto ?? onOpen}
               style={{ width: "41%", aspectRatio: 1.09 }}
             >
-              <Image
+              <ThumbnailImage
                 accessibilityLabel={title}
                 source={typeof image === "string" ? { uri: image } : image}
                 resizeMode="cover"
@@ -1276,7 +1277,7 @@ export function PortfolioLibrary({
                               }
                               style={{ gap: 5 }}
                             >
-                              <Image
+                              <ThumbnailImage
                                 source={{ uri: previewPhoto(photo) }}
                                 style={{
                                   width: 116,
@@ -1316,7 +1317,7 @@ export function PortfolioLibrary({
                               label={draft.title}
                               photos={draftSlides}
                             >
-                              <Image
+                              <ThumbnailImage
                                 source={{ uri: previewPhoto(photo) }}
                                 style={{ height: 128, borderRadius: 14 }}
                                 resizeMode="contain"
