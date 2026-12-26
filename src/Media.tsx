@@ -27,7 +27,7 @@ export function StoryPhoto({
   label: string;
 }) {
   const [open, show] = useState(false);
-  const tr = useTranslation().i18n.language === "tr";
+  useTranslation();
   return (
     <>
       <Pressable
@@ -82,26 +82,52 @@ export function PostImage({
     <View
       style={{
         width: "100%",
-        aspectRatio: bundled?.height ? bundled.width / bundled.height : ratio,
+        aspectRatio:
+          bundled?.width && bundled.height
+            ? bundled.width / bundled.height
+            : ratio,
         overflow: "hidden",
         borderRadius: radius,
       }}
     >
-      <Image
-        accessibilityLabel={label}
-        source={typeof uri === "number" ? uri : { uri }}
-        resizeMode="contain"
-        onLoad={({ nativeEvent: { source } }) => {
-          if (source?.width && source.height)
-            change(Math.max(0.55, Math.min(2.3, source.width / source.height)));
-        }}
-        style={{
-          width: "100%",
-          height: "100%",
-          borderRadius: radius,
-          backgroundColor: "#8794AB10",
-        }}
-      />
+      {Platform.OS === "web" ? (
+        <img
+          alt={label}
+          src={typeof uri === "string" ? uri : String(uri)}
+          onLoad={({ currentTarget }) => {
+            const { naturalWidth, naturalHeight } = currentTarget;
+            if (naturalHeight)
+              change(
+                Math.max(0.55, Math.min(2.3, naturalWidth / naturalHeight)),
+              );
+          }}
+          style={{
+            width: "100%",
+            height: "100%",
+            display: "block",
+            objectFit: "contain",
+            borderRadius: radius,
+          }}
+        />
+      ) : (
+        <Image
+          accessibilityLabel={label}
+          source={typeof uri === "number" ? uri : { uri }}
+          resizeMode="contain"
+          onLoad={({ nativeEvent: { source } }) => {
+            if (source?.width && source.height)
+              change(
+                Math.max(0.55, Math.min(2.3, source.width / source.height)),
+              );
+          }}
+          style={{
+            width: "100%",
+            height: "100%",
+            borderRadius: radius,
+            backgroundColor: "#8794AB10",
+          }}
+        />
+      )}
       {video && (
         <View
           pointerEvents="none"
@@ -124,8 +150,7 @@ export function Clip({ db, source }: { db: DB | null; source: string }) {
   const [url, set] = useState(""),
     [waiting, wait] = useState(false),
     [error, fail] = useState(false);
-  const { i18n } = useTranslation(),
-    tr = i18n.language === "tr";
+  useTranslation();
   return url ? (
     <Player uri={url} autoPlay />
   ) : (
@@ -180,7 +205,7 @@ function Player({
 }) {
   const [poster, setPoster] = useState("");
   const [started, start] = useState(false);
-  const { i18n } = useTranslation();
+  useTranslation();
   const player = useVideoPlayer(uri, (p) => {
     if (autoPlay) p.play();
   });
@@ -322,7 +347,7 @@ export function Cover({
         : category === "project"
           ? Orbit
           : BookOpen;
-  const { i18n } = useTranslation();
+  useTranslation();
   if (uri)
     return (
       <Image

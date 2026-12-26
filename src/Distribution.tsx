@@ -1,5 +1,4 @@
-import { dateLocale } from "./languages";
-import { localize as l } from "./languages";
+import { dateLocale, localize as l } from "./languages";
 import More from "lucide-react-native/icons/ellipsis";
 import Copy from "lucide-react-native/icons/copy";
 import Trash from "lucide-react-native/icons/trash-2";
@@ -156,7 +155,7 @@ type MenuProps = {
 );
 
 export function BookMenu(props: MenuProps) {
-  const { db, videos, tr } = props;
+  const { db } = props;
   const memory = props.memory;
   const book = props.memory ? undefined : props.book;
   const moments = props.memory ? [props.memory] : props.moments;
@@ -190,7 +189,8 @@ export function BookMenu(props: MenuProps) {
   }
   // Reuse the private viewer and its deletion cascade, without publishing a card.
   async function containers(createIfMissing: boolean) {
-    if (!props.memory) return [props.book.id];
+    const memory = props.memory;
+    if (!memory) return [props.book.id];
     if (!db) return [];
     const { data } = await db
       .from("portfolios")

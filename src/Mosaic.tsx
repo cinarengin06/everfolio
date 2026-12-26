@@ -1,5 +1,4 @@
-import { dateLocale } from "./languages";
-import { localize as l } from "./languages";
+import { dateLocale, localize as l } from "./languages";
 import { useState } from "react";
 import { View, Text, Pressable, Image } from "react-native";
 import { useDesign } from "./design";

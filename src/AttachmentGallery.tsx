@@ -27,16 +27,23 @@ export function AttachmentGallery({
   const slides = Children.toArray(children);
   const count = slides.length;
   const { c, s } = useDesign();
-  const tr = useTranslation().i18n.language === "tr";
-  const scroll = useRef<ScrollView>(null);
+  useTranslation();
+  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const contentWidth = useRef(0);
   const [width, resize] = useState(0);
   const [page, select] = useState(0);
   const [heights, measure] = useState<Record<string, number>>({});
   const index = Math.max(0, Math.min(page, count - 1));
+  const [scrollRequest, requestScroll] = useState<{ x: number }>();
   useEffect(() => {
-    if (page >= count) select(Math.max(0, count - 1));
-  }, [count, page]);
+    if (scrollRequest)
+      scroll.current?.scrollTo({ x: scrollRequest.x, animated: false });
+  }, [scrollRequest]);
+  function move(position: number) {
+    const next = Math.max(0, Math.min(count - 1, position));
+    select(next);
+    requestScroll({ x: next * width });
+  }
   if (count < 2)
     return (
       <>
@@ -45,11 +52,6 @@ export function AttachmentGallery({
       </>
     );
   const key = (i: number) => String((slides[i] as { key?: string }).key ?? i);
-  function move(i: number) {
-    const next = Math.max(0, Math.min(count - 1, i));
-    select(next);
-    scroll.current?.scrollTo({ x: next * width, animated: false });
-  }
   return (
     <View onLayout={(e) => resize(e.nativeEvent.layout.width)}>
       {width > 0 && (

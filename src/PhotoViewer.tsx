@@ -21,7 +21,7 @@ export function PhotoViewer({ uri, photos, label, close }: Props) {
   const list = photos?.includes(uri) ? photos : [uri];
   const [page, setPage] = useState(() => list.indexOf(uri));
   const index = Math.min(page, list.length - 1);
-  const tr = useTranslation().i18n.language === "tr";
+  useTranslation();
   const [controlsVisible, setControlsVisible] = useState(true);
   const [frame, resize] = useState({ width: 0, height: 0 });
   return (
@@ -130,14 +130,13 @@ function ZoomPhoto({
     (Tap & { dx: number; dy: number; moved: boolean; zoomed: boolean }) | null
   >(null);
   const settling = useRef(false);
-  function release(cancel = false) {
+  function release(now: number, cancel = false) {
     last.current = null;
     const g = drag.current;
     drag.current = null;
     if (cancel) tap.current = null;
     if (!g) return;
     const { dx, dy } = g;
-    const now = Date.now();
     if (!cancel && !g.moved && now - g.time < 300) {
       slide.setValue(0);
       pull.setValue(0);
@@ -221,7 +220,7 @@ function ZoomPhoto({
       drag.current = {
         x: point.x,
         y: point.y,
-        time: Date.now(),
+        time: event.nativeEvent.timestamp,
         dx: 0,
         dy: 0,
         moved: false,
@@ -277,8 +276,10 @@ function ZoomPhoto({
       onResponderStart={move}
       onResponderMove={move}
       onResponderEnd={move}
-      onResponderRelease={() => release()}
-      onResponderTerminate={() => release(true)}
+      onResponderRelease={(event) => release(event.nativeEvent.timestamp)}
+      onResponderTerminate={(event) =>
+        release(event.nativeEvent.timestamp, true)
+      }
     >
       <Animated.View
         pointerEvents="none"
@@ -297,7 +298,7 @@ function ZoomPhoto({
             <Image
               key={i}
               accessible={false}
-              source={typeof photo === "number" ? photo : { uri: photo }}
+              source={typeof photo === "string" ? { uri: photo } : photo}
               resizeMode="contain"
               style={{
                 position: "absolute",

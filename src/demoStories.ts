@@ -118,6 +118,50 @@ export function demoStories(tr: boolean): DemoStory[] {
       tags: [l("Matematik", "Maths"), l("Deneme", "Practice test")],
     },
     {
+      id: "garden",
+      photo: require("./demo-photos/6.jpg"),
+      category: "activity",
+      topic: l("Gönüllülük", "Volunteering"),
+      event_date: "2025-05-17",
+      grade: "7",
+      title: l(
+        "Mahalle bahçesinde ilk hasat",
+        "Our first community garden harvest",
+      ),
+      description: l(
+        "Üç arkadaş okul çıkışı mahalle bahçesine uğradı. Kuruyan fideler için sulama çizelgesi yaptılar. İlk topladıkları marulları komşularıyla paylaştılar.",
+        "Three friends stopped by the community garden after school. They made a watering schedule for the wilting seedlings and shared their first lettuces with neighbours.",
+      ),
+      quote: l("Bu sıra bizim ekipten.", "Our team grew this row."),
+      note: l(
+        "Ortak işlerde kimin ne yaptığını ve neyin değiştiğini yaz.",
+        "Record each person's contribution and what changed.",
+      ),
+      tags: [l("Gönüllülük", "Volunteering"), l("Bahçe", "Garden")],
+    },
+    {
+      id: "watercolor",
+      photo: require("./demo-photos/3.jpg"),
+      category: "project",
+      topic: l("Sanat", "Arts"),
+      event_date: "2023-10-14",
+      grade: "5",
+      title: l("Bir sonbahar paleti", "An autumn palette"),
+      description: l(
+        "Deniz eve topladığı yaprakları getirdi. Bir yapraktaki yeşili ve turuncuyu yakalamak için aynı kâğıtta beş karışım denedi. En sevdiği üç tonu eskiz defterine yapıştırdı.",
+        "Deniz brought home a handful of leaves. To match the green and orange on one leaf, he tried five mixes and kept his favourite three in his sketchbook.",
+      ),
+      quote: l(
+        "Turuncunun içinde meğer yeşil de varmış.",
+        "There was green hiding in the orange.",
+      ),
+      note: l(
+        "Bitmiş resmin yanında renk denemelerini de sakla.",
+        "Save the colour studies alongside the finished picture.",
+      ),
+      tags: [l("Suluboya", "Watercolour"), l("Renk", "Colour")],
+    },
+    {
       id: "robot",
       photo: require("../assets/demo/robot.png"),
       category: "certificate",
@@ -142,10 +186,12 @@ export function demoStories(tr: boolean): DemoStory[] {
       ),
       tags: ["FTC", l("Robotik", "Robotics"), l("Takım çalışması", "Teamwork")],
     },
-  ].map((row) => ({
-    ...common,
-    ...row,
-    grade: row.id === "bike" ? l("5 yaş", "Age 5") : row.grade,
-    school_year: row.event_date.slice(0, 4),
-  }));
+  ]
+    .sort((a, b) => a.event_date.localeCompare(b.event_date))
+    .map((row) => ({
+      ...common,
+      ...row,
+      grade: row.id === "bike" ? l("5 yaş", "Age 5") : row.grade,
+      school_year: row.event_date.slice(0, 4),
+    }));
 }

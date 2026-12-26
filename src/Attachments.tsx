@@ -3,7 +3,7 @@ import { AttachmentGallery } from "./AttachmentGallery";
 import Download from "lucide-react-native/icons/download";
 import { StoryPhoto, Preview } from "./Media";
 import { useDesign, Button } from "./design";
-import { useEffect, useState } from "react";
+import { useEffectEvent, useEffect, useState } from "react";
 import {
   Text,
   View,
@@ -52,14 +52,13 @@ export function Attachments({
   students: Student[];
   moment?: { id: string; title: string };
 }) {
-  const { i18n } = useTranslation();
+  useTranslation();
   const { s, c } = useDesign();
   const [urls, update] = useState<Record<string, string>>({});
   const [rows, set] = useState<Entry[]>();
   const [error, fail] = useState(false);
   const [downloading, setDownloading] = useState<string>();
-  async function load() {
-    fail(false);
+  async function load(active = () => true) {
     try {
       const { data: m } = moment
         ? { data: [moment] }
@@ -73,6 +72,8 @@ export function Attachments({
             .order("created_at", { ascending: false })
             .limit(20)
             .throwOnError();
+      if (!active()) return;
+      fail(false);
       if (!m.length) {
         set([]);
         return;
@@ -100,23 +101,34 @@ export function Attachments({
               ).data?.signedUrl,
             ]),
         );
-        update(Object.fromEntries(pairs));
+        if (active()) update(Object.fromEntries(pairs));
       }
-      set(
-        m.flatMap((x) =>
-          a
-            .filter((y) => y.moment_id === x.id)
-            .map((y) => ({ ...y, title: x.title })),
-        ),
-      );
+      if (active())
+        set(
+          m.flatMap((x) =>
+            a
+              .filter((y) => y.moment_id === x.id)
+              .map((y) => ({ ...y, title: x.title })),
+          ),
+        );
     } catch {
+      if (!active()) return;
       set(undefined);
       fail(true);
     }
   }
+  const loadOnOpen = useEffectEvent(load);
+  const momentId = moment?.id;
   useEffect(() => {
-    if (moment) void load();
-  }, [moment?.id, db]);
+    let live = true;
+    if (momentId)
+      void Promise.resolve().then(() => {
+        if (live) return loadOnOpen(() => live);
+      });
+    return () => {
+      live = false;
+    };
+  }, [momentId, db]);
   async function download(item: Entry) {
     if (downloading) return;
     setDownloading(item.id);

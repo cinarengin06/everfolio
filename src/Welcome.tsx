@@ -19,6 +19,15 @@ import ArrowRight from "lucide-react-native/icons/arrow-right";
 import { useDesign } from "./design";
 
 const key = "everfolio.intro.v1";
+function persistWelcome() {
+  if (Platform.OS === "web") {
+    try {
+      localStorage.setItem(key, "1");
+    } catch {
+      /* private browsing */
+    }
+  } else void SecureStore.setItemAsync(key, "1").catch(() => {});
+}
 export function useWelcome(signed: boolean | null) {
   const [seen, set] = useState<boolean | null>(null);
   useEffect(() => {
@@ -41,18 +50,12 @@ export function useWelcome(signed: boolean | null) {
   }, []);
   function finish() {
     set(true);
-    if (Platform.OS === "web") {
-      try {
-        localStorage.setItem(key, "1");
-      } catch {
-        /* private browsing */
-      }
-    } else void SecureStore.setItemAsync(key, "1").catch(() => {});
+    persistWelcome();
   }
   useEffect(() => {
-    if (signed && seen === false) finish();
+    if (signed && seen === false) persistWelcome();
   }, [signed, seen]);
-  return { seen, finish };
+  return { seen: signed && seen === false ? true : seen, finish };
 }
 export function Welcome({
   finish,

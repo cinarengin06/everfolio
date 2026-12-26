@@ -4,7 +4,7 @@ import { LanguagePicker } from "./LanguagePicker";
 import { useIncomingFiles } from "./incomingFiles";
 import { DemoBooks, DemoReading, Evidence, type DemoBook } from "./Demo";
 import { demoStories } from "./demoStories";
-import { PortfolioTabs } from "./PortfolioLibrary";
+import { PortfolioTabs, PortfolioLibrary } from "./PortfolioLibrary";
 
 import { PhotoViewer } from "./PhotoViewer";
 import { ProfileGroup, ProfileRow } from "./ProfileMenu";
@@ -25,7 +25,14 @@ import { displayGrade, normalizeGrade } from "./grade";
 import { useEdgeBack } from "./edgeBack";
 import { Welcome } from "./Welcome";
 import { Mosaic } from "./Mosaic";
-import { PostImage, StoryPhoto } from "./Media";
+import {
+  PostImage,
+  StoryPhoto,
+  Preview,
+  Cover,
+  useCovers,
+  useExtraPhotos,
+} from "./Media";
 import { ArchiveProvider, ArchiveButton, Collections } from "./Collections";
 import { favoriteKey, isFavorite, setFavorite } from "./favoriteStore";
 import { useLaunchReady } from "./launch";
@@ -38,12 +45,8 @@ import Volleyball from "lucide-react-native/icons/volleyball";
 import CalendarDays from "lucide-react-native/icons/calendar-days";
 import Images from "lucide-react-native/icons/images";
 
-import { useWindowDimensions } from "react-native";
-import { withProfile, type ProfileFields } from "./profiles";
-import { StudentForm } from "./StudentForm";
-
-import { useEffect, useState, useRef, type ReactNode } from "react";
 import {
+  useWindowDimensions,
   View,
   Text,
   ScrollView,
@@ -55,7 +58,18 @@ import {
   BackHandler,
   Platform,
   Image,
+  Keyboard,
 } from "react-native";
+import { withProfile, type ProfileFields } from "./profiles";
+import { StudentForm } from "./StudentForm";
+
+import {
+  useEffectEvent,
+  useEffect,
+  useState,
+  useRef,
+  type ReactNode,
+} from "react";
 import { SafeAreaView } from "react-native-safe-area-context";
 import House from "lucide-react-native/icons/house";
 import CircleUserRound from "lucide-react-native/icons/circle-user-round";
@@ -69,13 +83,10 @@ import ChevronRight from "lucide-react-native/icons/chevron-right";
 import ArrowLeft from "lucide-react-native/icons/arrow-left";
 import X from "lucide-react-native/icons/x";
 import RotateCcw from "lucide-react-native/icons/rotate-ccw";
-import { Keyboard } from "react-native";
 import Search from "lucide-react-native/icons/search";
 import ChevronDown from "lucide-react-native/icons/chevron-down";
 import ArrowUpRight from "lucide-react-native/icons/arrow-up-right";
-import { Preview, Cover, useCovers, useExtraPhotos } from "./Media";
 import { Builder } from "./Builder";
-import { PortfolioLibrary } from "./PortfolioLibrary";
 import { client } from "./client";
 import {
   Button,
@@ -214,7 +225,7 @@ export function Portfolio({
     [selected, choose] = useState(""),
     [data, setData] = useState<Entry[]>([]);
   const [storyTab, setStoryTab] = useState<"view" | "type" | "period">("view");
-  const optionBar = useRef<ScrollView>(null);
+  const optionBar = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const [layout, changeLayout] = useState("list");
   const [query, search] = useState(""),
     [category, filter] = useState(""),
@@ -243,7 +254,9 @@ export function Portfolio({
   >("mine");
   const [portfolioPreview, setPortfolioPreview] = useState(false);
   const builderRef = useRef(builder);
-  builderRef.current = builder;
+  useEffect(() => {
+    builderRef.current = builder;
+  }, [builder]);
   const [bookAction, setBookAction] = useState<"edit" | "export">();
   const [savedPortfolio, setSavedPortfolio] = useState<SavedPortfolio>();
   const [sessionYear, scope] = useState("");
@@ -384,8 +397,12 @@ export function Portfolio({
       />
     );
   }
+  const [scrollRevision, scrollToTop] = useState(0);
+  useEffect(() => {
+    if (scrollRevision) ref.current?.scrollTo({ y: 0, animated: false });
+  }, [scrollRevision]);
   function top() {
-    ref.current?.scrollTo({ y: 0, animated: false });
+    scrollToTop((n) => n + 1);
   }
   function clear() {
     setStoryTab("view");
@@ -415,10 +432,11 @@ export function Portfolio({
   }
   const incoming = useIncomingFiles(!!writable && !!id);
   const shared = incoming.resolvedSharedPayloads;
+  const openSharedCapture = useEffectEvent(() => go(2));
   useEffect(() => {
     if (!writable || !id || !shared.length || edit || tab === 2) return;
-    go(2);
-  }, [shared, id, writable, edit]);
+    openSharedCapture();
+  }, [shared, id, writable, edit, tab]);
   function done(
     row: Moment,
     files?: { uri: string; name: string; mime: string; replaces?: string }[],
@@ -1393,15 +1411,17 @@ export function Portfolio({
                       cover={photos[item.id]}
                       reportError={setShareProblem}
                     />
-                    {writable && (owner || uid === item.created_by) && (
-                      <EntryAction
-                        icon={Trash2}
-                        danger
-                        label={l("Sil", "Delete")}
-                        hint={l("Anıyı sil", "Delete memory")}
-                        run={() => present("remove")}
-                      />
-                    )}
+                    {writable &&
+                      (owner ||
+                        ("created_by" in item && uid === item.created_by)) && (
+                        <EntryAction
+                          icon={Trash2}
+                          danger
+                          label={l("Sil", "Delete")}
+                          hint={l("Anıyı sil", "Delete memory")}
+                          run={() => present("remove")}
+                        />
+                      )}
                   </EntryActions>
                 )}
                 {printProblem && (
@@ -2355,18 +2375,20 @@ export function Portfolio({
             <>
               <Text style={s.heading}>{held.title}</Text>
               <EntryActions>
-                {writable && (owner || held.created_by === uid) && (
-                  <EntryAction
-                    icon={Trash2}
-                    danger
-                    label={l("Sil", "Delete")}
-                    run={() => {
-                      scope("");
-                      view(held);
-                      present("remove");
-                    }}
-                  />
-                )}
+                {writable &&
+                  (owner ||
+                    ("created_by" in held && held.created_by === uid)) && (
+                    <EntryAction
+                      icon={Trash2}
+                      danger
+                      label={l("Sil", "Delete")}
+                      run={() => {
+                        scope("");
+                        view(held);
+                        present("remove");
+                      }}
+                    />
+                  )}
                 <ShareMemory
                   direct
                   key={held.id}

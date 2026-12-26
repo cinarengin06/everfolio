@@ -1,3 +1,4 @@
+import { useEvent } from "expo";
 import { useEffect, useState } from "react";
 import { View, Text, Pressable, Platform } from "react-native";
 import { useVideoPlayer } from "expo-video";
@@ -16,19 +17,13 @@ function NativeTrack({ uri }: { uri: string }) {
     p.loop = true;
     p.volume = 0.45;
   });
-  const [playing, set] = useState(false),
-    [failed, fail] = useState(false);
-  useEffect(() => {
-    const a = player.addListener("playingChange", (e) => set(e.isPlaying));
-    const b = player.addListener("statusChange", (e) =>
-      fail(e.status === "error"),
-    );
-    fail(player.status === "error");
-    return () => {
-      a.remove();
-      b.remove();
-    };
-  }, [player]);
+  const { isPlaying: playing } = useEvent(player, "playingChange", {
+    isPlaying: player.playing,
+  });
+  const { status } = useEvent(player, "statusChange", {
+    status: player.status,
+  });
+  const failed = status === "error";
   const Icon = playing ? Pause : Play;
   return failed ? (
     <Text style={s.meta}>{l("Şarkı açılamadı.", "Cannot open song.")}</Text>
@@ -58,19 +53,26 @@ export function MusicPicker({
   change?: (x: string) => void;
 }) {
   const { s, c } = useDesign();
-  const [uri, set] = useState(""),
-    [failed, fail] = useState(false),
-    [pending, wait] = useState(false);
+  const [track, setTrack] = useState<{
+    choice: string;
+    theme: number;
+    uri: string;
+    failed?: boolean;
+  }>();
+  const [importFailed, fail] = useState(false);
+  const [pending, wait] = useState(false);
+  const current =
+    track?.choice === choice && track.theme === theme ? track : undefined;
+  const uri = current?.uri ?? "";
+  const failed = importFailed || current?.failed;
   useEffect(() => {
     let live = true;
-    set("");
-    fail(false);
     void soundtrack(theme, choice).then(
-      (x) => {
-        if (live) set(x);
+      (uri) => {
+        if (live) setTrack({ choice, theme, uri });
       },
       () => {
-        if (live) fail(true);
+        if (live) setTrack({ choice, theme, uri: "", failed: true });
       },
     );
     return () => {

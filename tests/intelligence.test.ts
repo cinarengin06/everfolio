@@ -84,13 +84,20 @@ test("100 entries retain order, long text and missing covers", () => {
     ...x,
     id: String(i),
     title: "Entry " + i,
-    description: "ş".repeat(5000),
+    description: `Kayit-${i}: ` + "ş".repeat(5000),
   }));
   const html = exportHtml("A", "B", 0, rows, false);
-  assert.equal(html.match(/<section>/g)?.length, 100);
-  assert.ok(html.indexOf("Entry 10") < html.indexOf("Entry 99"));
-  assert.ok(html.includes(rows[0].description));
-  assert.doesNotMatch(html, /<img/);
+  const sections = [
+    ...html.matchAll(/<section id="p(\d+)">([\s\S]*?)<\/section>/g),
+  ];
+  assert.equal(sections.length, rows.length);
+  for (const [index, row] of rows.entries()) {
+    const [, page, body] = sections[index];
+    assert.equal(Number(page), index + 1);
+    assert.ok(body.includes(`<h2>${row.title}</h2>`));
+    assert.ok(body.includes(`<p>${row.description}</p>`));
+    assert.doesNotMatch(body, /<img\b/);
+  }
 });
 test("audio limits and schema failure", () => {
   assert.equal(fileKind("a.mp3", 100000000), "audio/mpeg");

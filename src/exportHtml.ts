@@ -1,5 +1,4 @@
-import { currentLanguage } from "./languages";
-import { localize as l } from "./languages";
+import { currentLanguage, localize as l } from "./languages";
 import type { Moment } from "./auth";
 import { displayDate } from "./timeline";
 import { portfolioPalettes, ornaments } from "./palettes";

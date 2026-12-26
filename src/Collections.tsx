@@ -11,9 +11,8 @@ import Undo2 from "lucide-react-native/icons/undo-2";
 import { favoriteKey, isFavorite, setFavorite } from "./favoriteStore";
 import { PortfolioCard } from "./PortfolioLibrary";
 import Bell from "lucide-react-native/icons/bell";
-import { Pressable } from "react-native";
+import { Pressable, Text, View, AppState, Linking, Alert } from "react-native";
 import { useState, useEffect, useRef } from "react";
-import { Text, View, AppState, Linking, Alert } from "react-native";
 import type { Database, Moment } from "./auth";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { Button, Sheet, useDesign } from "./design";
@@ -179,13 +178,19 @@ export function Collections({
   useEffect(() => {
     if (placement !== "favorites") return;
     let active = true;
-    wait(true);
-    fail(false);
-    void Promise.all(
-      rows.map(async (row) => {
-        return (await isFavorite(favoriteKey(uid, row.id))) ? row : undefined;
-      }),
-    )
+    void Promise.resolve()
+      .then(() => {
+        if (!active) return [];
+        wait(true);
+        fail(false);
+        return Promise.all(
+          rows.map(async (row) => {
+            return (await isFavorite(favoriteKey(uid, row.id)))
+              ? row
+              : undefined;
+          }),
+        );
+      })
       .then((items) => {
         if (active)
           set(items.filter((row): row is Moment => row !== undefined));

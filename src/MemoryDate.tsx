@@ -1,5 +1,4 @@
-import { dateLocale } from "./languages";
-import { localize as l } from "./languages";
+import { dateLocale, localize as l } from "./languages";
 import ChevronDown from "lucide-react-native/icons/chevron-down";
 import CalendarDays from "lucide-react-native/icons/calendar-days";
 import { useState } from "react";

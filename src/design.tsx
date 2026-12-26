@@ -31,7 +31,7 @@ import {
   type TextInputProps,
 } from "react-native";
 import type { ReactNode } from "react";
-import { useState, useRef, useEffect } from "react";
+import { createElement, useState, useRef, useEffect } from "react";
 export const headingFont =
   Platform.OS === "ios"
     ? "Georgia-Bold"
@@ -258,8 +258,7 @@ export function Button({
   const { c } = useDesign();
   const [pending, work] = useState(false);
   const running = useRef(false);
-  const { i18n } = useTranslation();
-  const tr = i18n.language === "tr";
+  useTranslation();
   function activate() {
     if (running.current || disabled) return;
     const result: unknown = press();
@@ -296,7 +295,8 @@ export function Button({
           opacity: disabled || pressed ? 0.55 : 1,
         })}
       >
-        {Icon && <Icon size={21} color={c.ink} strokeWidth={1.6} />}
+        {Icon &&
+          createElement(Icon, { size: 21, color: c.ink, strokeWidth: 1.6 })}
         <Text
           style={{
             flex: 1,
@@ -333,7 +333,7 @@ export function Button({
         opacity: disabled ? 0.45 : pressed ? 0.72 : 1,
       })}
     >
-      {Icon && <Icon size={iconAbove ? 22 : 18} color={color} />}
+      {Icon && createElement(Icon, { size: iconAbove ? 22 : 18, color })}
       <Text
         style={{
           color,
@@ -376,8 +376,7 @@ export function Sheet({
 }) {
   const { s } = useDesign();
   const { i18n } = useTranslation();
-  const tr = i18n.language === "tr";
-  const offset = useRef(new Animated.Value(0)).current;
+  const [offset] = useState(() => new Animated.Value(0));
   const snap = () =>
     Animated.spring(offset, {
       toValue: 0,
@@ -634,7 +633,7 @@ export function Fade({
   page: string;
   children: ReactNode;
 }) {
-  const opacity = useRef(new Animated.Value(1)).current;
+  const [opacity] = useState(() => new Animated.Value(1));
   const lastPage = useRef(page);
   useEffect(() => {
     if (lastPage.current === page) return;

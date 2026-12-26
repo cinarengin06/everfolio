@@ -1,3 +1,4 @@
+import MonitorUp from "lucide-react-native/icons/monitor-up";
 import { ornaments } from "./palettes";
 import { ThemePicker, themeIcons } from "./ThemePicker";
 import { MusicPicker } from "./MusicPicker";
@@ -16,7 +17,15 @@ import { videoCopies } from "./videoExport";
 import { media } from "./smart";
 import Trash from "lucide-react-native/icons/trash-2";
 import { BookMenu } from "./Distribution";
-import { Loading } from "./design";
+import {
+  Loading,
+  Button,
+  Field,
+  Sheet,
+  useDesign,
+  headingFont,
+  lift,
+} from "./design";
 import FileUp from "lucide-react-native/icons/file-up";
 import Printer from "lucide-react-native/icons/printer";
 import Pencil from "lucide-react-native/icons/pencil";
@@ -26,7 +35,6 @@ import { View, Text, Platform, ScrollView, Pressable } from "react-native";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 import { useTranslation } from "react-i18next";
-import { Button, Field, Sheet, useDesign, headingFont, lift } from "./design";
 import type { Moment, SavedPortfolio } from "./auth";
 import { File, Paths } from "expo-file-system";
 import { randomUUID } from "expo-crypto";

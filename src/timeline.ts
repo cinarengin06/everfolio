@@ -1,5 +1,4 @@
-import { dateLocale } from "./languages";
-import { localize as l } from "./languages";
+import { dateLocale, localize as l } from "./languages";
 import { normalizeGrade } from "./grade";
 import type { Moment } from "./auth";
 export type Entry = Moment & { created_by?: string; created_at?: string };

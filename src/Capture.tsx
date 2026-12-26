@@ -1,5 +1,5 @@
-import { currentLanguage } from "./languages";
-import { localize as l } from "./languages";
+import { useEffectEvent, useState, useEffect, useRef } from "react";
+import { currentLanguage, localize as l } from "./languages";
 import type { IncomingFiles } from "./incomingFiles";
 import { createVideoPlayer } from "expo-video";
 import Plus from "lucide-react-native/icons/plus";
@@ -7,7 +7,15 @@ import Crop from "lucide-react-native/icons/crop";
 import TypeIcon from "lucide-react-native/icons/type";
 import Note from "lucide-react-native/icons/file-text";
 import Paperclip from "lucide-react-native/icons/paperclip";
-import { Image, ScrollView, TextInput } from "react-native";
+import {
+  Image,
+  ScrollView,
+  TextInput,
+  Pressable,
+  Text,
+  View,
+  Platform,
+} from "react-native";
 import { AttachmentGallery } from "./AttachmentGallery";
 import { GradePicker } from "./GradePicker";
 
@@ -40,8 +48,6 @@ import {
   duplicate,
   resultSchema,
 } from "./intelligence";
-import { useState, useEffect, useRef } from "react";
-import { Pressable, Text, View, Platform } from "react-native";
 import { useTranslation } from "react-i18next";
 import { randomUUID as nativeUUID } from "expo-crypto";
 import { File, FileMode, Paths } from "expo-file-system";
@@ -278,13 +284,14 @@ export function Capture({
     item?: Item;
     original?: string;
   }>();
+  const initialId = initial?.id;
   useEffect(() => {
-    if (!initial || !db) return;
+    if (!initialId || !db) return;
     let active = true;
     void db
       .from("assets")
       .select("id,storage_key")
-      .eq("moment_id", initial.id)
+      .eq("moment_id", initialId)
       .eq("status", "ready")
       .like("mime", "image/%")
       .order("storage_key")
@@ -309,7 +316,7 @@ export function Capture({
     return () => {
       active = false;
     };
-  }, [db, initial?.id]);
+  }, [db, initialId]);
   const [saved, lock] = useState<Moment>();
   const pendingInsert = useRef<string | undefined>(undefined);
   const saving = useRef(false);
@@ -482,33 +489,6 @@ export function Capture({
     if (activeTab) onProgress?.(busy);
     return () => onProgress?.("");
   }, [activeTab, busy, onProgress]);
-  useEffect(() => {
-    if (
-      !activeTab ||
-      !incoming ||
-      initial ||
-      saved ||
-      pending ||
-      busy ||
-      !slot ||
-      taking.current ||
-      !incoming.resolvedSharedPayloads.length
-    )
-      return;
-    taking.current = true;
-    void pick("shared").finally(() => {
-      incoming.clearSharedPayloads();
-      taking.current = false;
-    });
-  }, [
-    incoming?.resolvedSharedPayloads,
-    activeTab,
-    initial,
-    saved,
-    pending,
-    busy,
-    slot,
-  ]);
   async function pick(source = "files") {
     fail("");
     wait(l("Anınız oluşturuluyor…", "Creating your memory…"));
@@ -532,7 +512,7 @@ export function Capture({
             name,
             uri: destination.uri,
             size: destination.size,
-            lastModified: Date.now(),
+            lastModified: destination.modificationTime ?? 0,
             mimeType: payload.contentMimeType ?? undefined,
           });
         }
@@ -662,6 +642,30 @@ export function Capture({
       wait("");
     }
   }
+  const importSharedFiles = useEffectEvent(async () => {
+    if (!incoming || taking.current || !incoming.resolvedSharedPayloads.length)
+      return;
+    taking.current = true;
+    try {
+      await pick("shared");
+    } finally {
+      incoming.clearSharedPayloads();
+      taking.current = false;
+    }
+  });
+  const hasSharedFiles = !!incoming?.resolvedSharedPayloads.length;
+  useEffect(() => {
+    if (
+      activeTab &&
+      !initial &&
+      !saved &&
+      !pending &&
+      !busy &&
+      slot &&
+      hasSharedFiles
+    )
+      void importSharedFiles();
+  }, [activeTab, initial, saved, pending, busy, slot, hasSharedFiles]);
   async function editPhoto(id: string, storageKey: string) {
     if (!db || busy) return;
     wait(l("Fotoğraf açılıyor…", "Opening photo…"));
@@ -693,6 +697,7 @@ export function Capture({
       uri,
       name,
       size: nbytes,
+      lastModified: webFile?.lastModified ?? Date.now(),
       file: webFile,
       mimeType: kind,
     };
@@ -957,7 +962,7 @@ export function Capture({
           .filter((k) => v(k))
           .map((k) => [k, v(k)]),
       );
-      const row: Moment = saved ??
+      let row: Moment = saved ??
         target ?? {
           id: initial?.id ?? (pendingInsert.current ??= randomUUID()),
           student_id: sid,
@@ -1083,7 +1088,7 @@ export function Capture({
             .select("id")
             .single()
             .throwOnError();
-          if (!target) row.intelligence = info;
+          if (!target) row = { ...row, intelligence: info };
         }
       }
       finish();

@@ -1,5 +1,4 @@
-import { currentLanguage } from "./languages";
-import { localize as l } from "./languages";
+import { currentLanguage, localize as l } from "./languages";
 import ThumbsUp from "lucide-react-native/icons/thumbs-up";
 import ThumbsDown from "lucide-react-native/icons/thumbs-down";
 import { useState } from "react";
@@ -286,7 +285,7 @@ export function DemoBooks({
             "Bahçede başlayan merakım robotik atölyesine taşındı.",
             "From the garden to the robotics workshop.",
           ),
-          ["nature", "robot"],
+          ["nature", "garden", "robot"],
         ),
       ];
   const matches = books.filter(

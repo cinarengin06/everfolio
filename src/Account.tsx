@@ -55,7 +55,7 @@ export function Account({
   exit: () => void;
 }) {
   const { c, s } = useDesign();
-  const tr = useTranslation().i18n.language === "tr";
+  useTranslation();
   const [open, show] = useState(false);
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");

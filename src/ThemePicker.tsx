@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useState } from "react";
 import { Pressable, View, Text, ScrollView } from "react-native";
 import Check from "lucide-react-native/icons/check";
 import Heart from "lucide-react-native/icons/heart";
@@ -56,7 +56,7 @@ export function ThemePicker({
 }) {
   const { s, c } = useDesign();
   const labels = themeLabels();
-  const start = useRef(Math.max(0, active - 1) * (app ? 114 : 134));
+  const [start] = useState(() => Math.max(0, active - 1) * (app ? 114 : 134));
   return (
     <View style={{ gap: 10 }}>
       <View style={s.between}>
@@ -70,7 +70,7 @@ export function ThemePicker({
         </Text>
       </View>
       <ScrollView
-        contentOffset={{ x: start.current, y: 0 }}
+        contentOffset={{ x: start, y: 0 }}
         horizontal
         showsHorizontalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"

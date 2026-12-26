@@ -1,12 +1,19 @@
 import { useRef, type ReactNode } from "react";
-import { Animated } from "react-native";
+import {
+  Animated,
+  Image,
+  Text,
+  View,
+  Pressable,
+  Modal,
+  ScrollView,
+} from "react-native";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
 import Trash2 from "lucide-react-native/icons/trash-2";
-import { sharePublished } from "./Distribution";
+import { sharePublished, BookMenu, PublicActions } from "./Distribution";
 import { MusicPicker } from "./MusicPicker";
 import { themeIcons } from "./ThemePicker";
-import { dateLocale } from "./languages";
-import { localize as l } from "./languages";
+import { dateLocale, localize as l } from "./languages";
 import Plus from "lucide-react-native/icons/plus";
 
 import Share from "lucide-react-native/icons/share";
@@ -22,11 +29,9 @@ import ArrowLeft from "lucide-react-native/icons/arrow-left";
 import ArrowRight from "lucide-react-native/icons/arrow-right";
 
 import { useEdgeBack } from "./edgeBack";
-import { BookMenu, PublicActions } from "./Distribution";
 
 import { randomUUID } from "expo-crypto";
 import { pdfPhotos } from "./pdfPhotos";
-import { Image } from "react-native";
 import ThumbsUp from "lucide-react-native/icons/thumbs-up";
 import ThumbsDown from "lucide-react-native/icons/thumbs-down";
 import Pencil from "lucide-react-native/icons/pencil";
@@ -34,13 +39,12 @@ import EyeOff from "lucide-react-native/icons/eye-off";
 import Medal from "lucide-react-native/icons/medal";
 import Orbit from "lucide-react-native/icons/orbit";
 import Album from "lucide-react-native/icons/book-open";
-import { tones } from "./design";
+import { tones, Button, Field, useDesign, Loading, Sheet } from "./design";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AlbumArt } from "./AlbumArt";
 import { Cover, StoryPhoto } from "./Media";
 import { portfolioPalettes } from "./exportHtml";
 import { useEffect, useState } from "react";
-import { Text, View, Pressable, Modal, ScrollView } from "react-native";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
   Database,
@@ -48,7 +52,6 @@ import type {
   PublishedPortfolio,
   SavedPortfolio,
 } from "./auth";
-import { Button, Field, useDesign, Loading, Sheet } from "./design";
 
 const jpeg = (data: string) => "data:image/jpeg;base64," + data;
 // Keep the public snapshot readable by older clients without granting profile access.
@@ -168,7 +171,7 @@ export function PortfolioCard({
             >
               <Image
                 accessibilityLabel={title}
-                source={typeof image === "number" ? image : { uri: image }}
+                source={typeof image === "string" ? { uri: image } : image}
                 resizeMode="cover"
                 style={{
                   width: "100%",
@@ -217,7 +220,7 @@ function ActionDrawer({
   title: string;
 }) {
   const { c, s } = useDesign();
-  const progress = useRef(new Animated.Value(0)).current;
+  const [progress] = useState(() => new Animated.Value(0));
   useEffect(() => {
     const animation = Animated.timing(progress, {
       toValue: expanded ? 1 : 0,
@@ -287,6 +290,26 @@ function ActionDrawer({
     </View>
   );
 }
+function usePortfolioRequests() {
+  const pending = useRef(new Set<string>());
+  const sequence = useRef(0);
+  return {
+    beginVote(id: string) {
+      if (pending.current.has(id)) return false;
+      pending.current.add(id);
+      return true;
+    },
+    endVote(id: string) {
+      pending.current.delete(id);
+    },
+    nextPhotoRequest() {
+      return ++sequence.current;
+    },
+    isCurrentPhotoRequest(request: number) {
+      return request === sequence.current;
+    },
+  };
+}
 export function PortfolioLibrary({
   create,
 
@@ -347,7 +370,7 @@ export function PortfolioLibrary({
     hold(undefined);
     confirm(false);
   };
-  const pending = useRef(new Set<string>());
+  const requests = usePortfolioRequests();
   const [votes, setVotes] = useState<Record<string, number>>({});
   const [scores, setScores] = useState<
     Record<string, { likes: number; dislikes: number }>
@@ -399,12 +422,14 @@ export function PortfolioLibrary({
   }
   useEffect(() => {
     let active = true;
-    wait(true);
-    expand("");
-    setPages([]);
-    setMine([]);
-    fail(false);
     async function load() {
+      await Promise.resolve();
+      if (!active) return;
+      wait(true);
+      expand("");
+      setPages([]);
+      setMine([]);
+      fail(false);
       if (!uid && !feed) {
         setMine(localBooks.filter((p) => p.student_id === studentId));
         setPages([]);
@@ -539,7 +564,6 @@ export function PortfolioLibrary({
     urls: Record<string, string>;
   }>();
   const [loadingChoices, setLoadingChoices] = useState(false);
-  const photoRequest = useRef(0);
   const [publishError, setPublishError] = useState("");
   const [publishedId, setPublishedId] = useState("");
   const previewPhoto = (photo: string) =>
@@ -550,7 +574,7 @@ export function PortfolioLibrary({
     12000000;
   function closePublication() {
     if (saving) return;
-    photoRequest.current++;
+    requests.nextPhotoRequest();
     setLoadingChoices(false);
     choose(undefined);
     notify("");
@@ -560,7 +584,7 @@ export function PortfolioLibrary({
   const [photoMessage, notify] = useState("");
   async function preparePhotos(book: SavedPortfolio) {
     if (!db || saving || loadingChoices || choices?.id === book.id) return;
-    const request = ++photoRequest.current;
+    const request = requests.nextPhotoRequest();
     setLoadingChoices(true);
     notify("");
     try {
@@ -577,7 +601,7 @@ export function PortfolioLibrary({
         .like("mime", "image/%")
         .order("storage_key")
         .throwOnError();
-      if (request !== photoRequest.current) return;
+      if (!requests.isCurrentPhotoRequest(request)) return;
       const order = new Map(ids.map((id, index) => [id, index]));
       const keys = [
         ...new Set(
@@ -596,7 +620,7 @@ export function PortfolioLibrary({
       const { data: signed, error } = await db.storage
         .from("everfolio")
         .createSignedUrls(keys, 3600);
-      if (request !== photoRequest.current) return;
+      if (!requests.isCurrentPhotoRequest(request)) return;
       if (error) throw error;
       const urls = Object.fromEntries(
         signed.flatMap((result, index) =>
@@ -606,7 +630,7 @@ export function PortfolioLibrary({
       if (!Object.keys(urls).length) throw Error("no signed photos");
       choose({ id: book.id, urls });
     } catch {
-      if (request === photoRequest.current)
+      if (requests.isCurrentPhotoRequest(request))
         notify(
           l(
             "Fotoğraflar hazırlanamadı. Tekrar dene.",
@@ -614,7 +638,7 @@ export function PortfolioLibrary({
           ),
         );
     } finally {
-      if (request === photoRequest.current) setLoadingChoices(false);
+      if (requests.isCurrentPhotoRequest(request)) setLoadingChoices(false);
     }
   }
   async function update(
@@ -628,7 +652,7 @@ export function PortfolioLibrary({
       setPublishError("");
       await action();
       if (publicationId) setPublishedId(publicationId);
-      photoRequest.current++;
+      requests.nextPhotoRequest();
       setLoadingChoices(false);
       choose(undefined);
       notify("");
@@ -669,8 +693,7 @@ export function PortfolioLibrary({
     { borderTopWidth: 1, borderTopColor: c.line, paddingTop: 6, gap: 4 },
   ];
   async function vote(id: string, value: number) {
-    if (!db || !uid || pending.current.has(id)) return;
-    pending.current.add(id);
+    if (!db || !uid || !requests.beginVote(id)) return;
     const previous = votes[id] ?? 0,
       next = previous === value ? 0 : value;
     const before = scores[id] ?? { likes: 0, dislikes: 0 };
@@ -705,7 +728,7 @@ export function PortfolioLibrary({
       fail(true);
       return;
     } finally {
-      pending.current.delete(id);
+      requests.endVote(id);
     }
   }
   function reactions(p: PublishedPortfolio) {

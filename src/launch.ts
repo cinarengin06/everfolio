@@ -1,6 +1,5 @@
-import { useSyncExternalStore } from "react";
+import { useSyncExternalStore, useEffect } from "react";
 import { Platform } from "react-native";
-import { useEffect } from "react";
 
 let hidden = Platform.OS === "web";
 
