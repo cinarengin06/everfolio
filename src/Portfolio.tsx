@@ -10,6 +10,7 @@ import { PortfolioTabs, PortfolioLibrary } from "./PortfolioLibrary";
 
 import { PhotoViewer } from "./PhotoViewer";
 import { ProfileGroup, ProfileRow } from "./ProfileMenu";
+import { LegalLinks } from "./Account";
 import LogOut from "lucide-react-native/icons/log-out";
 
 import Play from "lucide-react-native/icons/circle-play";
@@ -1232,13 +1233,14 @@ export function Portfolio({
                 )}
                 {!!authError && <Text style={s.body}>{t(authError)}</Text>}
                 <ProfileGroup>
+                  {account}
                   <ProfileRow
                     danger
                     icon={LogOut}
                     label={db ? t("exit") : l("Girişe dön", "Sign in")}
                     press={exit}
                   />
-                  {account}
+                  <LegalLinks />
                 </ProfileGroup>
               </>
             ) : tab === 2 ? null : state === "error" ? (
