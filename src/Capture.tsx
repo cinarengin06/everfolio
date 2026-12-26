@@ -419,7 +419,7 @@ export function Capture({
                 editable={!busy}
                 placeholder={
                   k === "title"
-                    ? l("İlk robotum", "My first robot")
+                    ? ""
                     : l("Anını yaz…", "Write your memory…")
                 }
                 placeholderTextColor={c.sub}
@@ -1550,7 +1550,7 @@ export function Capture({
               </Pressable>
             ))}
           </View>
-          {field("title", l("Anı başlığı", "Memory title"))}
+          {field("title", l("Başlık", "Title"))}
           <MemoryDate
             value={v("date")}
             tr={tr}
