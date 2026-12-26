@@ -411,8 +411,7 @@ export function useCovers(db: DB | null, ids: string, refresh = 0) {
     if (!db || !ids) return;
     let live = true;
     async function load() {
-      const data: { moment_id: string; storage_key: string; mime: string }[] =
-        [];
+      const data: { moment_id: string; storage_key: string; mime: string }[] = [];
       const keys = ids.split(",");
       for (let i = 0; i < keys.length && live; i += 70) {
         const response = await db!
@@ -425,47 +424,51 @@ export function useCovers(db: DB | null, ids: string, refresh = 0) {
         data.push(...response.data);
       }
       if (!live) return;
+
       const clips: Record<string, string[]> = {};
-      for (const file of data ?? [])
-        if (file.mime.startsWith("video/"))
+      const firstImage = new Map<string, (typeof data)[number]>();
+      const extras: Record<string, string[]> = {};
+      for (const file of data) {
+        if (file.mime.startsWith("video/")) {
           (clips[file.moment_id] ??= []).push(file.storage_key);
-      if (live) setVideos(clips);
-      const images = Array.from(
-        new Map(
-          data
-            .filter((a) => a.mime.startsWith("image/"))
-            .map((a) => [a.moment_id, a]),
-        ).values(),
+        } else if (file.mime.startsWith("image/")) {
+          if (!firstImage.has(file.moment_id)) firstImage.set(file.moment_id, file);
+          else (extras[file.moment_id] ??= []).push(file.storage_key);
+        }
+      }
+      setVideos(clips);
+      setExtraKeys(extras);
+      // Put the newest entries first so the homepage gets useful covers first.
+      const order = new Map(keys.map((key, index) => [key, index]));
+      const images = [...firstImage.values()].sort(
+        (a, b) => (order.get(a.moment_id) ?? Number.MAX_SAFE_INTEGER) -
+          (order.get(b.moment_id) ?? Number.MAX_SAFE_INTEGER),
       );
-      const extra: Record<string, string[]> = {};
-      const primary = new Set(images);
-      for (const a of data)
-        if (a.mime.startsWith("image/") && !primary.has(a))
-          (extra[a.moment_id] ??= []).push(a.storage_key);
-      const next: Record<string, string> = {};
+
+      // Mark cover metadata ready immediately; signed image URLs arrive progressively.
+      resolve(ids);
       for (let i = 0; i < images.length && live; i += 70) {
         const chunk = images.slice(i, i + 70);
         const urls = await db!.storage.from("everfolio").createSignedUrls(
           chunk.map((a) => a.storage_key),
-          300,
+          3600,
         );
+        if (!live) return;
+        const next: Record<string, string> = {};
         urls.data?.forEach((result, index) => {
           if (result.signedUrl) next[chunk[index].moment_id] = result.signedUrl;
         });
-      }
-      if (live) {
-        set(next);
-        setExtraKeys(extra);
+        if (Object.keys(next).length)
+          set((previous) => ({ ...previous, ...next }));
       }
     }
-    const refreshImages = () =>
-      load()
-        .catch(() => {})
-        .finally(() => {
-          if (live) resolve(ids);
-        });
-    void refreshImages();
-    const timer = setInterval(refreshImages, 150000);
+    void load().catch(() => {
+      if (live) resolve(ids);
+    });
+    // Signed URLs live for one hour; refresh well before expiry, not every 2.5 minutes.
+    const timer = setInterval(() => {
+      if (live) void load().catch(() => {});
+    }, 50 * 60 * 1000);
     return () => {
       live = false;
       clearInterval(timer);
@@ -473,7 +476,6 @@ export function useCovers(db: DB | null, ids: string, refresh = 0) {
   }, [db, ids, refresh]);
   return { covers, videos, extraKeys, ready: !db || !ids || resolved === ids };
 }
-
 export function useExtraPhotos(db: DB | null, keys?: string[]) {
   const [photos, update] = useState<{ keys: string[]; urls: string[] }>();
   useEffect(() => {
