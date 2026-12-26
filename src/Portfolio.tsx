@@ -74,7 +74,7 @@ import House from "lucide-react-native/icons/house";
 import CircleUserRound from "lucide-react-native/icons/circle-user-round";
 import Plus from "lucide-react-native/icons/plus";
 import Layers from "lucide-react-native/icons/layers";
-import import Medal from "lucide-react-native/icons/medal";
+import Medal from "lucide-react-native/icons/medal";
 import Orbit from "lucide-react-native/icons/orbit";
 import Palette from "lucide-react-native/icons/palette";
 import BookOpen from "lucide-react-native/icons/book-open";
