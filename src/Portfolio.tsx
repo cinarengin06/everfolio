@@ -1604,6 +1604,7 @@ export function Portfolio({
 
                 {featured ? (
                   <>
+                    {heading(l("Son Anılar", "Recent memories"), 1)}
                     <View
                       style={{
                         borderBottomWidth: 1,
