@@ -43,9 +43,7 @@ import { ShareMemory } from "./ShareMemory";
 import Trophy from "lucide-react-native/icons/trophy";
 import FlaskConical from "lucide-react-native/icons/flask-conical";
 import Volleyball from "lucide-react-native/icons/volleyball";
-import CalendarDays from "lucide-react-native/icons/calendar-days";
-import Images from "lucide-react-native/icons/images";
-
+import import 
 import {
   useWindowDimensions,
   View,
@@ -76,8 +74,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import House from "lucide-react-native/icons/house";
 import CircleUserRound from "lucide-react-native/icons/circle-user-round";
 import Plus from "lucide-react-native/icons/plus";
-import Layers from "lucide-react-native/icons/layers";
-import Medal from "lucide-react-native/icons/medal";
+import import Medal from "lucide-react-native/icons/medal";
 import Orbit from "lucide-react-native/icons/orbit";
 import Palette from "lucide-react-native/icons/palette";
 import BookOpen from "lucide-react-native/icons/book-open";
@@ -283,7 +280,7 @@ export function Portfolio({
     )
     .slice(0, 3);
   const homeStats = [
-    { label: l("Anı", "Memories"), value: homeEntries.length, tint: "#DDEBE7" },
+    { label: l("Anı", "Memories"), value: homeEntries.filter((x) => x.category === "memory").length, tint: "#DDEBE7" },
     { label: l("Başarı", "Achievements"), value: homeEntries.filter((x) => x.category === "achievement" || x.category === "certificate").length, tint: "#F7E9D2" },
     { label: l("Proje", "Projects"), value: homeEntries.filter((x) => x.category === "project").length, tint: "#E4EAF1" },
     { label: l("Etkinlik", "Activities"), value: homeEntries.filter((x) => x.category === "activity").length, tint: "#F4E2DC" },
@@ -719,12 +716,10 @@ export function Portfolio({
     <View style={[s.wrap, { alignItems: "stretch" }]}>
       {(
         [
-          [CalendarDays, l("Zaman Çizelgesi", "Timeline"), ""],
-          [Images, l("Anılar", "Memories"), "memory"],
-          [Trophy, l("Başarılar", "Achievements"), "achievement"],
-          [FlaskConical, l("Projeler", "Projects"), "project"],
-          [Volleyball, l("Etkinlikler", "Activities"), "activity"],
-          [Layers, l("Portfolyolarım", "Portfolios"), "portfolio"],
+          [BookOpen, l("Anı", "Memories"), "memory"],
+          [Trophy, l("Başarı", "Achievements"), "achievement"],
+          [FlaskConical, l("Proje", "Projects"), "project"],
+          [Volleyball, l("Etkinlik", "Activities"), "activity"],
         ] as const
       ).map(([Icon, label, key], i) => (
         <Tile
@@ -735,13 +730,12 @@ export function Portfolio({
             key === "memory" ? homeStats[0].value
               : key === "achievement" ? homeStats[1].value
                 : key === "project" ? homeStats[2].value
-                  : key === "activity" ? homeStats[3].value
-                    : undefined
+                  : homeStats[3].value
           }
           icon={<Icon size={24} strokeWidth={2.1} color={tones[i][2]} />}
           press={() => {
-            go(key === "portfolio" ? 3 : 1);
-            if (key !== "portfolio") filter(key);
+            go(1);
+            filter(key);
           }}
         />
       ))}
@@ -1584,10 +1578,10 @@ export function Portfolio({
                       style={[s.title, { flexShrink: 1, fontSize: 32 }]}
                     >
                       {tr
-                        ? l("Merhaba, ", "Hello, ") + possessive(firstName) + " yolculuğu"
+                        ? possessive(firstName) + " Yolculuğuna Hoş Geldin!"
                         : i18n.language === "en"
-                          ? "Hello, " + firstName + "’s journey"
-                          : l("Merhaba, ", "Hello, ") + firstName + "’s story"}
+                          ? "Welcome to " + firstName + "’s Journey!"
+                          : l("Hoş geldin, ", "Welcome, ") + firstName + "’s story"}
                     </Text>
                     {students.length > 1 && (
                       <ChevronDown size={17} color={c.sub} />
@@ -1637,7 +1631,7 @@ export function Portfolio({
                       ))}
                     </View>
                     {!!homeYears.size &&
-                      heading(l("Yıllara göre hikâyeniz", "Your story through the years"), 1)}
+                      heading(l("Yıllara göre hikâyen", "Your story through the years"), 1)}
                     {!!homeYears.size && (
                       <View
                         style={{
