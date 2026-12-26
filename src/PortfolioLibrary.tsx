@@ -77,6 +77,7 @@ export function PortfolioCard({
   onHold,
   onOpen,
   onPhoto,
+  favorite,
 }: {
   title: string;
   description: string;
@@ -86,6 +87,7 @@ export function PortfolioCard({
   onHold?: () => void;
   onOpen: () => void;
   onPhoto?: () => void;
+  favorite?: ReactNode;
 }) {
   const { s, c } = useDesign();
   const { byline, text } = publicText(description);
@@ -107,110 +109,121 @@ export function PortfolioCard({
         ? Medal
         : Album;
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={[title, byline, meta].filter(Boolean).join(", ")}
-      onLongPress={onHold}
-      onPress={onOpen}
-      style={({ pressed }) => ({ gap: 9, opacity: pressed ? 0.76 : 1 })}
-    >
-      <View
-        style={{
-          borderRadius: 8,
-          boxShadow: c.isLight
-            ? "0 3px 7px rgba(15,28,48,0.15)"
-            : "0 5px 9px rgba(15,28,48,0.21)",
-        }}
+    <View style={{ position: "relative" }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={[title, byline, meta].filter(Boolean).join(", ")}
+        onLongPress={onHold}
+        onPress={onOpen}
+        style={({ pressed }) => ({ gap: 9, opacity: pressed ? 0.76 : 1 })}
       >
         <View
           style={{
-            overflow: "hidden",
             borderRadius: 8,
-            minHeight: 164,
-            backgroundColor: custom ? custom.ink : warm ? "#A14931" : "#102A48",
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 12,
-            paddingLeft: 30,
-            paddingRight: 16,
-            paddingVertical: 18,
+            boxShadow: c.isLight
+              ? "0 3px 7px rgba(15,28,48,0.15)"
+              : "0 5px 9px rgba(15,28,48,0.21)",
           }}
         >
-          <Image
-            accessible={false}
-            source={require("../assets/brand/linen.png")}
-            resizeMode="stretch"
+          <View
             style={{
-              position: "absolute",
-              opacity: custom?.ink ? 0.13 : 1,
-              top: warm ? "-100%" : 0,
-              left: 0,
-              width: "100%",
-              height: "200%",
+              overflow: "hidden",
+              borderRadius: 8,
+              minHeight: 164,
+              backgroundColor: custom
+                ? custom.ink
+                : warm
+                  ? "#A14931"
+                  : "#102A48",
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 12,
+              paddingLeft: 30,
+              paddingRight: 16,
+              paddingVertical: 18,
             }}
-          />
-          <View style={{ flex: 1, gap: 8 }}>
-            <Text
-              numberOfLines={3}
-              adjustsFontSizeToFit
-              minimumFontScale={0.74}
-              style={[s.heading, { color: "#FFF2D7", fontSize: 24 }]}
-            >
-              {title}
-            </Text>
-            <Text style={[s.meta, { color: "#FFF8E9", fontSize: 13 }]}>
-              {meta}
-            </Text>
-            <Motif
-              size={27}
-              color={custom?.cover ?? "#FFDC97"}
-              strokeWidth={1.3}
+          >
+            <Image
+              accessible={false}
+              source={require("../assets/brand/linen.png")}
+              resizeMode="stretch"
+              style={{
+                position: "absolute",
+                opacity: custom?.ink ? 0.13 : 1,
+                top: warm ? "-100%" : 0,
+                left: 0,
+                width: "100%",
+                height: "200%",
+              }}
             />
-          </View>
-          {image != null && (
-            <Pressable
-              accessibilityRole="imagebutton"
-              accessibilityLabel={title}
-              onLongPress={onHold}
-              onPress={onPhoto ?? onOpen}
-              style={{ width: "41%", aspectRatio: 1.09 }}
-            >
-              <ThumbnailImage
-                accessibilityLabel={title}
-                source={typeof image === "string" ? { uri: image } : image}
-                resizeMode="cover"
-                style={{
-                  width: "100%",
-                  height: "100%",
-                  borderWidth: 1,
-                  borderColor: "#F6D9A4AA",
-                  borderRadius: 3,
-                }}
+            <View style={{ flex: 1, gap: 8 }}>
+              <Text
+                numberOfLines={3}
+                adjustsFontSizeToFit
+                minimumFontScale={0.74}
+                style={[s.heading, { color: "#FFF2D7", fontSize: 24 }]}
+              >
+                {title}
+              </Text>
+              <Text style={[s.meta, { color: "#FFF8E9", fontSize: 13 }]}>
+                {meta}
+              </Text>
+              <Motif
+                size={27}
+                color={custom?.cover ?? "#FFDC97"}
+                strokeWidth={1.3}
               />
-            </Pressable>
-          )}
+            </View>
+            {image != null && (
+              <Pressable
+                accessibilityRole="imagebutton"
+                accessibilityLabel={title}
+                onLongPress={onHold}
+                onPress={onPhoto ?? onOpen}
+                style={{ width: "41%", aspectRatio: 1.09 }}
+              >
+                <ThumbnailImage
+                  accessibilityLabel={title}
+                  source={typeof image === "string" ? { uri: image } : image}
+                  resizeMode="cover"
+                  style={{
+                    width: "100%",
+                    height: "100%",
+                    borderWidth: 1,
+                    borderColor: "#F6D9A4AA",
+                    borderRadius: 3,
+                  }}
+                />
+              </Pressable>
+            )}
+          </View>
         </View>
-      </View>
-      {!!byline && (
-        <Text style={[s.label, { paddingHorizontal: 6 }]}>{byline}</Text>
+        {!!byline && (
+          <Text style={[s.label, { paddingHorizontal: 6 }]}>{byline}</Text>
+        )}
+        {!!text.trim() && (
+          <Text
+            style={[
+              s.body,
+              {
+                fontSize: 14,
+                lineHeight: 20,
+                color: c.sub,
+                paddingHorizontal: 6,
+              },
+            ]}
+            numberOfLines={2}
+          >
+            {text.trim()}
+          </Text>
+        )}
+      </Pressable>
+      {favorite && (
+        <View style={{ position: "absolute", top: 10, end: 10 }}>
+          {favorite}
+        </View>
       )}
-      {!!text.trim() && (
-        <Text
-          style={[
-            s.body,
-            {
-              fontSize: 14,
-              lineHeight: 20,
-              color: c.sub,
-              paddingHorizontal: 6,
-            },
-          ]}
-          numberOfLines={2}
-        >
-          {text.trim()}
-        </Text>
-      )}
-    </Pressable>
+    </View>
   );
 }
 
@@ -805,18 +818,25 @@ export function PortfolioLibrary({
     if (!uid || !favoriteIds) return null;
     const selected = favoriteIds.includes(id);
     return (
-      <EntryAction
-        icon={Heart}
-        tone={3}
-        selected={selected}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ selected, disabled: togglingFavorite }}
+        style={({ pressed }) => ({
+          width: 44,
+          height: 44,
+          borderRadius: 22,
+          alignItems: "center",
+          justifyContent: "center",
+          backgroundColor: c.card,
+          opacity: pressed ? 0.75 : 1,
+        })}
         disabled={togglingFavorite}
-        label={l("Favori", "Favorite")}
-        hint={
+        accessibilityLabel={
           selected
             ? l("Favoriden çıkar", "Remove from favorites")
             : l("Favoriye ekle", "Add to favorites")
         }
-        run={() => {
+        onPress={() => {
           const next = selected
             ? favoriteIds.filter((value) => value !== id)
             : [...favoriteIds, id];
@@ -828,7 +848,9 @@ export function PortfolioLibrary({
             )
             .finally(() => setTogglingFavorite(false));
         }}
-      />
+      >
+        <Heart size={21} color={c.accent} fill={selected ? c.accent : "none"} />
+      </Pressable>
     );
   }
   return (
@@ -1163,11 +1185,9 @@ export function PortfolioLibrary({
                     : []),
                   page ? l("Herkese açık", "Public") : l("Özel", "Private"),
                 ].join(" · ")}
+                favorite={favoriteAction(p.id)}
                 onOpen={() => open(p)}
               />
-              {favoriteIds && uid && (
-                <EntryActions compact>{favoriteAction(p.id)}</EntryActions>
-              )}
               {mine.length === 1 ? (
                 actions
               ) : (
@@ -1602,10 +1622,10 @@ export function PortfolioLibrary({
               ].join(" · ")}
 
               onHold={() => hold({ id: p.id, title: p.title, published: true })}
+              favorite={favoriteAction(p.id)}
               onOpen={() => void viewPublication(p)}
             />
             <PublicActions db={db} uid={uid} id={p.id} tr={tr}>
-              {favoriteAction(p.id)}
               {reactions(p)}
             </PublicActions>
           </View>
