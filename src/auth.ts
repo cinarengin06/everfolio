@@ -163,6 +163,7 @@ export type Database = {
     };
     Views: Record<never, never>;
     Functions: {
+      delete_student: { Args: { target_student: string }; Returns: undefined };
       replace_memory_photo: {
         Args: { mid: string; original: string; replacement: string };
         Returns: undefined;
