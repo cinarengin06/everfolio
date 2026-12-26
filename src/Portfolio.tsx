@@ -918,6 +918,20 @@ export function Portfolio({
                     )}
                   </Text>
                 )}
+                {children}
+                {writable && (
+                  <ProfileGroup>
+                    <ProfileRow
+                      tone={1}
+                      icon={UserPlus}
+                      label={l("Çocuk ekle", "Add child")}
+                      press={() => {
+                        setProfile("new");
+                        top();
+                      }}
+                    />
+                  </ProfileGroup>
+                )}
                 {(!!students.length || writable) && (
                   <ProfileGroup>
                     {[...students]
@@ -1077,20 +1091,8 @@ export function Portfolio({
                           </View>
                         );
                       })}
-                    {writable && (
-                      <ProfileRow
-                        tone={1}
-                        icon={UserPlus}
-                        label={l("Çocuk ekle", "Add child")}
-                        press={() => {
-                          setProfile("new");
-                          top();
-                        }}
-                      />
-                    )}
                   </ProfileGroup>
                 )}
-                {children}
                 {current && (
                   <ProfileGroup>
                     {collection("profile")}
