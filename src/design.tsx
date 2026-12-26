@@ -590,12 +590,14 @@ export function Tile({
   icon,
   index,
   press,
+  count,
   wide = false,
 }: {
   label: string;
   icon: ReactNode;
   index: number;
   press: () => void;
+  count?: number;
   wide?: boolean;
 }) {
   const { c } = useDesign();
@@ -645,6 +647,11 @@ export function Tile({
       >
         {label}
       </Text>
+      {count !== undefined && (
+        <Text style={{ color: tokens.navy, fontFamily: "InterSemi", fontSize: 14 }}>
+          {count}
+        </Text>
+      )}
     </Pressable>
   );
 }
