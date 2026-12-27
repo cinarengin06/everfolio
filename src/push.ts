@@ -4,18 +4,24 @@ import { Platform } from "react-native";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "./auth";
 
-export async function registerAndroidPushToken(
+type NativePlatform = "android" | "ios";
+
+export async function registerPushToken(
   db: SupabaseClient<Database>,
   userId: string,
 ) {
-  if (Platform.OS !== "android" || !userId) return null;
+  if ((Platform.OS !== "android" && Platform.OS !== "ios") || !userId) {
+    return null;
+  }
 
-  await Notifications.setNotificationChannelAsync("likes", {
-    name: "Portfolyo beğenileri",
-    importance: Notifications.AndroidImportance.HIGH,
-    vibrationPattern: [0, 250, 150, 250],
-    lightColor: "#D6B47C",
-  });
+  if (Platform.OS === "android") {
+    await Notifications.setNotificationChannelAsync("likes", {
+      name: "Portfolyo beğenileri",
+      importance: Notifications.AndroidImportance.HIGH,
+      vibrationPattern: [0, 250, 150, 250],
+      lightColor: "#D6B47C",
+    });
+  }
 
   let permission = await Notifications.getPermissionsAsync();
   if (permission.status !== "granted") {
@@ -29,15 +35,39 @@ export async function registerAndroidPushToken(
   if (!projectId) throw new Error("EAS project ID is missing");
 
   const result = await Notifications.getExpoPushTokenAsync({ projectId });
+  const platform = Platform.OS as NativePlatform;
   const { error } = await db.from("push_devices").upsert(
     {
       user_id: userId,
       expo_push_token: result.data,
-      platform: "android",
+      platform,
       updated_at: new Date().toISOString(),
     },
     { onConflict: "user_id,expo_push_token" },
   );
   if (error) throw error;
   return result.data;
+}
+
+export async function unregisterPushToken(
+  db: SupabaseClient<Database>,
+  userId: string,
+) {
+  if ((Platform.OS !== "android" && Platform.OS !== "ios") || !userId) return;
+
+  const permission = await Notifications.getPermissionsAsync();
+  if (permission.status !== "granted") return;
+
+  const projectId =
+    Constants.easConfig?.projectId ??
+    Constants.expoConfig?.extra?.eas?.projectId;
+  if (!projectId) return;
+
+  const result = await Notifications.getExpoPushTokenAsync({ projectId });
+  const { error } = await db
+    .from("push_devices")
+    .delete()
+    .eq("user_id", userId)
+    .eq("expo_push_token", result.data);
+  if (error) throw error;
 }
