@@ -5,7 +5,10 @@
   // A string used to distinguish different Supabase projects on the same host. Defaults to the
   // working directory name when running `supabase init`.
   "project_id": "everfolio-dev",
-  "functions": {"family-login":{"verify_jwt":false}},
+  "functions": {
+    "family-login": { "verify_jwt": false },
+    "push-portfolio-like": { "verify_jwt": false }
+  },
 
   "api": {
     "enabled": true,
@@ -500,10 +503,4 @@
       // "format_options": "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":180,\"commaStyle\":\"trailing\"}",
     }
   }
-  ,
-  "functions": {
-    "push-portfolio-like": {
-      "verify_jwt": false
-    }
   }
-}
