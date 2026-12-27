@@ -70,11 +70,14 @@ function publicText(description: string) {
 export function PublicCard({
   children,
   actions,
+  plain = false,
 }: {
+  plain?: boolean;
   children: ReactNode;
   actions: ReactNode;
 }) {
   const { c } = useDesign();
+  if (plain) return <View style={cinemaCell}>{children}</View>;
   return (
     <View
       style={[
@@ -836,17 +839,29 @@ export function PortfolioLibrary({
           notify("");
           setDraft(undefined);
           setRemoving(undefined);
+          setFavoriteQuery("");
           selectSection(next);
         }}
       />
     ) : null;
+  const [favoriteQuery, setFavoriteQuery] = useState("");
+  const matchesFavorite = (title: string, author: string) =>
+    [title, author]
+      .join(" ")
+      .toLocaleLowerCase()
+      .includes(favoriteQuery.trim().toLocaleLowerCase());
   const listedMine = viewingFavorites
-    ? mine.filter((p) => favoriteIds?.includes(p.id))
+    ? mine.filter(
+        (p) =>
+          favoriteIds?.includes(p.id) && matchesFavorite(p.title, studentName),
+      )
     : mine;
   const listedPublic = viewingFavorites
     ? pages.filter(
         (p) =>
-          favoriteIds?.includes(p.id) && !mine.some((book) => book.id === p.id),
+          favoriteIds?.includes(p.id) &&
+          matchesFavorite(p.title, publicText(p.description).byline) &&
+          !mine.some((book) => book.id === p.id),
       )
     : pages;
   function favoriteAction(id: string, inline = false) {
@@ -1265,6 +1280,16 @@ export function PortfolioLibrary({
           />
         </View>
       )}
+      {viewingFavorites && !!favoriteIds?.length && (
+        <TextInput
+          accessibilityLabel={l("Başlık veya isim ara", "Search title or name")}
+          placeholder={l("Başlık veya isim ara", "Search title or name")}
+          placeholderTextColor={c.sub}
+          value={favoriteQuery}
+          onChangeText={setFavoriteQuery}
+          style={s.input}
+        />
+      )}
       {feed ? (
         <View style={s.stack}>
           <TextInput
@@ -1322,7 +1347,45 @@ export function PortfolioLibrary({
             const page = pages.find((x) => x.id === p.id);
             const excerpts = excerptFor(p);
             return (
-              <View style={cinemaCell} key={p.id}>
+              <PublicCard
+                key={p.id}
+                plain={!viewingFavorites}
+                actions={
+                  page && db ? (
+                    <PublicActions compact db={db} uid={uid} id={p.id} tr={tr}>
+                      {reactions(page, true)}
+                      {favoriteAction(p.id, true)}
+                    </PublicActions>
+                  ) : (
+                    <View
+                      style={[
+                        s.row,
+                        {
+                          borderTopWidth: 1,
+                          borderTopColor: c.line,
+                          justifyContent: "flex-end",
+                          gap: 0,
+                        },
+                      ]}
+                    >
+                      {favoriteAction(p.id, true)}
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={l("Paylaş", "Share")}
+                        onPress={() => open(p, "export")}
+                        style={{
+                          width: 36,
+                          height: 44,
+                          alignItems: "center",
+                          justifyContent: "center",
+                        }}
+                      >
+                        <Share size={21} color={c.ink} />
+                      </Pressable>
+                    </View>
+                  )
+                }
+              >
                 {page && publishedId === p.id && (
                   <Text
                     accessibilityRole="alert"
@@ -1339,9 +1402,19 @@ export function PortfolioLibrary({
                     hold({ id: p.id, title: p.title, published: !!page })
                   }
                   title={p.title}
-                  description={page?.description || excerpts}
+                  description={
+                    viewingFavorites &&
+                    !publicText(page?.description || "").byline &&
+                    profileLine
+                      ? "Student: " +
+                        profileLine +
+                        "\n\n" +
+                        (page?.description || excerpts)
+                      : page?.description || excerpts
+                  }
                   theme={p.settings.theme}
-                  favorite={favoriteAction(p.id)}
+                  owned={viewingFavorites}
+                  favorite={viewingFavorites ? null : favoriteAction(p.id)}
                   years={moments
                     .filter((m) => p.settings.ids.includes(m.id))
                     .map((m) => m.event_date || "")}
@@ -1353,16 +1426,26 @@ export function PortfolioLibrary({
                           .slice(0, 3)
                       : []
                   }
-                  meta={[
-                    p.settings.ids.length + " " + l("anı", "entries"),
-                    ...(p.settings.ids.some((id) => videos[id]?.length)
-                      ? ["▶ Video"]
-                      : []),
-                    page ? l("Herkese açık", "Public") : l("Özel", "Private"),
-                  ].join(" · ")}
+                  meta={
+                    viewingFavorites
+                      ? page
+                        ? l("Herkese açık", "Public")
+                        : l("Özel", "Private")
+                      : [
+                          p.settings.ids.length + " " + l("anı", "entries"),
+                          ...(p.settings.ids.some((id) => videos[id]?.length)
+                            ? ["▶ Video"]
+                            : []),
+                          page
+                            ? l("Herkese açık", "Public")
+                            : l("Özel", "Private"),
+                        ].join(" · ")
+                  }
                   onOpen={() => open(p, undefined, !!page)}
                 />
-                {!!uid && page && <View style={footer}>{reactions(page)}</View>}
+                {!viewingFavorites && !!uid && page && (
+                  <View style={footer}>{reactions(page)}</View>
+                )}
                 {db && page && removing === p.id && (
                   <View style={s.stack}>
                     <Text style={s.body}>
@@ -1768,7 +1851,7 @@ export function PortfolioLibrary({
                     />
                   </Sheet>
                 )}
-              </View>
+              </PublicCard>
             );
           })}
         {!loading &&
@@ -1948,12 +2031,14 @@ export function PortfolioLibrary({
           <View style={s.card}>
             <AlbumArt />
             <Text style={[s.meta, { textAlign: "center" }]}>
-              {viewingFavorites
-                ? l(
-                    "Henüz favori portfolyo yok.",
-                    "No favorite portfolios yet.",
-                  )
-                : l("Henüz portfolyo yok.", "No portfolios yet.")}
+              {viewingFavorites && favoriteQuery.trim()
+                ? l("Sonuç bulunamadı.", "No results.")
+                : viewingFavorites
+                  ? l(
+                      "Henüz favori portfolyo yok.",
+                      "No favorite portfolios yet.",
+                    )
+                  : l("Henüz portfolyo yok.", "No portfolios yet.")}
             </Text>
             {create && section === "mine" && (
               <View style={{ alignSelf: "center", marginVertical: 10 }}>
