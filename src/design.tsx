@@ -31,14 +31,7 @@ import {
   type TextInputProps,
 } from "react-native";
 import type { ReactNode } from "react";
-import {
-  createContext,
-  useContext,
-  createElement,
-  useState,
-  useRef,
-  useEffect,
-} from "react";
+import { createElement, useState, useRef, useEffect } from "react";
 export const headingFont =
   Platform.OS === "ios"
     ? "Georgia-Bold"
@@ -96,28 +89,13 @@ const night = {
   accent: "#FF998F",
   danger: "#FFB3A9",
 };
-export const CinemaMode = createContext(false);
-export function useDesign(forceCinema = false) {
-  const cinema = useContext(CinemaMode) || forceCinema;
+export function useDesign() {
   const { dark, palette } = useTheme();
   const base = dark ? night : light;
   const p = portfolioPalettes[palette] ?? portfolioPalettes[0];
   const highlight = tint(p.accent, p.cover, 0.57);
-  const c = cinema
-    ? {
-        ...night,
-        bg: "#111817",
-        card: "#1B2522",
-        soft: "#273330",
-        line: "#36443F",
-        ink: "#F6F4EB",
-        body: "#E1E6DE",
-        sub: "#BAC7BE",
-        accent: "#C8ED9B",
-        action: "#C8ED9B",
-        onAction: "#111817",
-      }
-    : palette === 0
+  const c =
+    palette === 0
       ? base
       : {
           ...base,
@@ -651,7 +629,13 @@ export function Tile({
         {label}
       </Text>
       {count !== undefined && (
-        <Text style={{ color: tokens.navy, fontFamily: "InterSemi", fontSize: compact ? 12 : 14 }}>
+        <Text
+          style={{
+            color: tokens.navy,
+            fontFamily: "InterSemi",
+            fontSize: compact ? 12 : 14,
+          }}
+        >
           {count}
         </Text>
       )}

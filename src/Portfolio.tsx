@@ -1,4 +1,3 @@
-import {StatusBar} from "expo-status-bar";
 import { claimThemePrompt } from "./favoriteStore";
 import { ThemePicker } from "./ThemePicker";
 import { localize as l } from "./languages";
@@ -28,7 +27,7 @@ import { EntryAction, EntryActions } from "./EntryActions";
 import { displayGrade, normalizeGrade } from "./grade";
 import { useEdgeBack } from "./edgeBack";
 import { Welcome } from "./Welcome";
-import { Mosaic } from "./Mosaic";
+import { Mosaic, EntryGroup } from "./Mosaic";
 import {
   PostImage,
   StoryPhoto,
@@ -99,8 +98,7 @@ import {
   yearColors,
   Tile,
   lift,
-  tokens,
-  CinemaMode, useDesign,
+  useDesign,
 } from "./design";
 import { extra } from "./intelligence";
 import { useTranslation } from "react-i18next";
@@ -208,8 +206,7 @@ export function Portfolio({
     "mine" | "shared" | "favorites"
   >("mine");
   const [portfolioPreview, setPortfolioPreview] = useState(false);
-  const cinema = tab === 3 && (!builder || portfolioPreview);
-  const { s, c } = useDesign(cinema);
+  const { s, c } = useDesign();
   const builderRef = useRef(builder);
   useEffect(() => {
     builderRef.current = builder;
@@ -281,10 +278,28 @@ export function Portfolio({
     )
     .slice(0, 3);
   const homeStats = [
-    { label: l("Anı", "Memories"), value: homeEntries.filter((x) => x.category === "memory").length, tint: "#DDEBE7" },
-    { label: l("Başarı", "Achievements"), value: homeEntries.filter((x) => x.category === "achievement" || x.category === "certificate").length, tint: "#F7E9D2" },
-    { label: l("Proje", "Projects"), value: homeEntries.filter((x) => x.category === "project").length, tint: "#E4EAF1" },
-    { label: l("Etkinlik", "Activities"), value: homeEntries.filter((x) => x.category === "activity").length, tint: "#F4E2DC" },
+    {
+      label: l("Anı", "Memories"),
+      value: homeEntries.filter((x) => x.category === "memory").length,
+      tint: "#DDEBE7",
+    },
+    {
+      label: l("Başarı", "Achievements"),
+      value: homeEntries.filter(
+        (x) => x.category === "achievement" || x.category === "certificate",
+      ).length,
+      tint: "#F7E9D2",
+    },
+    {
+      label: l("Proje", "Projects"),
+      value: homeEntries.filter((x) => x.category === "project").length,
+      tint: "#E4EAF1",
+    },
+    {
+      label: l("Etkinlik", "Activities"),
+      value: homeEntries.filter((x) => x.category === "activity").length,
+      tint: "#F4E2DC",
+    },
   ];
   const localImages = Object.fromEntries(
     Object.entries(localFiles).map(([key, files]) => [
@@ -602,7 +617,7 @@ export function Portfolio({
       .join(" · ");
   const groups = new Map<string, Entry[]>();
   for (const x of rows) {
-    const key = chapter(x);
+    const key = entryYear(x) || x.school_year || l("Tarihsiz", "Undated");
     groups.set(key, [...(groups.get(key) ?? []), x]);
   }
   const homeYears = new Map<string, Entry[]>();
@@ -714,7 +729,14 @@ export function Portfolio({
     }
   }
   const shortcuts = (
-    <View style={{ flexDirection: "row", flexWrap: "nowrap", gap: 7, alignItems: "stretch" }}>
+    <View
+      style={{
+        flexDirection: "row",
+        flexWrap: "nowrap",
+        gap: 7,
+        alignItems: "stretch",
+      }}
+    >
       {(
         [
           [BookOpen, l("Anı", "Memories"), "memory"],
@@ -728,9 +750,12 @@ export function Portfolio({
           index={i}
           label={label}
           count={
-            key === "memory" ? homeStats[0].value
-              : key === "achievement" ? homeStats[1].value
-                : key === "project" ? homeStats[2].value
+            key === "memory"
+              ? homeStats[0].value
+              : key === "achievement"
+                ? homeStats[1].value
+                : key === "project"
+                  ? homeStats[2].value
                   : homeStats[3].value
           }
           compact
@@ -771,8 +796,6 @@ export function Portfolio({
   });
   return (
     <SafeAreaView {...edgeBack} style={{ flex: 1, backgroundColor: c.bg }}>
-      <CinemaMode.Provider value={cinema}>
-      {cinema && <StatusBar style="light"/>}
       <ArchiveProvider>
         {tab === 2 && !!progressLabel && <Loading label={progressLabel} />}
         {tab === 2 && !!notice && (
@@ -789,7 +812,81 @@ export function Portfolio({
             <Text style={[s.label, { color: "white" }]}>{notice} ×</Text>
           </Pressable>
         )}
+        {tab === 3 && builder && !book && !item && (
+          <Builder
+            close={() => {
+              build(false);
+              top();
+            }}
+            published={savedPublished}
+            onUnpublish={async () => {
+              if (!savedPortfolio || !db) return;
+              try {
+                await db
+                  .from("published_portfolios")
+                  .delete()
+                  .eq("id", savedPortfolio.id)
+                  .throwOnError();
+                setSavedPublished(false);
+                setPortfolioRevision((value) => value + 1);
+              } catch {
+                issue(true);
+              }
+            }}
+            onPublish={() => {
+              if (savedPortfolio && db) {
+                setPublishTarget(savedPortfolio);
+                build(false);
+                top();
+              }
+            }}
+            onRemoved={() => {
+              setSavedPortfolio(undefined);
+              build(false);
+              top();
+            }}
+            openPhotos={openPhotos}
+            localImages={db ? undefined : localImages}
+            initialAction={bookAction}
+            onPreviewChange={setPortfolioPreview}
+            key={
+              current.id +
+              "-" +
+              (savedPortfolio?.id ?? "new") +
+              "-" +
+              (bookAction ?? "preview")
+            }
+            rows={filterRows(complete, "", "", "", "")}
+            name={current.display_name}
+            videos={videos}
+            covers={photos}
+            db={db}
+            studentId={current.id}
+            saved={
+              savedPortfolio?.student_id === current.id
+                ? savedPortfolio
+                : undefined
+            }
+            onSaved={(book) => {
+              if (!db)
+                setLocalBooks((old) => [
+                  book,
+                  ...old.filter((b) => b.id !== book.id),
+                ]);
+              if (!savedPortfolio) {
+                setSavedPortfolio(book);
+                setBookAction(undefined);
+              } else build(false);
+              top();
+            }}
+          />
+        )}
         <ScrollView
+          style={
+            tab === 3 && builder && !book && !item
+              ? { display: "none" }
+              : undefined
+          }
           ref={ref}
           automaticallyAdjustKeyboardInsets
           keyboardShouldPersistTaps="handled"
@@ -1070,7 +1167,12 @@ export function Portfolio({
                                   backgroundColor: "#FCE8E5",
                                 }}
                               >
-                                <Text style={{ color: "#A54432", fontWeight: "600" }}>
+                                <Text
+                                  style={{
+                                    color: "#A54432",
+                                    fontWeight: "600",
+                                  }}
+                                >
                                   {l("Sil", "Delete")}
                                 </Text>
                               </Pressable>
@@ -1081,27 +1183,29 @@ export function Portfolio({
                   </ProfileGroup>
                 )}
                 <ProfileGroup>
-                  <ProfileSection icon={Users} tone={2} label={l("Aile Yönetimi", "Family Management")}>
+                  <ProfileSection
+                    icon={Users}
+                    tone={2}
+                    label={l("Aile Yönetimi", "Family Management")}
+                  >
                     {children}
-                {writable && (
-                  <>
-                    <ProfileRow
-                      tone={1}
-                      icon={UserPlus}
-                      label={l("Çocuk ekle", "Add child")}
-                      press={() => {
-                        setProfile("new");
-                        top();
-                      }}
-                    />
-                  </>
-                )}
+                    {writable && (
+                      <>
+                        <ProfileRow
+                          tone={1}
+                          icon={UserPlus}
+                          label={l("Çocuk ekle", "Add child")}
+                          press={() => {
+                            setProfile("new");
+                            top();
+                          }}
+                        />
+                      </>
+                    )}
                   </ProfileSection>
                 </ProfileGroup>
                 {current && (
-                  <ProfileGroup>
-                    {collection("profile")}
-                  </ProfileGroup>
+                  <ProfileGroup>{collection("profile")}</ProfileGroup>
                 )}
 
                 <Modal
@@ -1130,17 +1234,40 @@ export function Portfolio({
                       }}
                     >
                       <View style={{ gap: 8 }}>
-                        <Text style={{ color: "#A54432", fontSize: 12, fontWeight: "700", letterSpacing: 1 }}>
+                        <Text
+                          style={{
+                            color: "#A54432",
+                            fontSize: 12,
+                            fontWeight: "700",
+                            letterSpacing: 1,
+                          }}
+                        >
                           {l("GERİ ALINAMAZ İŞLEM", "IRREVERSIBLE ACTION")}
                         </Text>
-                        <Text style={{ color: "#26344D", fontSize: 22, fontWeight: "700" }}>
-                          {l("Çocuğu ve tüm içeriklerini sil", "Delete child and all content")}
+                        <Text
+                          style={{
+                            color: "#26344D",
+                            fontSize: 22,
+                            fontWeight: "700",
+                          }}
+                        >
+                          {l(
+                            "Çocuğu ve tüm içeriklerini sil",
+                            "Delete child and all content",
+                          )}
                         </Text>
-                        <Text style={{ color: "#4D5665", fontSize: 15, lineHeight: 22 }}>
+                        <Text
+                          style={{
+                            color: "#4D5665",
+                            fontSize: 15,
+                            lineHeight: 22,
+                          }}
+                        >
                           {l(
                             pendingDelete
-                              ? pendingDelete.display_name + " profiline ait eklenen tüm anılar, fotoğraflar, videolar, belgeler ve portfolyolar kalıcı olarak silinecektir. Bu işlem geri alınamaz."
-                              : "All memories, photos, videos, documents and portfolios added to this child's profile will be permanently deleted. This cannot be undone."
+                              ? pendingDelete.display_name +
+                                  " profiline ait eklenen tüm anılar, fotoğraflar, videolar, belgeler ve portfolyolar kalıcı olarak silinecektir. Bu işlem geri alınamaz."
+                              : "All memories, photos, videos, documents and portfolios added to this child's profile will be permanently deleted. This cannot be undone.",
                           )}
                         </Text>
                       </View>
@@ -1148,20 +1275,48 @@ export function Portfolio({
                         accessibilityRole="checkbox"
                         accessibilityState={{ checked: deleteAcknowledged }}
                         onPress={() => setDeleteAcknowledged((value) => !value)}
-                        style={{ flexDirection: "row", alignItems: "flex-start", gap: 12, paddingVertical: 8 }}
+                        style={{
+                          flexDirection: "row",
+                          alignItems: "flex-start",
+                          gap: 12,
+                          paddingVertical: 8,
+                        }}
                       >
-                        <View style={{
-                          width: 22, height: 22, borderRadius: 6, borderWidth: 1.5,
-                          borderColor: deleteAcknowledged ? "#26344D" : "#9AA1AA",
-                          backgroundColor: deleteAcknowledged ? "#26344D" : "transparent",
-                          alignItems: "center", justifyContent: "center",
-                        }}>
-                          {deleteAcknowledged && <Text style={{ color: "#FFFFFF", fontWeight: "700" }}>✓</Text>}
+                        <View
+                          style={{
+                            width: 22,
+                            height: 22,
+                            borderRadius: 6,
+                            borderWidth: 1.5,
+                            borderColor: deleteAcknowledged
+                              ? "#26344D"
+                              : "#9AA1AA",
+                            backgroundColor: deleteAcknowledged
+                              ? "#26344D"
+                              : "transparent",
+                            alignItems: "center",
+                            justifyContent: "center",
+                          }}
+                        >
+                          {deleteAcknowledged && (
+                            <Text
+                              style={{ color: "#FFFFFF", fontWeight: "700" }}
+                            >
+                              ✓
+                            </Text>
+                          )}
                         </View>
-                        <Text style={{ flex: 1, color: "#26344D", fontSize: 14, lineHeight: 21 }}>
+                        <Text
+                          style={{
+                            flex: 1,
+                            color: "#26344D",
+                            fontSize: 14,
+                            lineHeight: 21,
+                          }}
+                        >
                           {l(
                             "Bu çocuğa ait tüm içeriklerin geri alınamayacak şekilde silineceğini okudum ve kabul ediyorum.",
-                            "I understand and accept that all content belonging to this child will be permanently deleted and cannot be recovered."
+                            "I understand and accept that all content belonging to this child will be permanently deleted and cannot be recovered.",
                           )}
                         </Text>
                       </Pressable>
@@ -1181,14 +1336,29 @@ export function Portfolio({
                           );
                         }}
                         style={{
-                          minHeight: 50, borderRadius: 14, alignItems: "center",
-                          justifyContent: "center", paddingHorizontal: 16,
-                          backgroundColor: deleteAcknowledged ? "#A54432" : "#D8D5CF",
+                          minHeight: 50,
+                          borderRadius: 14,
+                          alignItems: "center",
+                          justifyContent: "center",
+                          paddingHorizontal: 16,
+                          backgroundColor: deleteAcknowledged
+                            ? "#A54432"
+                            : "#D8D5CF",
                           opacity: deleteAcknowledged ? 1 : 0.65,
                         }}
                       >
-                        <Text style={{ color: "#FFFFFF", fontSize: 14, fontWeight: "700", textAlign: "center" }}>
-                          {l("Tüm içerikleri kalıcı olarak sil", "Permanently delete all content")}
+                        <Text
+                          style={{
+                            color: "#FFFFFF",
+                            fontSize: 14,
+                            fontWeight: "700",
+                            textAlign: "center",
+                          }}
+                        >
+                          {l(
+                            "Tüm içerikleri kalıcı olarak sil",
+                            "Permanently delete all content",
+                          )}
                         </Text>
                       </Pressable>
                       <Pressable
@@ -1197,7 +1367,11 @@ export function Portfolio({
                           setPendingDelete(null);
                           setDeleteAcknowledged(false);
                         }}
-                        style={{ minHeight: 44, alignItems: "center", justifyContent: "center" }}
+                        style={{
+                          minHeight: 44,
+                          alignItems: "center",
+                          justifyContent: "center",
+                        }}
                       >
                         <Text style={{ color: "#26344D", fontWeight: "600" }}>
                           {l("Vazgeç", "Cancel")}
@@ -1589,7 +1763,9 @@ export function Portfolio({
                         ? possessive(firstName) + " Yolculuğuna Hoş Geldin!"
                         : i18n.language === "en"
                           ? "Welcome to " + firstName + "’s Journey!"
-                          : l("Hoş geldin, ", "Welcome, ") + firstName + "’s story"}
+                          : l("Hoş geldin, ", "Welcome, ") +
+                            firstName +
+                            "’s story"}
                     </Text>
                     {students.length > 1 && (
                       <ChevronDown size={17} color={c.sub} />
@@ -1608,7 +1784,10 @@ export function Portfolio({
                 </Text>
                 {homeRecent.length > 0 ? (
                   <>
-                    {heading(l("Eklenen Son Anılar", "Recently Added Memories"), 1)}
+                    {heading(
+                      l("Eklenen Son Anılar", "Recently Added Memories"),
+                      1,
+                    )}
                     <View style={{ flexDirection: "row", gap: 10 }}>
                       {homeRecent.map((entry) => (
                         <Pressable
@@ -1628,7 +1807,10 @@ export function Portfolio({
                         >
                           {cover(entry, 112)}
                           <View style={{ padding: 9, gap: 4 }}>
-                            <Text numberOfLines={2} style={[s.label, { color: c.ink }]}>
+                            <Text
+                              numberOfLines={2}
+                              style={[s.label, { color: c.ink }]}
+                            >
                               {entry.title}
                             </Text>
                             <Text numberOfLines={1} style={s.meta}>
@@ -1639,7 +1821,13 @@ export function Portfolio({
                       ))}
                     </View>
                     {!!homeYears.size &&
-                      heading(l("Yıllara göre hikâyen", "Your story through the years"), 1)}
+                      heading(
+                        l(
+                          "Yıllara göre hikâyen",
+                          "Your story through the years",
+                        ),
+                        1,
+                      )}
                     {!!homeYears.size && (
                       <View
                         style={{
@@ -1702,7 +1890,10 @@ export function Portfolio({
                   </>
                 ) : (
                   <>
-                    {heading(l("Eklenen Son Anılar", "Recently Added Memories"), 1)}
+                    {heading(
+                      l("Eklenen Son Anılar", "Recently Added Memories"),
+                      1,
+                    )}
                     <Pressable
                       accessibilityRole="button"
                       onPress={() => go(2)}
@@ -1714,10 +1905,15 @@ export function Portfolio({
                         padding: 18,
                       }}
                     >
-                      <Text style={[s.heading, { color: c.accent, fontSize: 17 }]}>
+                      <Text
+                        style={[s.heading, { color: c.accent, fontSize: 17 }]}
+                      >
                         {l(
-                          (firstName ?? "Çınar") + "’ın ilk anısını hemen ekleyerek başla!",
-                          "Start by adding " + (firstName ?? "your child's") + " first memory!",
+                          (firstName ?? "Çınar") +
+                            "’ın ilk anısını hemen ekleyerek başla!",
+                          "Start by adding " +
+                            (firstName ?? "your child's") +
+                            " first memory!",
                         )}
                       </Text>
                     </Pressable>
@@ -1735,77 +1931,7 @@ export function Portfolio({
               </>
             ) : demo && book ? (
               <DemoReading top={top} book={book} tr={tr} close={closeBook} />
-            ) : builder ? (
-              <>
-                <Button
-                  text={l("Portfolyolarıma dön", "Back to my portfolios")}
-                  press={() => build(false)}
-                />
-                <Builder top={top}
-                  published={savedPublished}
-                  onUnpublish={async () => {
-                    if (!savedPortfolio || !db) return;
-                    try {
-                      await db
-                        .from("published_portfolios")
-                        .delete()
-                        .eq("id", savedPortfolio.id)
-                        .throwOnError();
-                      setSavedPublished(false);
-                      setPortfolioRevision((value) => value + 1);
-                    } catch {
-                      issue(true);
-                    }
-                  }}
-                  onPublish={() => {
-                    if (savedPortfolio && db) {
-                      setPublishTarget(savedPortfolio);
-                      build(false);
-                      top();
-                    }
-                  }}
-                  onRemoved={() => {
-                    setSavedPortfolio(undefined);
-                    build(false);
-                    top();
-                  }}
-                  openPhotos={openPhotos}
-                  localImages={db ? undefined : localImages}
-                  initialAction={bookAction}
-                  onPreviewChange={setPortfolioPreview}
-                  key={
-                    current.id +
-                    "-" +
-                    (savedPortfolio?.id ?? "new") +
-                    "-" +
-                    (bookAction ?? "preview")
-                  }
-                  rows={filterRows(complete, "", "", "", "")}
-                  name={current.display_name}
-                  videos={videos}
-                  covers={photos}
-                  db={db}
-                  studentId={current.id}
-                  saved={
-                    savedPortfolio?.student_id === current.id
-                      ? savedPortfolio
-                      : undefined
-                  }
-                  onSaved={(book) => {
-                    if (!db)
-                      setLocalBooks((old) => [
-                        book,
-                        ...old.filter((b) => b.id !== book.id),
-                      ]);
-                    if (!savedPortfolio) {
-                      setSavedPortfolio(book);
-                      setBookAction(undefined);
-                    } else build(false);
-                    top();
-                  }}
-                />
-              </>
-            ) : (
+            ) : builder ? null : (
               <>
                 {tab === 3 && demo && (
                   <View style={s.between}>
@@ -2022,7 +2148,10 @@ export function Portfolio({
                                   byGrade("");
                                   scope("");
                                   changeLayout("list");
-                                  optionBar.current?.scrollTo({ x: 0, animated: false });
+                                  optionBar.current?.scrollTo({
+                                    x: 0,
+                                    animated: false,
+                                  });
                                   setStoryTab(key);
                                 }
                               }}
@@ -2176,7 +2305,14 @@ export function Portfolio({
                       <Mosaic
                         onHold={demo ? undefined : hold}
                         onPhoto={view}
-                        key={id}
+                        key={JSON.stringify([
+                          id,
+                          category,
+                          query,
+                          year,
+                          grade,
+                          sessionYear,
+                        ])}
                         rows={rows}
                         mode={layout}
                         covers={covers}
@@ -2184,120 +2320,126 @@ export function Portfolio({
                         tr={tr}
                         view={view}
                       />
-                    ) : category === "certificate" ? (
-                      <View style={s.stack}>
-                        {rows.map((x) => (
-                          <Pressable
-                            key={x.id}
-                            accessibilityRole="button"
-                            style={[s.card, s.row]}
-                            onLongPress={demo ? undefined : () => hold(x)}
-                            onPress={() => view(x)}
-                          >
-                            {covers[x.id] ? (
-                              <View style={{ width: 64 }}>
-                                {cover(x, 62, true)}
-                              </View>
-                            ) : (
-                              <Trophy size={34} color="#F39A14" />
-                            )}
-                            <View style={{ flex: 1, gap: 4 }}>
-                              <Text style={s.label}>{x.title}</Text>
-                              <Text style={s.meta}>
-                                {x.status === "draft"
-                                  ? l("Taslak · ", "Draft · ")
-                                  : ""}
-                                {displayDate(x.event_date, tr)}
-                              </Text>
-                            </View>
-                            <ChevronRight color={c.ink} size={18} />
-                          </Pressable>
-                        ))}
-                      </View>
-                    ) : category === "memory" ? (
-                      <View
-                        style={[
-                          s.wrap,
-                          {
-                            alignItems: "flex-start",
-                            justifyContent: "space-between",
-                            rowGap: 16,
-                          },
-                        ]}
-                      >
-                        {rows.map((x) => (
-                          <Pressable
-                            key={x.id}
-                            accessibilityRole="button"
-                            onLongPress={demo ? undefined : () => hold(x)}
-                            onPress={() => view(x)}
-                            style={({ pressed }) => ({
-                              width: "48%",
-                              gap: 6,
-                              opacity: pressed ? 0.8 : 1,
-                            })}
-                          >
-                            {cover(x, 152, true)}
-                            <Text style={s.label} numberOfLines={2}>
-                              {x.title}
-                            </Text>
-                            <Text style={s.meta}>
-                              {x.status === "draft"
-                                ? l("Taslak · ", "Draft · ")
-                                : ""}
-                              {displayDate(x.event_date, tr)}
-                            </Text>
-                          </Pressable>
-                        ))}
-                      </View>
                     ) : (
                       Array.from(groups, ([key, entries], index) => (
-                        <View key={key} style={{ gap: 12 }}>
-                          <View
-                            style={{
-                              position: "absolute",
-                              left: 10,
-                              top: 24,
-                              bottom: 0,
-                              width: 2,
-                              backgroundColor: yearColors[index % 4],
-                            }}
-                          />
-                          <Text
-                            style={[
-                              s.label,
-                              {
-                                backgroundColor: yearColors[index % 4],
-                                color: tokens.navy,
-                                alignSelf: "flex-start",
-                                paddingVertical: 6,
-                                paddingHorizontal: 14,
-                                borderRadius: 16,
-                                overflow: "hidden",
-                              },
-                            ]}
-                          >
-                            {key}
-                          </Text>
-                          {entries.map((x) => (
-                            <View key={x.id} style={{ paddingLeft: 27 }}>
+                        <EntryGroup
+                          key={JSON.stringify([
+                            id,
+                            category,
+                            query,
+                            year,
+                            grade,
+                            sessionYear,
+                            key,
+                          ])}
+                          label={key}
+                          items={entries}
+                        >
+                          {(visible) =>
+                            category === "certificate" ? (
+                              <View style={s.stack}>
+                                {visible.map((x) => (
+                                  <Pressable
+                                    key={x.id}
+                                    accessibilityRole="button"
+                                    style={[s.card, s.row]}
+                                    onLongPress={
+                                      demo ? undefined : () => hold(x)
+                                    }
+                                    onPress={() => view(x)}
+                                  >
+                                    {covers[x.id] ? (
+                                      <View style={{ width: 64 }}>
+                                        {cover(x, 62, true)}
+                                      </View>
+                                    ) : (
+                                      <Trophy size={34} color="#F39A14" />
+                                    )}
+                                    <View style={{ flex: 1, gap: 4 }}>
+                                      <Text style={s.label}>{x.title}</Text>
+                                      <Text style={s.meta}>
+                                        {x.status === "draft"
+                                          ? l("Taslak · ", "Draft · ")
+                                          : ""}
+                                        {displayDate(x.event_date, tr)}
+                                      </Text>
+                                    </View>
+                                    <ChevronRight color={c.ink} size={18} />
+                                  </Pressable>
+                                ))}
+                              </View>
+                            ) : category === "memory" ? (
                               <View
-                                style={{
-                                  position: "absolute",
-                                  left: 5,
-                                  top: 36,
-                                  width: 12,
-                                  height: 12,
-                                  borderRadius: 6,
-                                  backgroundColor: yearColors[index % 4],
-                                  borderWidth: 2,
-                                  borderColor: c.bg,
-                                }}
-                              />
-                              {line(x)}
-                            </View>
-                          ))}
-                        </View>
+                                style={[
+                                  s.wrap,
+                                  {
+                                    alignItems: "flex-start",
+                                    justifyContent: "space-between",
+                                    rowGap: 16,
+                                  },
+                                ]}
+                              >
+                                {visible.map((x) => (
+                                  <Pressable
+                                    key={x.id}
+                                    accessibilityRole="button"
+                                    onLongPress={
+                                      demo ? undefined : () => hold(x)
+                                    }
+                                    onPress={() => view(x)}
+                                    style={({ pressed }) => ({
+                                      width: "48%",
+                                      gap: 6,
+                                      opacity: pressed ? 0.8 : 1,
+                                    })}
+                                  >
+                                    {cover(x, 152, true)}
+                                    <Text style={s.label} numberOfLines={2}>
+                                      {x.title}
+                                    </Text>
+                                    <Text style={s.meta}>
+                                      {x.status === "draft"
+                                        ? l("Taslak · ", "Draft · ")
+                                        : ""}
+                                      {displayDate(x.event_date, tr)}
+                                    </Text>
+                                  </Pressable>
+                                ))}
+                              </View>
+                            ) : (
+                              <View style={{ gap: 12 }}>
+                                <View
+                                  style={{
+                                    position: "absolute",
+                                    left: 10,
+                                    top: 24,
+                                    bottom: 0,
+                                    width: 2,
+                                    backgroundColor: yearColors[index % 4],
+                                  }}
+                                />
+                                {visible.map((x) => (
+                                  <View key={x.id} style={{ paddingLeft: 27 }}>
+                                    <View
+                                      style={{
+                                        position: "absolute",
+                                        left: 5,
+                                        top: 36,
+                                        width: 12,
+                                        height: 12,
+                                        borderRadius: 6,
+                                        backgroundColor: yearColors[index % 4],
+                                        borderWidth: 2,
+                                        borderColor: c.bg,
+                                      }}
+                                    />
+                                    {line(x)}
+                                  </View>
+                                ))}
+                              </View>
+                            )
+                          }
+                        </EntryGroup>
                       ))
                     )}
                   </>
@@ -2368,9 +2510,8 @@ export function Portfolio({
                   borderRadius: 16,
                   minHeight: 58,
                   marginHorizontal: 2,
-                  backgroundColor: i === tab
-                    ? (i === 2 ? c.action : c.soft)
-                    : "transparent",
+                  backgroundColor:
+                    i === tab ? (i === 2 ? c.action : c.soft) : "transparent",
                   opacity: i === 2 && !writable ? 0.35 : 1,
                 }}
               >
@@ -2381,15 +2522,20 @@ export function Portfolio({
                     borderRadius: 17,
                     alignItems: "center",
                     justifyContent: "center",
-                    backgroundColor: i === 2
-                      ? c.action
-                      : i === tab
-                        ? c.accent
-                        : "transparent",
+                    backgroundColor:
+                      i === 2 ? c.action : i === tab ? c.accent : "transparent",
                   }}
                 >
                   <Icon
-                    color={i === 2 ? c.onAction : i === tab ? (c.isLight ? "#FFFFFF" : c.onAction) : c.ink}
+                    color={
+                      i === 2
+                        ? c.onAction
+                        : i === tab
+                          ? c.isLight
+                            ? "#FFFFFF"
+                            : c.onAction
+                          : c.ink
+                    }
                     size={23}
                     strokeWidth={i === tab ? 2.5 : 1.6}
                   />
@@ -2400,7 +2546,8 @@ export function Portfolio({
                     adjustsFontSizeToFit
                     minimumFontScale={0.75}
                     style={{
-                      color: i === tab ? (i === 2 ? c.onAction : c.accent) : c.ink,
+                      color:
+                        i === tab ? (i === 2 ? c.onAction : c.accent) : c.ink,
                       textAlign: "center",
                       fontSize: 11,
                       fontFamily: "InterSemi",
@@ -2529,7 +2676,7 @@ export function Portfolio({
           )}
           <Button text={l("Kapat", "Close")} press={() => present("")} />
         </Sheet>
-      </ArchiveProvider></CinemaMode.Provider>
+      </ArchiveProvider>
     </SafeAreaView>
   );
 }

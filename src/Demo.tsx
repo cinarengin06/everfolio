@@ -357,7 +357,7 @@ export function DemoReading({
   tr: boolean;
   close: () => void;
 }) {
-  const { s } = useDesign();
+  const { s, c } = useDesign();
   return (
     <View style={s.stack}>
       <Button
@@ -379,7 +379,7 @@ export function DemoReading({
               photos={book.rows.map((x) => x.photo)}
               label={row.title}
             />
-            <Text style={[s.meta, { color: "#C8ED9B" }]}>
+            <Text style={[s.meta, { color: c.accent }]}>
               {displayDate(row.event_date, tr)}
             </Text>
             <Text style={s.title}>{row.title}</Text>

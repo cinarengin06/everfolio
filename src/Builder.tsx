@@ -1,13 +1,17 @@
-import { Cinema } from "./Cinema";
+import { Cinema, CinemaImage } from "./Cinema";
 import MonitorUp from "lucide-react-native/icons/monitor-up";
 import { ornaments } from "./palettes";
-import { ThemePicker, themeIcons } from "./ThemePicker";
+import { ThemePicker, themeIcons, themeLabels } from "./ThemePicker";
 import { MusicPicker } from "./MusicPicker";
 import { songChoice, soundtrack } from "./music";
 import { localize as l } from "./languages";
 import ArrowUp from "lucide-react-native/icons/arrow-up";
 import X from "lucide-react-native/icons/x";
-import { GradePicker } from "./GradePicker";
+import { ProfileGroup, ProfileSection } from "./ProfileMenu";
+import ArrowLeft from "lucide-react-native/icons/arrow-left";
+import ArrowRight from "lucide-react-native/icons/arrow-right";
+import Music from "lucide-react-native/icons/music";
+import Palette from "lucide-react-native/icons/palette";
 import Check from "lucide-react-native/icons/check";
 import Eye from "lucide-react-native/icons/eye";
 import Globe from "lucide-react-native/icons/globe";
@@ -20,21 +24,20 @@ import { videoCopies } from "./videoExport";
 import { media } from "./smart";
 import Trash from "lucide-react-native/icons/trash-2";
 import { BookMenu } from "./Distribution";
-import {
-  Loading,
-  Button,
-  Field,
-  Sheet,
-  useDesign,
-  headingFont,
-  lift,
-} from "./design";
+import { Loading, Button, Field, Sheet, useDesign } from "./design";
 import FileUp from "lucide-react-native/icons/file-up";
 import Printer from "lucide-react-native/icons/printer";
 import Pencil from "lucide-react-native/icons/pencil";
 import { loadPdfPhotoSources, pdfPhotos } from "./pdfPhotos";
-import { useEffect, useState } from "react";
-import { View, Text, Platform, ScrollView, Pressable } from "react-native";
+import { useEffect, useState, useRef } from "react";
+import {
+  BackHandler,
+  View,
+  Text,
+  Platform,
+  ScrollView,
+  Pressable,
+} from "react-native";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 import { useTranslation } from "react-i18next";
@@ -45,7 +48,7 @@ import { displayDate, entryYear } from "./timeline";
 import { Cover, Clip, StoryPhoto, Preview } from "./Media";
 import { exportHtml, portfolioPalettes, type PdfLayout } from "./exportHtml";
 export function Builder({
-  top,
+  close,
   rows,
   initialId,
   name,
@@ -64,7 +67,7 @@ export function Builder({
   onUnpublish,
   published = false,
 }: {
-  top: () => void;
+  close: () => void;
   rows: Moment[];
   initialId?: string;
   name: string;
@@ -118,9 +121,24 @@ export function Builder({
       saved && initialAction === "export" ? "choose" : false,
     ),
     [error, fail] = useState("");
+  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const top = () => scroll.current?.scrollTo({ y: 0, animated: false });
+  const [details, step] = useState(false);
+  const [panel, panelSet] = useState("");
+  const [kind, chooseKind] = useState("");
+  const types: Record<string, string> = {
+    memory: l("Anı", "Memory"),
+    project: l("Proje", "Project"),
+    activity: l("Etkinlik", "Activity"),
+    certificate: l("Sertifika", "Certificate"),
+    achievement: l("Başarı", "Achievement"),
+  };
   const [entryFilter, setEntryFilter] = useState("");
   const entryFilters = [
     { key: "", label: l("Tümü", "All") },
+    ...Array.from(
+      new Set(rows.map((r) => normalizeGrade(r.grade)).filter(Boolean)),
+    ).map((g) => ({ key: "grade:" + g, label: displayGrade(g, tr) })),
     ...Array.from(new Set(rows.map(entryYear).filter(Boolean)))
       .sort()
       .reverse()
@@ -128,15 +146,16 @@ export function Builder({
   ];
   const visibleRows = rows.filter(
     (row) =>
-      !entryFilter ||
-      entryFilter === "year:" + entryYear(row) ||
-      entryFilter === "grade:" + normalizeGrade(row.grade),
+      (!kind || row.category === kind) &&
+      (!entryFilter ||
+        entryFilter === "year:" + entryYear(row) ||
+        entryFilter === "grade:" + normalizeGrade(row.grade)),
   );
   const selected = ids.flatMap((id) =>
     rows.filter((r) => r.id === id).map((r) => ({ ...r, ...patch[id] })),
   );
   const [withVideo, shareVideos] = useState(false);
-  const cover = selected[0];
+
   const photos = saved?.settings.photos ?? true;
   const [gallery, setGallery] = useState<Map<string, string[]>>(new Map());
   const [documents, showDocuments] = useState<
@@ -194,7 +213,8 @@ export function Builder({
   }, [db, imageIds, preview, photos]);
   const [deleting, remove] = useState(false);
   const [busy, setBusy] = useState(false);
-  const canSwipeBack = !!saved && preview && !busy && !confirm && !deleting;
+  const canSwipeBack =
+    !!saved && !details && preview && !busy && !confirm && !deleting;
   useEffect(() => {
     onPreviewChange(canSwipeBack);
     return () => onPreviewChange(false);
@@ -503,516 +523,723 @@ export function Builder({
     saved.settings.photos !== photos ||
     saved.settings.ids.join(",") !== imageIds ||
     JSON.stringify(saved.settings.edits) !== JSON.stringify(patch);
+  const inPreview = preview && details;
+  function back() {
+    if (inPreview) show(false);
+    else if (!preview && details) step(false);
+    else close();
+    top();
+  }
+  useEffect(() => {
+    if (Platform.OS !== "android") return;
+    const listener = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (!busy) back();
+      return true;
+    });
+    return () => listener.remove();
+  });
+  const filters =
+    panel === "type"
+      ? [
+          { key: "", label: l("Tümü", "All") },
+          ...Object.entries(types).map(([key, label]) => ({ key, label })),
+        ]
+      : entryFilters;
   return (
-    <View style={s.stack}>
-      {!preview && (
-        <View
-          style={{
-            backgroundColor: palette.cover,
-            ...lift,
-            padding: 20,
-            gap: 10,
-            borderRadius: 21,
-          }}
+    <View
+      style={{ flex: 1, width: "100%", alignSelf: "center", maxWidth: 600 }}
+    >
+      <View style={[s.row, { paddingHorizontal: 16, minHeight: 52 }]}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={l("Geri", "Back")}
+          disabled={busy}
+          onPress={back}
+          style={{ width: 44, height: 44, justifyContent: "center" }}
         >
-          <Motif size={28} color={palette.accent} />
-          {cover && (!preview || photos) && covers[cover.id] && (
-            <StoryPhoto
-              uri={slides[0] ?? covers[cover.id]}
-              photos={slides}
-              label={title}
-            >
-              <Cover
-                uri={slides[0] ?? covers[cover.id]}
-                category={cover.category}
-                height={186}
-              />
-            </StoryPhoto>
-          )}
-          <Text style={{ color: palette.accent, fontFamily: "InterSemi" }}>
-            {name} / {selected.length}
-          </Text>
-          <Text
-            style={{
-              fontFamily: headingFont,
-              fontSize: 28,
-              color: palette.ink,
-            }}
-          >
-            {title}
-          </Text>
-        </View>
-      )}
-
-      {!preview ? (
-        <>
-          {chips(purposes, title, (i) => setTitle(purposes[i]))}
-          <Field
-            label={l("Kapak başlığı", "Cover title")}
-            value={title}
-            onChangeText={setTitle}
-            maxLength={120}
-          />
-          <Text style={s.label}>{l("PDF yerleşimi", "PDF layout")}</Text>
-          <View style={[s.row, { alignItems: "flex-start", gap: 8 }]}>
-            {layouts.map((kind, i) => (
-              <Pressable
-                key={kind}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: layout === kind }}
-                onPress={() => setLayout(kind)}
-                style={{ flex: 1, gap: 6 }}
-              >
+          {details ? <ArrowLeft color={c.ink} /> : <X color={c.ink} />}
+        </Pressable>
+        <Text
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          style={[s.heading, { flex: 1, textAlign: "center", marginRight: 44 }]}
+        >
+          {preview
+            ? l("Önizle", "Preview")
+            : saved
+              ? l("Portfolyoyu düzenle", "Edit portfolio")
+              : l("Portfolyo oluştur", "Create portfolio")}
+        </Text>
+      </View>
+      <ScrollView
+        ref={scroll}
+        automaticallyAdjustKeyboardInsets
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{
+          paddingHorizontal: 16,
+          paddingBottom: 24,
+          gap: 12,
+        }}
+      >
+        {!preview && (
+          <>
+            <View style={s.row}>
+              {[true, details].map((on, i) => (
                 <View
+                  key={i}
                   style={{
-                    borderWidth: 2,
-                    borderColor: layout === kind ? palette.accent : c.line,
-                    borderRadius: 12,
-                    padding: 8,
-                    gap: 5,
-                    backgroundColor: "#fff",
-                    height: 123,
+                    height: 4,
+                    borderRadius: 3,
+                    flex: 1,
+                    backgroundColor: on ? c.action : c.line,
                   }}
+                />
+              ))}
+            </View>
+            <Text style={s.title}>
+              {details
+                ? l("Son dokunuşlar", "Final touches")
+                : l("Anılarını seç", "Select entries")}
+            </Text>
+          </>
+        )}
+        {!preview && details && (
+          <>
+            <Field
+              label={l("Portfolyo adı", "Portfolio name")}
+              value={title}
+              onChangeText={setTitle}
+              maxLength={120}
+            />
+            <View
+              style={{
+                backgroundColor: palette.ink,
+                borderRadius: 18,
+                overflow: "hidden",
+                minHeight: 182,
+                justifyContent: "flex-end",
+                padding: 18,
+                gap: 6,
+              }}
+            >
+              <CinemaImage image={photos ? slides[0] : undefined} />
+              {!slides.length && <Motif size={32} color={palette.cover} />}
+              <Text style={{ color: "#fff", fontWeight: "600" }}>
+                {name} · {selected.length} {l("anı", "entries")}
+              </Text>
+              <Text style={[s.title, { color: "#fff" }]}>{title}</Text>
+            </View>
+            {selected.length > 1 && (
+              <View style={s.row}>
+                <Text style={[s.label, { maxWidth: "35%" }]}>
+                  {l("Kapak seç", "Choose cover")}
+                </Text>
+                <ScrollView
+                  horizontal
+                  contentContainerStyle={{ gap: 8 }}
+                  showsHorizontalScrollIndicator={false}
                 >
-                  <View
-                    style={{
-                      backgroundColor: palette.cover,
-                      padding: 6,
-                      alignItems: i === 1 ? "center" : "flex-start",
-                    }}
-                  >
-                    <View
+                  {selected.map((r, i) => (
+                    <Pressable
+                      key={r.id}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: i === 0 }}
+                      accessibilityLabel={r.title}
+                      onPress={() =>
+                        select([r.id, ...ids.filter((id) => id !== r.id)])
+                      }
                       style={{
-                        width: "64%",
-                        height: 5,
-                        backgroundColor: palette.ink,
+                        width: 58,
+                        borderRadius: 18,
+                        padding: 2,
+                        borderWidth: 2,
+                        borderColor: i === 0 ? c.action : "transparent",
                       }}
-                    />
-                  </View>
-                  {Array.from({ length: i === 2 ? 3 : 1 }, (_, j) => (
-                    <View key={j} style={{ gap: 4 }}>
-                      <View style={{ flexDirection: "row", gap: 3 }}>
-                        {Array.from({ length: i + 1 }, (_, n) => (
-                          <View
-                            key={n}
-                            style={{
-                              flex: 1,
-                              height: [49, 36, 11][i],
-                              backgroundColor:
-                                n % 2 ? palette.ink : palette.accent,
-                              opacity: 0.7,
-                              borderRadius: 2,
-                            }}
-                          />
-                        ))}
-                      </View>
+                    >
+                      <Cover
+                        category={r.category}
+                        uri={covers[r.id]}
+                        height={50}
+                      />
+                    </Pressable>
+                  ))}
+                </ScrollView>
+              </View>
+            )}
+            <ProfileGroup>
+              <ProfileSection
+                icon={Palette}
+                tone={5}
+                label={l("Tema", "Theme")}
+                value={themeLabels()[theme]}
+              >
+                <ThemePicker active={theme} disabled={busy} select={style} />
+              </ProfileSection>
+              <ProfileSection
+                icon={Music}
+                tone={3}
+                label={l("Fon müziği", "Background music")}
+                value={
+                  music === "off"
+                    ? l("Kapalı", "Off")
+                    : music === "theme"
+                      ? l("Tema müziği", "Theme music")
+                      : l("Kendi şarkım", "My song")
+                }
+              >
+                <MusicPicker theme={theme} choice={music} change={setMusic} />
+              </ProfileSection>
+              <ProfileSection
+                icon={FileUp}
+                tone={4}
+                label={l("PDF düzeni", "PDF layout")}
+                value={templates[layouts.indexOf(layout)]}
+              >
+                <Text style={s.label}>{l("PDF yerleşimi", "PDF layout")}</Text>
+                <View style={[s.row, { alignItems: "flex-start", gap: 8 }]}>
+                  {layouts.map((kind, i) => (
+                    <Pressable
+                      key={kind}
+                      accessibilityRole="radio"
+                      accessibilityState={{ checked: layout === kind }}
+                      onPress={() => setLayout(kind)}
+                      style={{ flex: 1, gap: 6 }}
+                    >
                       <View
                         style={{
-                          height: 3,
-                          width: "84%",
-                          backgroundColor: palette.ink,
-                          opacity: 0.55,
+                          borderWidth: 2,
+                          borderColor:
+                            layout === kind ? palette.accent : c.line,
+                          borderRadius: 12,
+                          padding: 8,
+                          gap: 5,
+                          backgroundColor: "#fff",
+                          height: 123,
                         }}
-                      />
-                      {i !== 2 && (
+                      >
                         <View
                           style={{
-                            height: 3,
-                            width: "62%",
-                            backgroundColor: palette.ink,
-                            opacity: 0.35,
+                            backgroundColor: palette.cover,
+                            padding: 6,
+                            alignItems: i === 1 ? "center" : "flex-start",
+                          }}
+                        >
+                          <View
+                            style={{
+                              width: "64%",
+                              height: 5,
+                              backgroundColor: palette.ink,
+                            }}
+                          />
+                        </View>
+                        {Array.from({ length: i === 2 ? 3 : 1 }, (_, j) => (
+                          <View key={j} style={{ gap: 4 }}>
+                            <View style={{ flexDirection: "row", gap: 3 }}>
+                              {Array.from({ length: i + 1 }, (_, n) => (
+                                <View
+                                  key={n}
+                                  style={{
+                                    flex: 1,
+                                    height: [49, 36, 11][i],
+                                    backgroundColor:
+                                      n % 2 ? palette.ink : palette.accent,
+                                    opacity: 0.7,
+                                    borderRadius: 2,
+                                  }}
+                                />
+                              ))}
+                            </View>
+                            <View
+                              style={{
+                                height: 3,
+                                width: "84%",
+                                backgroundColor: palette.ink,
+                                opacity: 0.55,
+                              }}
+                            />
+                            {i !== 2 && (
+                              <View
+                                style={{
+                                  height: 3,
+                                  width: "62%",
+                                  backgroundColor: palette.ink,
+                                  opacity: 0.35,
+                                }}
+                              />
+                            )}
+                          </View>
+                        ))}
+                      </View>
+                      <Text
+                        style={[
+                          s.meta,
+                          {
+                            textAlign: "center",
+                            color: layout === kind ? c.accent : c.sub,
+                          },
+                        ]}
+                      >
+                        {layout === kind ? "✓ " : ""}
+                        {templates[i]}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </ProfileSection>
+              <ProfileSection
+                icon={Pencil}
+                label={l("Başlık önerileri", "Title suggestions")}
+              >
+                {chips(purposes, title, (i) => setTitle(purposes[i]))}
+              </ProfileSection>
+            </ProfileGroup>
+          </>
+        )}
+        {!preview && !details ? (
+          <>
+            <Text style={s.meta}>
+              {l(
+                "İlk seçtiğin fotoğraf kapakta yer alır.",
+                "Your first selected photo becomes the cover.",
+              )}
+            </Text>
+            <View style={s.wrap}>
+              <Button
+                primary={!kind && !entryFilter}
+                text={l("Tümü", "All")}
+                press={() => {
+                  setEntryFilter("");
+                  chooseKind("");
+                  panelSet("");
+                }}
+              />
+              <Button
+                primary={!!kind}
+                text={(types[kind] || l("Hikâye türü", "Story type")) + " ⌄"}
+                press={() => panelSet("type")}
+              />
+              <Button
+                primary={!!entryFilter}
+                text={
+                  (entryFilter
+                    ? entryFilters.find((f) => f.key === entryFilter)?.label
+                    : l("Sınıf / Yıl", "Grade / Year")) + " ⌄"
+                }
+                press={() => panelSet("period")}
+              />
+            </View>
+            <Sheet open={!!panel} close={() => panelSet("")}>
+              {filters.map((f) => (
+                <Button
+                  key={f.key}
+                  text={f.label}
+                  primary={f.key === (panel === "type" ? kind : entryFilter)}
+                  press={() => {
+                    if (panel === "type") chooseKind(f.key);
+                    else setEntryFilter(f.key);
+                    panelSet("");
+                  }}
+                />
+              ))}
+            </Sheet>
+            {visibleRows.map((x) => (
+              <Pressable
+                key={x.id}
+                onLongPress={
+                  covers[x.id] ? () => openPhotos([x.id], x.title) : undefined
+                }
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: ids.includes(x.id) }}
+                onPress={() =>
+                  select(
+                    ids.includes(x.id)
+                      ? ids.filter((id) => id !== x.id)
+                      : [...ids, x.id],
+                  )
+                }
+                style={[
+                  s.row,
+                  {
+                    paddingVertical: 7,
+                    borderBottomWidth: 1,
+                    borderColor: c.line,
+                  },
+                ]}
+              >
+                <View style={{ width: 56 }}>
+                  <Cover uri={covers[x.id]} category={x.category} height={54} />
+                </View>
+                <View style={{ flex: 1, gap: 3 }}>
+                  <Text style={s.label}>
+                    {x.title}
+                    {videos[x.id]?.length ? "  ▶ " + videos[x.id].length : ""}
+                  </Text>
+                  <Text style={s.meta}>
+                    {[displayDate(x.event_date, tr), displayGrade(x.grade, tr)]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </Text>
+                </View>
+                <View
+                  style={{
+                    width: 26,
+                    height: 26,
+                    borderRadius: 13,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    borderWidth: 1,
+                    borderColor: ids.includes(x.id) ? c.action : c.line,
+                    backgroundColor: ids.includes(x.id) ? c.action : c.card,
+                  }}
+                >
+                  <Text style={[s.label, { color: c.onAction }]}>
+                    {ids.includes(x.id) ? ids.indexOf(x.id) + 1 : ""}
+                  </Text>
+                </View>
+              </Pressable>
+            ))}
+            {!visibleRows.length && (
+              <Text style={s.body}>
+                {rows.length
+                  ? l(
+                      "Bu filtreye uyan kayıt yok.",
+                      "No entries match this filter.",
+                    )
+                  : l("Önce bir kayıt ekleyin.", "Add an entry first.")}
+              </Text>
+            )}
+          </>
+        ) : null}
+        {preview ? (
+          <Cinema
+            title={title}
+            meta={name + " · " + selected.length + " " + l("anı", "entries")}
+            summary={selected[0]?.description}
+            photos={photos ? slides : []}
+            background={palette.ink}
+            top={top}
+          >
+            {selected.map((r) => (
+              <View key={r.id} style={s.stack}>
+                {photos &&
+                  imagesFor(r.id).map((uri, index) => (
+                    <StoryPhoto
+                      photos={slides}
+                      key={index}
+                      uri={uri}
+                      label={r.title}
+                    />
+                  ))}
+                {videos[r.id]?.map((source) => (
+                  <Clip key={source} db={db} source={source} />
+                ))}
+                {documents[r.id]?.map((f) => (
+                  <Preview key={f.uri} {...f} name={r.title} />
+                ))}
+                <Text style={[s.meta, { color: c.accent, letterSpacing: 1.2 }]}>
+                  {displayDate(r.event_date, tr)}
+                </Text>
+                <Text style={s.title}>{r.title}</Text>
+                <Text style={s.body}>{r.description}</Text>
+                <View style={s.wrap}>
+                  {r.tags.map((tag, i) => (
+                    <Text
+                      key={i}
+                      style={[
+                        s.label,
+                        {
+                          backgroundColor: c.soft,
+                          color: c.accent,
+                          paddingHorizontal: 14,
+                          paddingVertical: 8,
+                          borderRadius: 20,
+                        },
+                      ]}
+                    >
+                      {tag}
+                    </Text>
+                  ))}
+                </View>
+              </View>
+            ))}
+          </Cinema>
+        ) : (
+          details && (
+            <ProfileGroup>
+              <ProfileSection
+                icon={Pencil}
+                label={l("Sıralama ve metinler", "Order and text")}
+                value={String(selected.length)}
+              >
+                <Text style={s.meta}>
+                  {l(
+                    "İlk kayıt kapak olur. Metin değişiklikleri yalnızca bu çıktıyı etkiler.",
+                    "First entry is the cover. Edits apply to this export only.",
+                  )}
+                </Text>
+                {selected.map((r, i) => (
+                  <View key={r.id} style={s.card}>
+                    <View style={s.wrap}>
+                      <Text style={s.label}>{i + 1}</Text>
+                      {i > 0 && (
+                        <Button
+                          icon={ArrowUp}
+                          iconAbove
+                          text={l("Yukarı", "Up")}
+                          press={() => {
+                            const next = [...ids];
+                            next.splice(i, 1);
+                            next.splice(i - 1, 0, r.id);
+                            select(next);
                           }}
                         />
                       )}
+                      {i > 0 && (
+                        <Button
+                          icon={Images}
+                          iconAbove
+                          text={l("Kapak yap", "Use as cover")}
+                          press={() =>
+                            select([r.id, ...ids.filter((k) => k !== r.id)])
+                          }
+                        />
+                      )}
                     </View>
-                  ))}
-                </View>
-                <Text
-                  style={[
-                    s.meta,
-                    {
-                      textAlign: "center",
-                      color: layout === kind ? c.accent : c.sub,
-                    },
-                  ]}
-                >
-                  {layout === kind ? "✓ " : ""}
-                  {templates[i]}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-          <ThemePicker active={theme} disabled={busy} select={style} />
-          {!busy && (
-            <MusicPicker theme={theme} choice={music} change={setMusic} />
-          )}
-          <Text style={s.heading}>{l("Kayıtları seç", "Select entries")}</Text>
+                    {(["title", "description"] as const).map((k) => (
+                      <Field
+                        key={k}
+                        label={
+                          k === "title"
+                            ? l("Başlık", "Title")
+                            : l("Açıklama", "Description")
+                        }
+                        multiline
+                        value={r[k]}
+                        onChangeText={(v) =>
+                          change({
+                            ...patch,
+                            [r.id]: { ...patch[r.id], [k]: v },
+                          })
+                        }
+                      />
+                    ))}
+                  </View>
+                ))}
+              </ProfileSection>
+            </ProfileGroup>
+          )
+        )}
+        {preview && !busy && <MusicPicker theme={theme} choice={music} />}
+        {preview && (
+          <Text style={s.meta}>
+            {photos
+              ? l("A4 · Renkli, fotoğraflı PDF", "A4 · Color PDF with photos")
+              : l("A4 · Fotoğrafsız PDF", "A4 · PDF without photos")}
+          </Text>
+        )}
+        {saved?.settings.ids.some((id) => !ids.includes(id)) && (
           <Text style={s.meta}>
             {l(
-              "İlk kayıt kapak olur. Metin değişiklikleri yalnızca bu çıktıyı etkiler.",
-              "First entry is the cover. Edits apply to this export only.",
+              "Anı çıkardığında mevcut yayın ve bağlantılar kapanır. Kaydettikten sonra yeniden paylaşabilirsin.",
+              "Removing an entry closes existing shares. You can share again after saving.",
             )}
           </Text>
-          {entryFilters.length > 1 && (
-            <View
-              style={s.wrap}
-              accessibilityRole="radiogroup"
-              accessibilityLabel={l("Kayıt filtresi", "Entry filter")}
-            >
-              {entryFilters.map(({ key, label }) => (
-                <Pressable
-                  key={key}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: entryFilter === key }}
-                  onPress={() => setEntryFilter(key)}
-                  style={{
-                    minHeight: 44,
-                    borderRadius: 20,
-                    paddingHorizontal: 14,
-                    justifyContent: "center",
-                    backgroundColor: entryFilter === key ? c.action : c.soft,
-                  }}
-                >
-                  <Text
-                    style={[
-                      s.label,
-                      { color: entryFilter === key ? c.onAction : c.ink },
-                    ]}
-                  >
-                    {label}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-          )}
-          {rows.some((row) => normalizeGrade(row.grade)) && (
-            <GradePicker
-              tr={tr}
-              filterOptions={rows.map((row) => row.grade)}
-              value={
-                entryFilter.startsWith("grade:") ? entryFilter.slice(6) : ""
-              }
-              change={(grade) => setEntryFilter(grade ? "grade:" + grade : "")}
-            />
-          )}
-          {visibleRows.map((x) => (
-            <Pressable
-              key={x.id}
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: ids.includes(x.id) }}
-              onPress={() =>
-                select(
-                  ids.includes(x.id)
-                    ? ids.filter((id) => id !== x.id)
-                    : [...ids, x.id],
-                )
-              }
-              style={[
-                s.card,
-                s.row,
-                ids.includes(x.id) && {
-                  borderColor: c.accent,
-                  borderWidth: 1.5,
-                },
-              ]}
-            >
-              {covers[x.id] && (
-                <Pressable
-                  accessibilityRole="imagebutton"
-                  accessibilityLabel={x.title}
-                  onPress={() => openPhotos([x.id], x.title)}
-                  style={{ width: 56 }}
-                >
-                  <Cover uri={covers[x.id]} category={x.category} height={56} />
-                </Pressable>
-              )}
-              <Text style={{ color: c.accent, fontSize: 20 }}>
-                {ids.includes(x.id) ? ids.indexOf(x.id) + 1 : "○"}
-              </Text>
-              <View style={{ flex: 1, gap: 3 }}>
-                <Text style={s.label}>
-                  {x.title}
-                  {videos[x.id]?.length ? "  ▶ " + videos[x.id].length : ""}
-                </Text>
-                <Text style={s.meta}>
-                  {[displayDate(x.event_date, tr), displayGrade(x.grade, tr)]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </Text>
-              </View>
-            </Pressable>
-          ))}
-          {!visibleRows.length && (
-            <Text style={s.body}>
-              {rows.length
-                ? l(
-                    "Bu filtreye uyan kayıt yok.",
-                    "No entries match this filter.",
-                  )
-                : l("Önce bir kayıt ekleyin.", "Add an entry first.")}
-            </Text>
-          )}
-        </>
-      ) : null}
-      {preview ? (
-        <Cinema
-          title={title}
-          meta={name + " · " + selected.length + " " + l("anı", "entries")}
-          summary={selected[0]?.description}
-          photos={photos ? slides : []}
-          background={palette.ink}
-          top={top}
-        >
-          {selected.map((r) => (
-            <View key={r.id} style={s.stack}>
-              {photos &&
-                imagesFor(r.id).map((uri, index) => (
-                  <StoryPhoto
-                    photos={slides}
-                    key={index}
-                    uri={uri}
-                    label={r.title}
-                  />
-                ))}
-              {videos[r.id]?.map((source) => (
-                <Clip key={source} db={db} source={source} />
-              ))}
-              {documents[r.id]?.map((f) => (
-                <Preview key={f.uri} {...f} name={r.title} />
-              ))}
-              <Text style={[s.meta, { color: "#C8ED9B", letterSpacing: 1.2 }]}>
-                {displayDate(r.event_date, tr)}
-              </Text>
-              <Text style={s.title}>{r.title}</Text>
-              <Text style={s.body}>{r.description}</Text>
-              <View style={s.wrap}>
-                {r.tags.map((tag, i) => (
-                  <Text
-                    key={i}
-                    style={[
-                      s.label,
-                      {
-                        backgroundColor: "#273330",
-                        color: "#C8ED9B",
-                        paddingHorizontal: 14,
-                        paddingVertical: 8,
-                        borderRadius: 20,
-                      },
-                    ]}
-                  >
-                    {tag}
-                  </Text>
-                ))}
-              </View>
-            </View>
-          ))}
-        </Cinema>
-      ) : (
-        selected.map((r, i) => (
-          <View key={r.id} style={s.card}>
-            <View style={s.wrap}>
-              <Text style={s.label}>{i + 1}</Text>
-              {i > 0 && (
-                <Button
-                  icon={ArrowUp}
-                  iconAbove
-                  text={l("Yukarı", "Up")}
-                  press={() => {
-                    const next = [...ids];
-                    next.splice(i, 1);
-                    next.splice(i - 1, 0, r.id);
-                    select(next);
-                  }}
+        )}
+        {preview && (
+          <EntryActions>
+            <>
+              {saved && db && onPublish && (
+                <EntryAction
+                  icon={Globe}
+                  tone={3}
+                  label={
+                    published
+                      ? l("Yayını düzenle", "Edit publication")
+                      : l("Yayınla", "Publish")
+                  }
+                  hint={
+                    published
+                      ? l(
+                          "Herkese açık yayını yönet",
+                          "Manage public publication",
+                        )
+                      : l("Herkese açık yap", "Make this portfolio public")
+                  }
+                  disabled={busy || hasChanges}
+                  run={onPublish}
                 />
               )}
-              {i > 0 && (
-                <Button
-                  icon={Images}
-                  iconAbove
-                  text={l("Kapak yap", "Use as cover")}
-                  press={() => select([r.id, ...ids.filter((k) => k !== r.id)])}
+              {saved && db && published && onUnpublish && (
+                <EntryAction
+                  icon={EyeOff}
+                  tone={1}
+                  label={l("Yayından kaldır", "Unpublish")}
+                  hint={l(
+                    "Portfolyo özel alanında kalır",
+                    "Keep the portfolio private",
+                  )}
+                  disabled={busy}
+                  run={() => void onUnpublish()}
                 />
               )}
-            </View>
-            {(["title", "description"] as const).map((k) => (
-              <Field
-                key={k}
-                label={
-                  k === "title"
-                    ? l("Başlık", "Title")
-                    : l("Açıklama", "Description")
-                }
-                multiline
-                value={r[k]}
-                onChangeText={(v) =>
-                  change({ ...patch, [r.id]: { ...patch[r.id], [k]: v } })
-                }
-              />
-            ))}
-          </View>
-        ))
-      )}
-      {preview && !busy && <MusicPicker theme={theme} choice={music} />}
-      {preview && (
-        <Text style={s.meta}>
-          {photos
-            ? l("A4 · Renkli, fotoğraflı PDF", "A4 · Color PDF with photos")
-            : l("A4 · Fotoğrafsız PDF", "A4 · PDF without photos")}
-        </Text>
-      )}
-      {saved?.settings.ids.some((id) => !ids.includes(id)) && (
-        <Text style={s.meta}>
-          {l(
-            "Anı çıkardığında mevcut yayın ve bağlantılar kapanır. Kaydettikten sonra yeniden paylaşabilirsin.",
-            "Removing an entry closes existing shares. You can share again after saving.",
-          )}
-        </Text>
-      )}
-      <EntryActions>
-        {preview ? (
-          <>
-            {saved && db && onPublish && (
+              {saved && db && !hasChanges && (
+                <BookMenu
+                  linkOnly
+                  db={db}
+                  tr={tr}
+                  book={saved}
+                  moments={rows}
+                  videos={videos}
+                  copy={async () => {}}
+                  remove={async () => {}}
+                />
+              )}
+              {media && (
+                <EntryAction
+                  icon={Film}
+                  tone={3}
+                  label={l("Video", "Video")}
+                  disabled={busy || !selected.length}
+                  run={() => void outputReel(true)}
+                />
+              )}
               <EntryAction
-                icon={Globe}
-                tone={3}
-                label={published
-                  ? l("Yayını düzenle", "Edit publication")
-                  : l("Yayınla", "Publish")}
-                hint={published
-                  ? l("Herkese açık yayını yönet", "Manage public publication")
-                  : l("Herkese açık yap", "Make this portfolio public")}
-                disabled={busy || hasChanges}
-                run={onPublish}
-              />
-            )}
-            {saved && db && published && onUnpublish && (
-              <EntryAction
-                icon={EyeOff}
+                icon={FileUp}
                 tone={1}
-                label={l("Yayından kaldır", "Unpublish")}
-                hint={l("Portfolyo özel alanında kalır", "Keep the portfolio private")}
-                disabled={busy}
-                run={() => void onUnpublish()}
-              />
-            )}
-            {saved && db && !hasChanges && (
-              <BookMenu
-                linkOnly
-                db={db}
-                tr={tr}
-                book={saved}
-                moments={rows}
-                videos={videos}
-                copy={async () => {}}
-                remove={async () => {}}
-              />
-            )}
-            {media && (
-              <EntryAction
-                icon={Film}
-                tone={3}
-                label={l("Video", "Video")}
+                label="PDF"
+                hint={
+                  Platform.OS === "web"
+                    ? l("PDF kaydet", "Save PDF")
+                    : l("PDF paylaş", "Share PDF")
+                }
                 disabled={busy || !selected.length}
-                run={() => void outputReel(true)}
+                run={() => ask("pdf")}
               />
-            )}
-            <EntryAction
-              icon={FileUp}
-              tone={1}
-              label="PDF"
-              hint={
-                Platform.OS === "web"
-                  ? l("PDF kaydet", "Save PDF")
-                  : l("PDF paylaş", "Share PDF")
-              }
-              disabled={busy || !selected.length}
-              run={() => ask("pdf")}
-            />
-            <EntryAction
-              icon={Printer}
-              tone={2}
-              label={l("Yazdır", "Print")}
-              disabled={busy || !selected.length}
-              run={() => void output(false)}
-            />
-            <EntryAction
-              icon={Pencil}
-              tone={4}
-              label={l("Düzenle", "Edit")}
-              disabled={busy}
-              run={() => show(false)}
-            />
-            {db && saved && (
               <EntryAction
-                icon={Trash}
-                danger
-                label={l("Sil", "Delete")}
+                icon={Printer}
+                tone={2}
+                label={l("Yazdır", "Print")}
+                disabled={busy || !selected.length}
+                run={() => void output(false)}
+              />
+              <EntryAction
+                icon={Pencil}
+                tone={4}
+                label={l("Düzenle", "Edit")}
                 disabled={busy}
-                run={() => remove(true)}
+                run={() => {
+                  show(false);
+                  top();
+                }}
+              />
+              {db && saved && (
+                <EntryAction
+                  icon={Trash}
+                  danger
+                  label={l("Sil", "Delete")}
+                  disabled={busy}
+                  run={() => remove(true)}
+                />
+              )}
+            </>
+            {hasChanges && (
+              <EntryAction
+                icon={Check}
+                tone={5}
+                label={saveLabel}
+                disabled={!canSave}
+                run={() => void savePortfolio()}
               />
             )}
-          </>
-        ) : (
-          <EntryAction
-            icon={Eye}
-            tone={0}
-            label={l("Önizle", "Preview")}
-            disabled={!canSave || !selected.length}
-            run={() => show(true)}
-          />
+            <EntryAction
+              icon={Images}
+              tone={4}
+              label="GIF"
+              hint={l("GIF oluştur", "Create GIF")}
+              disabled={busy || !selected.length}
+              run={() => void outputReel()}
+            />
+          </EntryActions>
         )}
-        {(!preview || hasChanges) && (
-          <EntryAction
-            icon={Check}
-            tone={5}
-            label={saveLabel}
-            disabled={!canSave}
-            run={() => void savePortfolio()}
-          />
+        {!preview && !selected.length && (
+          <Text style={s.meta}>
+            {l(
+              "Kaydetmek için en az bir anı seçin.",
+              "Select at least one entry to save.",
+            )}
+          </Text>
         )}
-        {media && !preview && (
-          <EntryAction
-            icon={Film}
-            tone={3}
-            label={l("Video", "Video")}
-            hint={l("Video paylaş", "Share video")}
-            disabled={busy || !selected.length}
-            run={() => void outputReel(true)}
-          />
+        {!preview && !db && (
+          <Text style={s.meta}>
+            {l(
+              "Demo · Bu oturum için kaydedilir.",
+              "Demo · Saved for this session.",
+            )}
+          </Text>
         )}
-        {!preview && (
-          <EntryAction
-            icon={Images}
-            tone={4}
-            label="GIF"
-            hint={l("GIF oluştur", "Create GIF")}
-            disabled={busy || !selected.length}
-            run={() => void outputReel()}
-          />
+        {!!error && (
+          <Text accessibilityRole="alert" style={{ color: c.danger }}>
+            {error}
+          </Text>
         )}
-      </EntryActions>
-      {!preview && !selected.length && (
-        <Text style={s.meta}>
-          {l(
-            "Kaydetmek için en az bir anı seçin.",
-            "Select at least one entry to save.",
+        {busy && <Loading label={l("İşlem yapılıyor…", "Working…")} />}
+      </ScrollView>
+      {!preview && (
+        <View
+          style={[
+            s.row,
+            {
+              padding: 12,
+              borderTopWidth: 1,
+              borderColor: c.line,
+              backgroundColor: c.card,
+            },
+          ]}
+        >
+          {details ? (
+            <>
+              <View style={{ flex: 1 }}>
+                <Button
+                  icon={Eye}
+                  disabled={!canSave || !selected.length}
+                  text={l("Önizle", "Preview")}
+                  press={() => {
+                    show(true);
+                    top();
+                  }}
+                />
+              </View>
+              <View style={{ flex: 1.35 }}>
+                <Button
+                  primary
+                  disabled={!canSave}
+                  text={l("Portfolyoyu kaydet", "Save portfolio")}
+                  press={() => void savePortfolio()}
+                />
+              </View>
+            </>
+          ) : (
+            <View style={{ flex: 1 }}>
+              <Button
+                primary
+                icon={ArrowRight}
+                disabled={!selected.length && !saved}
+                text={
+                  !selected.length
+                    ? l("Devam et", "Continue")
+                    : tr
+                      ? selected.length + " anıyla devam et"
+                      : l("Devam et", "Continue") + " (" + selected.length + ")"
+                }
+                press={() => {
+                  step(true);
+                  top();
+                }}
+              />
+            </View>
           )}
-        </Text>
+        </View>
       )}
-      {!preview && !db && (
-        <Text style={s.meta}>
-          {l(
-            "Demo · Bu oturum için kaydedilir.",
-            "Demo · Saved for this session.",
-          )}
-        </Text>
-      )}
-      {!!error && (
-        <Text accessibilityRole="alert" style={{ color: c.danger }}>
-          {error}
-        </Text>
-      )}
-      {busy && <Loading label={l("İşlem yapılıyor…", "Working…")} />}
       <Sheet
         open={deleting}
         close={() => {

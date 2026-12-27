@@ -89,6 +89,7 @@ export function PortfolioCard({
   onOpen: () => void;
   favorite?: ReactNode;
 }) {
+  const { c } = useDesign();
   const { byline, text } = publicText(description);
   const palette = portfolioPalettes[theme] ?? portfolioPalettes[0];
   const folder = tint(palette.cover, palette.accent, 0.26);
@@ -215,7 +216,7 @@ export function PortfolioCard({
             fontSize: 18,
             fontWeight: "800",
             letterSpacing: -0.4,
-            color: "#fff",
+            color: c.ink,
           }}
         >
           {title}
@@ -223,12 +224,12 @@ export function PortfolioCard({
         {!!byline && (
           <Text
             numberOfLines={2}
-            style={{ fontSize: 12, color: "#C8ED9B", fontWeight: "600" }}
+            style={{ fontSize: 12, color: c.accent, fontWeight: "600" }}
           >
             {byline}
           </Text>
         )}
-        <Text numberOfLines={2} style={{ fontSize: 11, color: "#eee" }}>
+        <Text numberOfLines={2} style={{ fontSize: 11, color: c.sub }}>
           {[period, ...details].filter(Boolean).join(" · ")}
         </Text>
       </Pressable>
@@ -1845,7 +1846,7 @@ export function PortfolioLibrary({
                           <Text
                             style={[
                               s.meta,
-                              { color: "#C8ED9B", letterSpacing: 1.2 },
+                              { color: c.accent, letterSpacing: 1.2 },
                             ]}
                           >
                             {date}

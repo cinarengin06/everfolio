@@ -14,7 +14,7 @@ import { localize as l } from "./languages";
 import { ThumbnailImage } from "./ThumbnailImage";
 import { StoryPhoto } from "./Media";
 
-const accent = "#C8ED9B";
+import { useDesign } from "./design";
 export const cinemaGrid = {
   flexDirection: "row",
   flexWrap: "wrap",
@@ -64,7 +64,7 @@ export function Cinema({
   photos,
   children,
   top,
-  background = "#284039",
+  background,
 }: {
   title: string;
   meta: string;
@@ -74,6 +74,8 @@ export function Cinema({
   top?: () => void;
   background?: string;
 }) {
+  const { c } = useDesign();
+  const accent = c.accent;
   const [index, set] = useState(-1);
   const { height } = useWindowDimensions();
   const pages = Children.toArray(children);
@@ -92,7 +94,7 @@ export function Cinema({
           minHeight: coverHeight,
           borderRadius: 16,
           overflow: "hidden",
-          backgroundColor: background,
+          backgroundColor: background ?? c.ink,
           justifyContent: "flex-end",
         }}
       >
@@ -111,7 +113,7 @@ export function Cinema({
               fontSize: 13,
               fontWeight: "700",
               letterSpacing: 1.1,
-              color: accent,
+              color: "#fff",
             }}
           >
             {meta}
@@ -139,7 +141,7 @@ export function Cinema({
               accessibilityRole="button"
               onPress={() => go(0)}
               style={{
-                backgroundColor: accent,
+                backgroundColor: c.action,
                 borderRadius: 32,
                 flexDirection: "row",
                 alignItems: "center",
@@ -152,13 +154,13 @@ export function Cinema({
                 style={{
                   fontSize: 16,
                   fontWeight: "700",
-                  color: "#111817",
+                  color: c.onAction,
                   flex: 1,
                 }}
               >
                 {l("Anıları keşfet", "Explore memories")}
               </Text>
-              <ArrowRight color="#111817" size={21} />
+              <ArrowRight color={c.onAction} size={21} />
             </Pressable>
           )}
         </View>
@@ -175,12 +177,12 @@ export function Cinema({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={l("Önceki", "Previous")}
-        style={styles.arrow}
+        style={[styles.arrow, { backgroundColor: c.soft }]}
         onPress={() => go(page - 1)}
       >
         <ArrowLeft color={accent} size={21} />
       </Pressable>
-      <Text style={{ fontWeight: "700", color: "#F6F4EB", letterSpacing: 1 }}>
+      <Text style={{ fontWeight: "700", color: c.ink, letterSpacing: 1 }}>
         {page + 1} / {pages.length}
       </Text>
       <Pressable
@@ -188,7 +190,7 @@ export function Cinema({
         accessibilityLabel={
           page + 1 === pages.length ? l("Kapak", "Cover") : l("Sonraki", "Next")
         }
-        style={styles.arrow}
+        style={[styles.arrow, { backgroundColor: c.soft }]}
         onPress={() => go(page + 1 === pages.length ? -1 : page + 1)}
       >
         <ArrowRight color={accent} size={21} />
@@ -201,7 +203,7 @@ export function Cinema({
         <Text
           style={{
             textAlign: "center",
-            color: "#F6F4EB",
+            color: c.ink,
             fontSize: 17,
             fontWeight: "700",
           }}
@@ -209,13 +211,13 @@ export function Cinema({
           {title}
         </Text>
       </Pressable>
-      <View style={{ height: 4, backgroundColor: "#273330", borderRadius: 4 }}>
+      <View style={{ height: 4, backgroundColor: c.soft, borderRadius: 4 }}>
         <View
           style={{
             height: 4,
             borderRadius: 4,
             width: `${(100 * (page + 1)) / pages.length}%`,
-            backgroundColor: accent,
+            backgroundColor: c.action,
           }}
         />
       </View>
@@ -229,7 +231,6 @@ const styles = StyleSheet.create({
     width: 46,
     height: 46,
     borderRadius: 23,
-    backgroundColor: "#273330",
     alignItems: "center",
     justifyContent: "center",
   },

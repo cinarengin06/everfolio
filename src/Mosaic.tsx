@@ -6,6 +6,46 @@ import { useDesign } from "./design";
 import type { Entry } from "./timeline";
 import { Cover } from "./Media";
 import Play from "lucide-react-native/icons/play";
+export function EntryGroup({
+  label,
+  items,
+  children,
+}: {
+  label: string;
+  items: Entry[];
+  children: (visible: Entry[]) => React.ReactNode;
+}) {
+  const [expanded, toggle] = useState(false);
+  const { s, c } = useDesign();
+  return (
+    <View style={{ gap: 8 }}>
+      {(!!label || items.length > 3) && (
+        <View style={s.between}>
+          <Text style={[s.heading, { flex: 1 }]}>{label}</Text>
+          {items.length > 3 && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded }}
+              onPress={() => toggle(!expanded)}
+              style={{
+                minHeight: 44,
+                justifyContent: "center",
+                paddingHorizontal: 10,
+              }}
+            >
+              <Text style={[s.label, { color: c.accent }]}>
+                {expanded
+                  ? l("Daralt", "Collapse")
+                  : l("Tümü", "All") + " (" + items.length + ")"}
+              </Text>
+            </Pressable>
+          )}
+        </View>
+      )}
+      {children(expanded ? items : items.slice(0, 3))}
+    </View>
+  );
+}
 export function Mosaic({
   onHold,
   onPhoto,
@@ -26,7 +66,7 @@ export function Mosaic({
   view: (x: Entry) => void;
 }) {
   const { s } = useDesign();
-  const [focus, set] = useState("");
+
   const groups = new Map<string, Entry[]>();
   for (const row of rows) {
     const date = row.event_date ?? "";
@@ -50,144 +90,120 @@ export function Mosaic({
                 { year: "numeric", month: "long" },
               )
             : key;
-          const expanded = focus === mode + key;
-          const preview = mode === "year" && !expanded;
-          const limit = preview
-            ? 1
-            : mode === "month" && !expanded
-              ? 4
-              : items.length;
           return (
-            <View key={key} style={{ gap: 8 }}>
-              {!!key &&
-                (mode === "month" && items.length <= 4 ? (
-                  <Text style={s.heading}>{month}</Text>
-                ) : (
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => set(expanded ? "" : mode + key)}
-                    style={s.between}
-                  >
-                    <Text style={s.heading}>{month}</Text>
-                    <Text style={s.meta}>
-                      {items.length} ·{" "}
-                      {expanded ? l("Daralt", "Collapse") : l("Tümü", "All")}
-                    </Text>
-                  </Pressable>
-                ))}
-              <View style={[s.wrap, { gap: 0 }]}>
-                {items.slice(0, limit).map((x) => {
-                  const uri = covers[x.id];
-                  return (
-                    <Pressable
-                      key={x.id}
-                      accessibilityRole="button"
-                      accessibilityLabel={x.title}
-                      onLongPress={
-                        onHold && (!preview || items.length === 1)
-                          ? () => onHold(x)
-                          : undefined
-                      }
-                      onPress={() => (preview ? set(mode + key) : onPhoto(x))}
-                      style={{
-                        width: preview
-                          ? "100%"
-                          : cols === 3
-                            ? "33.333%"
-                            : "50%",
-                        padding: 2,
-                      }}
-                    >
-                      <View
+            <EntryGroup key={mode + key} label={month} items={items}>
+              {(visible) => (
+                <View style={[s.wrap, { gap: 0 }]}>
+                  {visible.map((x) => {
+                    const uri = covers[x.id];
+                    return (
+                      <Pressable
+                        key={x.id}
+                        accessibilityRole="button"
+                        accessibilityLabel={x.title}
+                        onLongPress={onHold ? () => onHold(x) : undefined}
+                        onPress={() => onPhoto(x)}
                         style={{
-                          aspectRatio: preview ? 1.6 : 1,
-                          borderRadius: preview ? 18 : 7,
-                          overflow: "hidden",
-                          backgroundColor: "#FCE9E5",
+                          width:
+                            visible.length === 3
+                              ? "33.333%"
+                              : cols === 3
+                                ? "33.333%"
+                                : "50%",
+                          padding: 2,
                         }}
                       >
-                        {uri ? (
-                          <ThumbnailImage
-                            source={typeof uri === "string" ? { uri } : uri}
-                            style={{ width: "100%", height: "100%" }}
-                          />
-                        ) : (
-                          <Cover
-                            category={x.category}
-                            height={110}
-                            video={!!videos[x.id]?.length}
-                          />
-                        )}
-                        {!!videos[x.id]?.length && (
-                          <View
-                            style={{
-                              position: "absolute",
-                              right: 6,
-                              top: 6,
-                              backgroundColor: "#0F2B4CBA",
-                              borderRadius: 18,
-                              padding: 6,
-                            }}
-                          >
-                            <Play size={16} color="white" />
-                          </View>
-                        )}
-                        {(preview || !uri || cols === 2) && (
-                          <Text
-                            numberOfLines={1}
-                            style={{
-                              position: "absolute",
-                              bottom: 0,
-                              width: "100%",
-                              padding: 8,
-                              color: "white",
-                              backgroundColor: "#0F2B4CA6",
-                              fontFamily: "InterSemi",
-                              fontSize: 13,
-                            }}
-                          >
-                            {x.title}
-                          </Text>
-                        )}
-                      </View>
-                      {!preview && uri && (
-                        <Pressable
-                          accessibilityRole="button"
-                          accessibilityLabel={
-                            l("Anıyı aç: ", "Open memory: ") + x.title
-                          }
-                          onLongPress={onHold ? () => onHold(x) : undefined}
-                          onPress={() => view(x)}
+                        <View
                           style={{
-                            position: "absolute",
-                            left: 2,
-                            bottom: 2,
-                            right: 2,
-                            height: 44,
-                            alignItems: "flex-end",
-                            justifyContent: "flex-end",
+                            aspectRatio: 1,
+                            borderRadius: 9,
+                            overflow: "hidden",
+                            backgroundColor: "#FCE9E5",
                           }}
                         >
-                          {cols === 3 && (
-                            <Text
+                          {uri ? (
+                            <ThumbnailImage
+                              source={typeof uri === "string" ? { uri } : uri}
+                              style={{ width: "100%", height: "100%" }}
+                            />
+                          ) : (
+                            <Cover
+                              category={x.category}
+                              height={110}
+                              video={!!videos[x.id]?.length}
+                            />
+                          )}
+                          {!!videos[x.id]?.length && (
+                            <View
                               style={{
-                                color: "white",
-                                backgroundColor: "#0F2033B0",
-                                paddingHorizontal: 9,
-                                paddingVertical: 4,
-                                borderRadius: 7,
+                                position: "absolute",
+                                right: 6,
+                                top: 6,
+                                backgroundColor: "#0F2B4CBA",
+                                borderRadius: 18,
+                                padding: 6,
                               }}
                             >
-                              •••
+                              <Play size={16} color="white" />
+                            </View>
+                          )}
+                          {(!uri || cols === 2) && (
+                            <Text
+                              numberOfLines={1}
+                              style={{
+                                position: "absolute",
+                                bottom: 0,
+                                width: "100%",
+                                padding: 8,
+                                color: "white",
+                                backgroundColor: "#0F2B4CA6",
+                                fontFamily: "InterSemi",
+                                fontSize: 13,
+                              }}
+                            >
+                              {x.title}
                             </Text>
                           )}
-                        </Pressable>
-                      )}
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </View>
+                        </View>
+                        {uri && (
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={
+                              l("Anıyı aç: ", "Open memory: ") + x.title
+                            }
+                            onLongPress={onHold ? () => onHold(x) : undefined}
+                            onPress={() => view(x)}
+                            style={{
+                              position: "absolute",
+                              left: 2,
+                              bottom: 2,
+                              right: 2,
+                              height: 44,
+                              alignItems: "flex-end",
+                              justifyContent: "flex-end",
+                            }}
+                          >
+                            {cols === 3 && (
+                              <Text
+                                style={{
+                                  color: "white",
+                                  backgroundColor: "#0F2033B0",
+                                  paddingHorizontal: 9,
+                                  paddingVertical: 4,
+                                  borderRadius: 7,
+                                }}
+                              >
+                                •••
+                              </Text>
+                            )}
+                          </Pressable>
+                        )}
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              )}
+            </EntryGroup>
           );
         })}
     </View>

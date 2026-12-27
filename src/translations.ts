@@ -3,6 +3,14 @@ export const translations: Record<
   string,
   readonly [string, string, string, string, string]
 > = {
+  "your first selected photo becomes the cover.": ["Das erste Foto wird zum Titelbild.", "La prima foto sarà la copertina.", "La primera foto será la portada.", "ستكون الصورة الأولى هي الغلاف.", "Первое фото станет обложкой."],
+  "save portfolio": ["Portfolio speichern", "Salva portfolio", "Guardar portafolio", "حفظ ملف الإنجازات", "Сохранить портфолио"],
+  "order and text": ["Reihenfolge und Texte", "Ordine e testi", "Orden y textos", "الترتيب والنصوص", "Порядок и тексты"],
+  "title suggestions": ["Titelvorschläge", "Titoli suggeriti", "Títulos sugeridos", "عناوين مقترحة", "Варианты названия"],
+  "choose cover": ["Titelbild wählen", "Scegli copertina", "Elegir portada", "اختر الغلاف", "Выбрать обложку"],
+  "portfolio name": ["Portfolioname", "Nome del portfolio", "Nombre del portafolio", "اسم ملف الإنجازات", "Название портфолио"],
+  "final touches": ["Letzter Schliff", "Ultimi ritocchi", "Últimos retoques", "اللمسات الأخيرة", "Последние штрихи"],
+  "edit portfolio": ["Portfolio bearbeiten", "Modifica portfolio", "Editar portafolio", "تعديل ملف الإنجازات", "Изменить портфолио"],
   "create your first portfolio": [
     "Erstelle dein erstes Portfolio",
     "Crea il tuo primo portfolio",
