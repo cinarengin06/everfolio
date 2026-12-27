@@ -2010,7 +2010,16 @@ export function Portfolio({
                               }
                               onPress={() => {
                                 Keyboard.dismiss();
-                                setStoryTab(key);
+                                if (key !== storyTab) {
+                                  search("");
+                                  filter("");
+                                  byYear("");
+                                  byGrade("");
+                                  scope("");
+                                  changeLayout("list");
+                                  optionBar.current?.scrollTo({ x: 0, animated: false });
+                                  setStoryTab(key);
+                                }
                               }}
                               style={[
                                 s.row,
