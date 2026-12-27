@@ -44,7 +44,7 @@ Deno.serve(async (req: Request) => {
       .from("push_devices")
       .select("expo_push_token")
       .eq("user_id", row.recipient_id)
-      .eq("platform", "android");
+      .in("platform", ["android", "ios"]);
     if (error) throw error;
     const tokens = [...new Set((devices ?? []).map((d) => d.expo_push_token).filter(Boolean))];
     if (!tokens.length) return new Response(JSON.stringify({ sent: 0 }), { headers: cors });
