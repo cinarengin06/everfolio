@@ -270,13 +270,11 @@ export function Portfolio({
   const firstName = current?.display_name.trim().split(/\s+/)[0];
   useLaunchReady(state === "error" || (!state && coversReady));
   const homeEntries = list.filter((x) => x.status === "published");
-  const homeRecent = [...homeEntries]
-    .sort((a, b) =>
-      (b.created_at ?? b.event_date ?? "").localeCompare(
-        a.created_at ?? a.event_date ?? "",
-      ),
-    )
-    .slice(0, 3);
+  const homeRecent = [...homeEntries].sort((a, b) =>
+    (b.created_at ?? b.event_date ?? "").localeCompare(
+      a.created_at ?? a.event_date ?? "",
+    ),
+  );
   const homeStats = [
     {
       label: l("Anı", "Memories"),
@@ -1788,38 +1786,76 @@ export function Portfolio({
                       l("Eklenen Son Anılar", "Recently Added Memories"),
                       1,
                     )}
-                    <View style={{ flexDirection: "row", gap: 10 }}>
-                      {homeRecent.map((entry) => (
-                        <Pressable
-                          key={entry.id}
-                          accessibilityRole="button"
-                          onLongPress={demo ? undefined : () => hold(entry)}
-                          onPress={() => view(entry)}
-                          style={{
-                            flex: 1,
-                            minWidth: 0,
-                            borderRadius: 16,
-                            overflow: "hidden",
-                            backgroundColor: c.card,
-                            borderWidth: 1,
-                            borderColor: c.line,
-                          }}
-                        >
-                          {cover(entry, 112)}
-                          <View style={{ padding: 9, gap: 4 }}>
-                            <Text
-                              numberOfLines={2}
-                              style={[s.label, { color: c.ink }]}
-                            >
-                              {entry.title}
-                            </Text>
-                            <Text numberOfLines={1} style={s.meta}>
-                              {displayDate(entry.event_date, tr)}
-                            </Text>
-                          </View>
-                        </Pressable>
-                      ))}
-                    </View>
+                    {homeRecent.length > 3 ? (
+                      <ScrollView
+                        horizontal
+                        showsHorizontalScrollIndicator={false}
+                        contentContainerStyle={{ gap: 10, paddingEnd: 2 }}
+                      >
+                        {homeRecent.map((entry) => (
+                          <Pressable
+                            key={entry.id}
+                            accessibilityRole="button"
+                            onLongPress={demo ? undefined : () => hold(entry)}
+                            onPress={() => view(entry)}
+                            style={{
+                              width: 164,
+                              borderRadius: 16,
+                              overflow: "hidden",
+                              backgroundColor: c.card,
+                              borderWidth: 1,
+                              borderColor: c.line,
+                            }}
+                          >
+                            {cover(entry, 112)}
+                            <View style={{ padding: 9, gap: 4 }}>
+                              <Text
+                                numberOfLines={2}
+                                style={[s.label, { color: c.ink }]}
+                              >
+                                {entry.title}
+                              </Text>
+                              <Text numberOfLines={1} style={s.meta}>
+                                {displayDate(entry.event_date, tr)}
+                              </Text>
+                            </View>
+                          </Pressable>
+                        ))}
+                      </ScrollView>
+                    ) : (
+                      <View style={{ flexDirection: "row", gap: 10 }}>
+                        {homeRecent.map((entry) => (
+                          <Pressable
+                            key={entry.id}
+                            accessibilityRole="button"
+                            onLongPress={demo ? undefined : () => hold(entry)}
+                            onPress={() => view(entry)}
+                            style={{
+                              flex: 1,
+                              minWidth: 0,
+                              borderRadius: 16,
+                              overflow: "hidden",
+                              backgroundColor: c.card,
+                              borderWidth: 1,
+                              borderColor: c.line,
+                            }}
+                          >
+                            {cover(entry, 112)}
+                            <View style={{ padding: 9, gap: 4 }}>
+                              <Text
+                                numberOfLines={2}
+                                style={[s.label, { color: c.ink }]}
+                              >
+                                {entry.title}
+                              </Text>
+                              <Text numberOfLines={1} style={s.meta}>
+                                {displayDate(entry.event_date, tr)}
+                              </Text>
+                            </View>
+                          </Pressable>
+                        ))}
+                      </View>
+                    )}
                     {!!homeYears.size &&
                       heading(
                         l(
