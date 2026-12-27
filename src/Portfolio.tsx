@@ -1770,16 +1770,6 @@ export function Portfolio({
                     )}
                   </Pressable>
                 )}
-                <Text style={[s.meta, { marginTop: -8, fontSize: 16 }]}>
-                  {[
-                    current.grade && displayGrade(current.grade, tr),
-                    complete.filter((x) => x.status === "published").length +
-                      " " +
-                      l("anı", "memories"),
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </Text>
                 {homeRecent.length > 0 ? (
                   <>
                     {heading(
@@ -1941,17 +1931,22 @@ export function Portfolio({
                         padding: 18,
                       }}
                     >
-                      <Text
-                        style={[s.heading, { color: c.accent, fontSize: 17 }]}
-                      >
-                        {l(
-                          (firstName ?? "Çınar") +
-                            "’ın ilk anısını hemen ekleyerek başla!",
-                          "Start by adding " +
-                            (firstName ?? "your child's") +
-                            " first memory!",
-                        )}
-                      </Text>
+                      <View style={{ gap: 6 }}>
+                        <Text style={[s.label, { color: c.ink, fontSize: 16 }]}>
+                          {l("Henüz anı yok", "No memories yet")}
+                        </Text>
+                        <Text
+                          style={[s.heading, { color: c.accent, fontSize: 17 }]}
+                        >
+                          {l(
+                            (firstName ?? "Çınar") +
+                              "’ın ilk anısını ekleyerek başla!",
+                            "Start by adding " +
+                              (firstName ?? "your child's") +
+                              " first memory!",
+                          )}
+                        </Text>
+                      </View>
                     </Pressable>
                   </>
                 )}
