@@ -9,7 +9,7 @@ import { useDesign, tokens, Journey, Loading } from "../src/design";
 import * as Linking from "expo-linking";
 import * as Notifications from "expo-notifications";
 import { useRouter, useLocalSearchParams } from "expo-router";
-import { registerAndroidPushToken } from "../src/push";
+import { registerPushToken, unregisterPushToken } from "../src/push";
 import { Family } from "../src/Family";
 import "../src/i18n";
 import { useTranslation } from "react-i18next";
@@ -104,9 +104,9 @@ export default function Home() {
   }, [params.openPortfolioId, signed, router]);
 
   useEffect(() => {
-    if (Platform.OS !== "android" || !client || !uid || !signed || guest) return;
-    void registerAndroidPushToken(client, uid).catch((error) => {
-      console.warn("Unable to register Android push token", error);
+    if ((Platform.OS !== "android" && Platform.OS !== "ios") || !client || !uid || !signed || guest) return;
+    void registerPushToken(client, uid).catch((error) => {
+      console.warn("Unable to register push token", error);
     });
   }, [uid, signed, guest]);
 
@@ -182,7 +182,11 @@ export default function Home() {
     try {
       if (signed) {
         if (uid) {
-          await client.from("push_devices").delete().eq("user_id", uid);
+          try {
+            await unregisterPushToken(client, uid);
+          } catch (pushError) {
+            console.warn("Unable to unregister this device push token", pushError);
+          }
         }
         await logout(client.auth);
       }
