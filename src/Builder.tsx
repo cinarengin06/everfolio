@@ -927,7 +927,6 @@ export function Builder({
         ) : null}
         {preview ? (
           <>
-            {" "}
             <Cinema
               title={title}
               meta={name + " · " + selected.length + " " + l("anı", "entries")}
