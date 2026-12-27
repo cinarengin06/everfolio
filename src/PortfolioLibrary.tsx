@@ -1,12 +1,22 @@
-import { Cinema, CinemaImage, cinemaCell, cinemaGrid } from "./Cinema";
+import { Cinema, cinemaCell, cinemaGrid } from "./Cinema";
 import Heart from "lucide-react-native/icons/heart";
 import {
   readPortfolioFavorites,
   writePortfolioFavorites,
 } from "./favoriteStore";
+import Svg, { Path } from "react-native-svg";
+import { tint } from "./palettes";
 import { ThumbnailImage } from "./ThumbnailImage";
 import { useRef, type ReactNode } from "react";
-import { Image, Text, View, Pressable, Modal, ScrollView, TextInput } from "react-native";
+import {
+  Image,
+  Text,
+  View,
+  Pressable,
+  Modal,
+  ScrollView,
+  TextInput,
+} from "react-native";
 import Trash2 from "lucide-react-native/icons/trash-2";
 import { sharePublished, BookMenu, PublicActions } from "./Distribution";
 import { MusicPicker } from "./MusicPicker";
@@ -63,7 +73,8 @@ export function PortfolioCard({
   description,
   meta,
   theme = 0,
-  image,
+  images,
+  years,
   onHold,
   onOpen,
   favorite,
@@ -72,12 +83,23 @@ export function PortfolioCard({
   description: string;
   meta: string;
   theme?: number;
-  image?: string | number;
+  images: (string | number)[];
+  years?: string[];
   onHold?: () => void;
   onOpen: () => void;
   favorite?: ReactNode;
 }) {
   const { byline, text } = publicText(description);
+  const palette = portfolioPalettes[theme] ?? portfolioPalettes[0];
+  const folder = tint(palette.cover, palette.accent, 0.26);
+  const dates = [
+    ...new Set(
+      years?.map((d) => d.slice(0, 4)).filter((y) => /^\d{4}$/.test(y)),
+    ),
+  ].sort();
+  const period =
+    dates.length > 1 ? dates[0] + " – " + dates[dates.length - 1] : dates[0];
+  const [badge, ...details] = meta.split(" · ");
   const Motif =
     themeIcons[theme] ??
     (/robot|stem/i.test(title)
@@ -97,19 +119,94 @@ export function PortfolioCard({
         style={({ pressed }) => ({
           opacity: pressed ? 0.76 : 1,
           width: "100%",
-          aspectRatio: 0.73,
-          maxHeight: 340,
-          minHeight: 208,
-          overflow: "hidden",
-          borderRadius: 11,
-          backgroundColor: portfolioPalettes[theme]?.ink ?? "#273330",
-          justifyContent: "flex-end",
-          padding: 12,
           gap: 5,
         })}
       >
-        <CinemaImage image={image} />
-        {image == null && <Motif size={36} color="#C8ED9B" />}
+        <View style={{ width: "100%", aspectRatio: 0.82, marginBottom: 5 }}>
+          {[2, 1, 0].map((i) => {
+            const photo = images[i];
+            return (
+              <View
+                key={i}
+                style={{
+                  position: "absolute",
+                  width: i === 0 ? "88%" : "78%",
+                  height: "71%",
+                  left: i === 2 ? "6%" : i === 1 ? "16%" : "6%",
+                  top: i === 2 ? "6%" : i === 1 ? "15%" : "23%",
+                  transform: [{ rotate: ["-2deg", "10deg", "-10deg"][i] }],
+                  backgroundColor: tint(
+                    palette.ink,
+                    folder,
+                    [0.18, 0.39, 0.58][i],
+                  ),
+                  borderWidth: 1.5,
+                  borderColor: "#FFFFFF55",
+                  borderRadius: 12,
+                  overflow: "hidden",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  boxShadow: "0 4px 9px #00000044",
+                }}
+              >
+                {photo != null ? (
+                  <ThumbnailImage
+                    source={typeof photo === "number" ? photo : { uri: photo }}
+                    resizeMode="cover"
+                    style={{ width: "100%", height: "100%" }}
+                  />
+                ) : i === 0 ? (
+                  <Motif size={38} color={palette.cover} />
+                ) : null}
+              </View>
+            );
+          })}
+          <View
+            style={{
+              position: "absolute",
+              bottom: 0,
+              width: "100%",
+              height: "29%",
+              justifyContent: "center",
+            }}
+          >
+            <Svg
+              width="100%"
+              height="100%"
+              viewBox="0 0 177 61"
+              preserveAspectRatio="none"
+              style={{ position: "absolute" }}
+            >
+              <Path
+                fill={folder}
+                d="M0 12Q0 0 12 0H58Q63 0 67 4L76 12Q79 15 85 15H165Q177 15 177 27V48Q177 61 164 61H13Q0 61 0 48Z"
+              />
+            </Svg>
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                paddingHorizontal: 11,
+                paddingTop: 11,
+                gap: 6,
+              }}
+            >
+              <Images size={16} color={palette.ink} />
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                style={{
+                  flex: 1,
+                  fontWeight: "700",
+                  fontSize: 13,
+                  color: palette.ink,
+                }}
+              >
+                {badge}
+              </Text>
+            </View>
+          </View>
+        </View>
         <Text
           numberOfLines={3}
           adjustsFontSizeToFit
@@ -132,11 +229,13 @@ export function PortfolioCard({
           </Text>
         )}
         <Text numberOfLines={2} style={{ fontSize: 11, color: "#eee" }}>
-          {meta}
+          {[period, ...details].filter(Boolean).join(" · ")}
         </Text>
       </Pressable>
       {favorite && (
-        <View style={{ position: "absolute", top: 6, end: 6 }}>{favorite}</View>
+        <View style={{ position: "absolute", top: "12%", end: 3 }}>
+          {favorite}
+        </View>
       )}
     </View>
   );
@@ -198,7 +297,11 @@ export function PortfolioLibrary({
   studentId: string;
   uid: string;
   tr: boolean;
-  open: (portfolio: SavedPortfolio, action?: "edit" | "export", published?: boolean) => void;
+  open: (
+    portfolio: SavedPortfolio,
+    action?: "edit" | "export",
+    published?: boolean,
+  ) => void;
   moments: Moment[];
   publishTarget?: SavedPortfolio;
   onPublishTargetHandled?: () => void;
@@ -342,7 +445,10 @@ export function PortfolioLibrary({
         const { data: fullPages } = await db
           .from("published_portfolios")
           .select("id,gallery")
-          .in("id", withoutThumbnail.map((page) => page.id))
+          .in(
+            "id",
+            withoutThumbnail.map((page) => page.id),
+          )
           .throwOnError();
         const covers: Record<string, string | undefined> = Object.fromEntries(
           (fullPages ?? []).map((page) => [
@@ -691,7 +797,8 @@ export function PortfolioLibrary({
         accessibilityRole="button"
         accessibilityState={{ selected, disabled: togglingFavorite }}
         style={({ pressed }) => ({
-          minWidth: 42,
+          backgroundColor: "#111A17DE",
+          minWidth: 44,
           minHeight: 44,
           paddingHorizontal: 8,
           borderRadius: 22,
@@ -720,8 +827,8 @@ export function PortfolioLibrary({
       >
         <Heart
           size={21}
-          color={selected ? "#D8414D" : "#24332E"}
-          fill={selected ? "#D8414D" : "none"}
+          color={selected ? "#FF7979" : "#FFFFFF"}
+          fill={selected ? "#FF7979" : "none"}
         />
       </Pressable>
     );
@@ -791,9 +898,7 @@ export function PortfolioLibrary({
         const photo = encoded.get(":" + key)?.[0];
         return photo ? [photo] : [];
       });
-      if (
-        gallery.reduce((sum, photo) => sum + photo.length, 0) > 12_000_000
-      )
+      if (gallery.reduce((sum, photo) => sum + photo.length, 0) > 12_000_000)
         throw Object.assign(new Error("gallery size"), { code: "23514" });
       let thumbnail: string | null = null;
       if (gallery[0]) {
@@ -829,7 +934,10 @@ export function PortfolioLibrary({
       };
       const table = db.from("published_portfolios");
       const publish = (fields: typeof values & { theme_music?: boolean }) =>
-        table.insert({ id: book.id, ...fields }).select("id").single();
+        table
+          .insert({ id: book.id, ...fields })
+          .select("id")
+          .single();
       const result = await publish({
         ...values,
         theme_music: book.settings.music === "theme",
@@ -871,11 +979,17 @@ export function PortfolioLibrary({
         onPublishTargetHandled?.(),
       );
     } else {
-      void publishBookDirect(target).finally(() =>
-        onPublishTargetHandled?.(),
-      );
+      void publishBookDirect(target).finally(() => onPublishTargetHandled?.());
     }
-  }, [publishTarget, loading, db, uid, pages, profileLine, onPublishTargetHandled]);
+  }, [
+    publishTarget,
+    loading,
+    db,
+    uid,
+    pages,
+    profileLine,
+    onPublishTargetHandled,
+  ]);
 
   function extraActions(p: SavedPortfolio) {
     const page = pages.find((x) => x.id === p.id);
@@ -1148,10 +1262,7 @@ export function PortfolioLibrary({
             const page = pages.find((x) => x.id === p.id);
             const excerpts = excerptFor(p);
             return (
-              <View
-                style={cinemaCell}
-                key={p.id}
-              >
+              <View style={cinemaCell} key={p.id}>
                 {page && publishedId === p.id && (
                   <Text
                     accessibilityRole="alert"
@@ -1170,10 +1281,17 @@ export function PortfolioLibrary({
                   title={p.title}
                   description={page?.description || excerpts}
                   theme={p.settings.theme}
-                  image={
+                  favorite={favoriteAction(p.id)}
+                  years={moments
+                    .filter((m) => p.settings.ids.includes(m.id))
+                    .map((m) => m.event_date || "")}
+                  images={
                     p.settings.photos
-                      ? p.settings.ids.map((id) => covers[id]).find(Boolean)
-                      : undefined
+                      ? p.settings.ids
+                          .map((id) => covers[id])
+                          .filter(Boolean)
+                          .slice(0, 3)
+                      : []
                   }
                   meta={[
                     p.settings.ids.length + " " + l("anı", "entries"),
@@ -1184,12 +1302,7 @@ export function PortfolioLibrary({
                   ].join(" · ")}
                   onOpen={() => open(p, undefined, !!page)}
                 />
-                {!!uid && (
-                  <View style={footer}>
-                    {page ? reactions(page) : null}
-                    {favoriteAction(p.id)}
-                  </View>
-                )}
+                {!!uid && page && <View style={footer}>{reactions(page)}</View>}
                 {db && page && removing === p.id && (
                   <View style={s.stack}>
                     <Text style={s.body}>
@@ -1607,7 +1720,8 @@ export function PortfolioLibrary({
                 title={p.title}
                 description={p.description}
                 theme={p.theme ?? 0}
-                image={p.thumbnail ? jpeg(p.thumbnail) : undefined}
+                images={p.thumbnail ? [jpeg(p.thumbnail)] : []}
+                favorite={favoriteAction(p.id)}
                 meta={[
                   mine.some((book) => book.id === p.id)
                     ? l("Portfolyom", "My portfolio")
@@ -1628,7 +1742,6 @@ export function PortfolioLibrary({
               />
               <PublicActions compact db={db} uid={uid} id={p.id} tr={tr}>
                 {reactions(p)}
-                {favoriteAction(p.id)}
               </PublicActions>
             </View>
           ))}

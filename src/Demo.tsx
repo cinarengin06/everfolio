@@ -325,7 +325,8 @@ export function DemoBooks({
                   ? (tr ? "Öğrenci: " : "Student: ") + book.author + "\n\n"
                   : "") + book.description
               }
-              image={book.rows[0].photo}
+              images={book.rows.slice(0, 3).map((row) => row.photo)}
+              years={book.rows.map((row) => row.event_date)}
               onOpen={() => open(book)}
             />
             {shared && (
