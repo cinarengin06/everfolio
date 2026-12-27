@@ -3,6 +3,13 @@ export const translations: Record<
   string,
   readonly [string, string, string, string, string]
 > = {
+  "create your first portfolio": [
+    "Erstelle dein erstes Portfolio",
+    "Crea il tuo primo portfolio",
+    "Crea tu primer portafolio",
+    "أنشئ ملف إنجازاتك الأول",
+    "Создай своё первое портфолио",
+  ],
   "write manually": ["Selbst schreiben", "Scrivi a mano", "Escribir a mano", "اكتب يدويًا", "Ввести вручную"],
   "choose document": ["Dokument wählen", "Scegli documento", "Elegir documento", "اختر مستندًا", "Выбрать документ"],
   "photo or video": ["Foto oder Video", "Foto o video", "Foto o vídeo", "صورة أو فيديو", "Фото или видео"],

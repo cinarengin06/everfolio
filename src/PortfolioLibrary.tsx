@@ -1889,6 +1889,16 @@ export function PortfolioLibrary({
                   )
                 : l("Henüz portfolyo yok.", "No portfolios yet.")}
             </Text>
+            {create && section === "mine" && (
+              <View style={{ alignSelf: "center", marginVertical: 10 }}>
+                <Button
+                  primary
+                  icon={Plus}
+                  text={l("İlk portfolyonu oluştur", "Create your first portfolio")}
+                  press={create}
+                />
+              </View>
+            )}
           </View>
         )}
     </View>
