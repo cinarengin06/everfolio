@@ -153,7 +153,7 @@ export function PortfolioCard({
               >
                 {photo != null ? (
                   <ThumbnailImage
-                    source={typeof photo === "number" ? photo : { uri: photo }}
+                    source={typeof photo === "string" ? { uri: photo } : photo}
                     resizeMode="cover"
                     style={{ width: "100%", height: "100%" }}
                   />

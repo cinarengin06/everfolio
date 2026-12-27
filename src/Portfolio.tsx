@@ -1754,10 +1754,10 @@ export function Portfolio({
                     style={[s.row, { minHeight: 40 }]}
                   >
                     <Text
-                      numberOfLines={1}
+                      numberOfLines={2}
                       adjustsFontSizeToFit
                       minimumFontScale={0.72}
-                      style={[s.title, { flexShrink: 1, fontSize: 32 }]}
+                      style={[s.title, { flexShrink: 1, fontSize: Platform.OS === "web" ? 25 : 32 }]}
                     >
                       {tr
                         ? possessive(firstName) + " Yolculuğuna Hoş Geldin!"

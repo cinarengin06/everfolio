@@ -37,7 +37,7 @@ export function CinemaImage({
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       {image != null && (
         <Picture
-          source={typeof image === "number" ? image : { uri: image }}
+          source={typeof image === "string" ? { uri: image } : image}
           resizeMode="cover"
           style={{ width: "100%", height: "100%" }}
         />
