@@ -1,7 +1,6 @@
 import { Cinema, cinemaGrid, cinemaCell } from "./Cinema";
 import { currentLanguage, localize as l } from "./languages";
 import ThumbsUp from "lucide-react-native/icons/thumbs-up";
-import ThumbsDown from "lucide-react-native/icons/thumbs-down";
 import { useState } from "react";
 import { Image, Pressable, Text, View, TextInput } from "react-native";
 import ArrowLeft from "lucide-react-native/icons/arrow-left";
@@ -332,11 +331,8 @@ export function DemoBooks({
             {shared && (
               <View style={s.row}>
                 <ThumbsUp size={18} color={c.accent} />
-                <Text style={s.label}>{[32, 18, 24][books.indexOf(book)]}</Text>
-                <ThumbsDown size={18} color={c.sub} />
-                <Text style={s.meta}>0</Text>
-                <Text style={[s.meta, { flex: 1, textAlign: "right" }]}>
-                  {l("Örnek paylaşım", "Sample post")}
+                <Text style={s.label}>
+                  {l("Aferin", "Well done")} {[32, 18, 24][books.indexOf(book)]}
                 </Text>
               </View>
             )}

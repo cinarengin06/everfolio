@@ -39,13 +39,12 @@ import { useEdgeBack } from "./edgeBack";
 import { randomUUID } from "expo-crypto";
 import { pdfPhotos } from "./pdfPhotos";
 import ThumbsUp from "lucide-react-native/icons/thumbs-up";
-import ThumbsDown from "lucide-react-native/icons/thumbs-down";
 import Pencil from "lucide-react-native/icons/pencil";
 import EyeOff from "lucide-react-native/icons/eye-off";
 import Medal from "lucide-react-native/icons/medal";
 import Orbit from "lucide-react-native/icons/orbit";
 import Album from "lucide-react-native/icons/book-open";
-import { tones, Button, Field, useDesign, Loading, Sheet } from "./design";
+import { Button, Field, useDesign, Loading, Sheet } from "./design";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AlbumArt } from "./AlbumArt";
 import { StoryPhoto } from "./Media";
@@ -78,6 +77,7 @@ export function PortfolioCard({
   onHold,
   onOpen,
   favorite,
+  owned,
 }: {
   title: string;
   description: string;
@@ -88,6 +88,7 @@ export function PortfolioCard({
   onHold?: () => void;
   onOpen: () => void;
   favorite?: ReactNode;
+  owned?: boolean;
 }) {
   const { c } = useDesign();
   const { byline, text } = publicText(description);
@@ -233,6 +234,26 @@ export function PortfolioCard({
           {[period, ...details].filter(Boolean).join(" · ")}
         </Text>
       </Pressable>
+      {owned && (
+        <View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            top: 9,
+            start: 2,
+            backgroundColor: c.action,
+            paddingHorizontal: 10,
+            paddingVertical: 6,
+            borderRadius: 16,
+            borderWidth: 1,
+            borderColor: c.card,
+          }}
+        >
+          <Text style={{ fontSize: 12, fontWeight: "700", color: c.onAction }}>
+            {l("Benim", "Mine")}
+          </Text>
+        </View>
+      )}
       {favorite && (
         <View style={{ position: "absolute", top: "12%", end: 3 }}>
           {favorite}
@@ -735,37 +756,35 @@ export function PortfolioLibrary({
   }
   function reactions(p: PublishedPortfolio) {
     if (!db) return null;
-    return ([1, -1] as const).map((value) => {
-      const Icon = value === 1 ? ThumbsUp : ThumbsDown;
-      const active = votes[p.id] === value;
-      const color = tones[value === 1 ? 5 : 1][2];
-      const count = scores[p.id]?.[value === 1 ? "likes" : "dislikes"] ?? 0;
-      const label =
-        value === 1 ? l("Beğen", "Like") : l("Beğenmedim", "Dislike");
-      return (
-        <Pressable
-          key={value}
-          accessibilityRole="button"
-          accessibilityLabel={label + ", " + count}
-          accessibilityState={{ selected: active }}
-          disabled={saving || !uid}
-          style={({ pressed }) => [
-            s.row,
-            {
-              minHeight: 44,
-              paddingHorizontal: 3,
-              gap: 3,
-              borderRadius: 22,
-              backgroundColor: active || pressed ? color + "20" : "transparent",
-            },
-          ]}
-          onPress={() => void vote(p.id, value)}
-        >
-          <Icon size={19} color={color} fill={active ? color : "none"} />
-          <Text style={s.label}>{count}</Text>
-        </Pressable>
-      );
-    });
+    const active = votes[p.id] === 1;
+    const count = scores[p.id]?.likes ?? 0;
+    const label = l("Aferin", "Well done");
+    const color = active ? c.onAction : c.accent;
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ selected: active, disabled: saving || !uid }}
+        accessibilityLabel={label + ", " + count}
+        disabled={saving || !uid}
+        onPress={() => void vote(p.id, 1)}
+        style={({ pressed }) => [
+          s.row,
+          {
+            minHeight: 44,
+            paddingHorizontal: 7,
+            gap: 4,
+            borderRadius: 22,
+            backgroundColor: active ? c.action : c.soft,
+            opacity: pressed ? 0.7 : 1,
+          },
+        ]}
+      >
+        <ThumbsUp size={16} color={color} fill={active ? color : "none"} />
+        <Text style={[s.label, { fontSize: 12, color }]}>
+          {label} {count}
+        </Text>
+      </Pressable>
+    );
   }
   const tabs =
     !publicOnly && db ? (
@@ -1721,6 +1740,7 @@ export function PortfolioLibrary({
                 title={p.title}
                 description={p.description}
                 theme={p.theme ?? 0}
+                owned={mine.some((book) => book.id === p.id)}
                 images={p.thumbnail ? [jpeg(p.thumbnail)] : []}
                 favorite={favoriteAction(p.id)}
                 meta={[

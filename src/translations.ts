@@ -3,6 +3,8 @@ export const translations: Record<
   string,
   readonly [string, string, string, string, string]
 > = {
+  mine: ["Meins", "Mio", "Mío", "لي", "Моё"],
+  "well done": ["Bravo", "Bravissimo", "¡Bravo!", "أحسنت", "Молодец"],
   "as a link": ["Als Link", "Come link", "Como enlace", "كرابط", "Ссылкой"],
   "as a video": ["Als Video", "Come video", "Como vídeo", "كفيديو", "Как видео"],
   "as a pdf": ["Als PDF", "Come PDF", "Como PDF", "كملف PDF", "Как PDF"],
