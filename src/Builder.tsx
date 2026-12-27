@@ -928,7 +928,6 @@ export function Builder({
         {preview ? (
           <>
             {" "}
-            <MusicPicker theme={theme} choice={music} autoPlay compact />
             <Cinema
               title={title}
               meta={name + " · " + selected.length + " " + l("anı", "entries")}
@@ -983,6 +982,7 @@ export function Builder({
                 </View>
               ))}
             </Cinema>
+            <MusicPicker theme={theme} choice={music} autoPlay compact />
           </>
         ) : (
           details && (

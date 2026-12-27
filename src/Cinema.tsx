@@ -13,7 +13,6 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import ArrowRight from "lucide-react-native/icons/arrow-right";
 import { localize as l } from "./languages";
 import { ThumbnailImage } from "./ThumbnailImage";
-import { StoryPhoto } from "./Media";
 
 import { useDesign } from "./design";
 export const cinemaGrid = {
@@ -91,7 +90,11 @@ export function Cinema({
   const art = <CinemaImage large image={cover} />;
   if (page < 0)
     return (
-      <View
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={title + ", " + l("Anıları keşfet", "Explore memories")}
+        disabled={!pages.length}
+        onPress={() => go(0)}
         style={{
           minHeight: coverHeight,
           borderRadius: 16,
@@ -100,15 +103,7 @@ export function Cinema({
           justifyContent: "flex-end",
         }}
       >
-        {cover != null ? (
-          <View style={StyleSheet.absoluteFill}>
-            <StoryPhoto uri={cover} photos={photos} label={title}>
-              <View style={{ height: coverHeight }}>{art}</View>
-            </StoryPhoto>
-          </View>
-        ) : (
-          art
-        )}
+        {art}
         <View pointerEvents="box-none" style={{ padding: 21, gap: 13 }}>
           <Text
             style={{
@@ -139,9 +134,7 @@ export function Cinema({
             </Text>
           )}
           {!!pages.length && (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => go(0)}
+            <View
               style={{
                 backgroundColor: c.action,
                 borderRadius: 32,
@@ -163,10 +156,10 @@ export function Cinema({
                 {l("Anıları keşfet", "Explore memories")}
               </Text>
               <ArrowRight color={c.onAction} size={21} />
-            </Pressable>
+            </View>
           )}
         </View>
-      </View>
+      </Pressable>
     );
   const previous = page > 0 ? () => go(page - 1) : undefined;
   const next = page + 1 < pages.length ? () => go(page + 1) : undefined;
