@@ -335,6 +335,7 @@ export function PortfolioLibrary({
   moments,
   publishTarget,
   onPublishTargetHandled,
+  openPublishedId,
 }: {
   create?: () => void;
 
@@ -359,6 +360,7 @@ export function PortfolioLibrary({
   moments: Moment[];
   publishTarget?: SavedPortfolio;
   onPublishTargetHandled?: () => void;
+  openPublishedId?: string;
 }) {
   const { s, c } = useDesign();
   const [reading, read] = useState<PublishedPortfolio>();
@@ -612,6 +614,30 @@ export function PortfolioLibrary({
       setSaving(false);
     }
   }
+  useEffect(() => {
+    if (!db || !openPublishedId) return;
+    let active = true;
+    void db
+      .from("published_portfolios")
+      .select("*")
+      .eq("id", openPublishedId)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (error || !data) {
+          fail(true);
+          return;
+        }
+        read(data);
+      })
+      .catch(() => {
+        if (active) fail(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [db, openPublishedId]);
+
   const palette =
     portfolioPalettes[reading?.theme ?? 0] ?? portfolioPalettes[0];
   const [choices, choose] = useState<{
