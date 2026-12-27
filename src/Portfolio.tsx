@@ -140,6 +140,7 @@ type Props = {
   children?: ReactNode;
   authError?: string;
   owner?: boolean;
+  openPortfolioId?: string;
 };
 export function Portfolio({
   db,
@@ -154,6 +155,7 @@ export function Portfolio({
   account,
   authError,
   owner,
+  openPortfolioId,
 }: Props) {
   const { i18n, t } = useTranslation(),
     tr = i18n.language === "tr";
@@ -205,6 +207,11 @@ export function Portfolio({
   const [portfolioSection, setPortfolioSection] = useState<
     "mine" | "shared" | "favorites"
   >("mine");
+  useEffect(() => {
+    if (!openPortfolioId) return;
+    setPage(3);
+    setPortfolioSection("shared");
+  }, [openPortfolioId]);
   const [portfolioPreview, setPortfolioPreview] = useState(false);
   const { s, c } = useDesign();
   const builderRef = useRef(builder);
@@ -2011,6 +2018,7 @@ export function Portfolio({
                         : undefined
                     }
 
+                    openPublishedId={openPortfolioId}
                     studentName={current.display_name}
                     studentGrade={
                       current.grade ? displayGrade(current.grade, tr) : ""
