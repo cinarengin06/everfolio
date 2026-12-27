@@ -290,7 +290,7 @@ export function DemoBooks({
           ["nature", "garden", "robot"],
         ),
       ];
-  const matches = books.filter(
+  const matches = (shared ? [books[2], ...books.slice(0, 2)] : books).filter(
     (x) =>
       !shared ||
       (x.title + " " + x.author)
@@ -321,7 +321,7 @@ export function DemoBooks({
               owned={shared && book === books[2]}
               title={book.title}
               theme={books.indexOf(book) % 3}
-              meta={book.rows.length + l(" anı", " memories")}
+              meta={shared ? l("Herkese açık", "Public") : book.rows.length + l(" anı", " memories")}
               description={
                 (shared
                   ? (tr ? "Öğrenci: " : "Student: ") + book.author + "\n\n"

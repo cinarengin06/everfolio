@@ -1791,9 +1791,7 @@ export function PortfolioLibrary({
                 owned={mine.some((book) => book.id === p.id)}
                 images={p.thumbnail ? [jpeg(p.thumbnail)] : []}
                 meta={[
-                  mine.some((book) => book.id === p.id)
-                    ? l("Portfolyom", "My portfolio")
-                    : l("Herkese açık", "Public"),
+                  l("Herkese açık", "Public"),
                   new Date(p.published_at).toLocaleDateString(
                     dateLocale("en-US"),
                   ),
