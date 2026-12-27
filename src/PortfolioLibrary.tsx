@@ -1349,41 +1349,39 @@ export function PortfolioLibrary({
             return (
               <PublicCard
                 key={p.id}
-                plain={!viewingFavorites}
                 actions={
-                  page && db ? (
-                    <PublicActions compact db={db} uid={uid} id={p.id} tr={tr}>
-                      {reactions(page, true)}
-                      {favoriteAction(p.id, true)}
-                    </PublicActions>
-                  ) : (
-                    <View
-                      style={[
-                        s.row,
-                        {
-                          borderTopWidth: 1,
-                          borderTopColor: c.line,
-                          justifyContent: "flex-end",
-                          gap: 0,
-                        },
-                      ]}
+                  <View
+                    style={[
+                      s.row,
+                      {
+                        borderTopWidth: 1,
+                        borderTopColor: c.line,
+                        justifyContent: "flex-end",
+                        gap: 2,
+                      },
+                    ]}
+                  >
+                    {favoriteAction(p.id, true)}
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={l("Paylaş", "Share")}
+                      onPress={() => {
+                        if (page) {
+                          void sharePublished(p.id).catch(() => fail(true));
+                        } else {
+                          open(p, "export");
+                        }
+                      }}
+                      style={{
+                        width: 36,
+                        height: 44,
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
                     >
-                      {favoriteAction(p.id, true)}
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel={l("Paylaş", "Share")}
-                        onPress={() => open(p, "export")}
-                        style={{
-                          width: 36,
-                          height: 44,
-                          alignItems: "center",
-                          justifyContent: "center",
-                        }}
-                      >
-                        <Share size={21} color={c.ink} />
-                      </Pressable>
-                    </View>
-                  )
+                      <Share size={21} color={c.ink} />
+                    </Pressable>
+                  </View>
                 }
               >
                 {page && publishedId === p.id && (
@@ -1414,7 +1412,6 @@ export function PortfolioLibrary({
                   }
                   theme={p.settings.theme}
                   owned={viewingFavorites}
-                  favorite={viewingFavorites ? null : favoriteAction(p.id)}
                   years={moments
                     .filter((m) => p.settings.ids.includes(m.id))
                     .map((m) => m.event_date || "")}
