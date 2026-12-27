@@ -211,7 +211,7 @@ export type Database = {
         Args: { aid: string; object_key: string };
         Returns: string;
       };
-      issue_family_code: { Args: { fid: string }; Returns: string };
+      issue_family_code: { Args: { fid: string; access_role?: string }; Returns: string };
       invite_adult: {
         Args: {
           fid: string;

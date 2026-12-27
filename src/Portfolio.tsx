@@ -1694,9 +1694,7 @@ export function Portfolio({
                       cover={photos[item.id]}
                       reportError={setShareProblem}
                     />
-                    {writable &&
-                      (owner ||
-                        ("created_by" in item && uid === item.created_by)) && (
+                    {writable && (
                         <EntryAction
                           icon={Trash2}
                           danger
@@ -2612,9 +2610,7 @@ export function Portfolio({
             <>
               <Text style={s.heading}>{held.title}</Text>
               <EntryActions>
-                {writable &&
-                  (owner ||
-                    ("created_by" in held && held.created_by === uid)) && (
+                {writable && (
                     <EntryAction
                       icon={Trash2}
                       danger

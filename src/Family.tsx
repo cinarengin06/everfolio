@@ -45,6 +45,7 @@ export function Family({
     [error, fail] = useState(false);
 
   const [token, give] = useState("");
+  const [accessRole, setAccessRole] = useState<"viewer" | "editor">("viewer");
   const [confirm, ask] = useState("");
   const [asOf, stamp] = useState(0);
   const group = selected ? groups.find((g) => g.id === selected) : groups[0];
@@ -287,6 +288,11 @@ export function Family({
                     "Single use · Valid for 10 minutes · Up to 2 people",
                   )}
                 </Text>
+                {!(token && slots.some((x) => !x.used_at) && expires > asOf) && slots.length < 2 && <>
+                  <Text style={s.label}>{l("Erişim izni", "Access level")}</Text>
+                  {button(l("Sadece içerikleri görür", "Can view content"), () => setAccessRole("viewer"), accessRole === "viewer")}
+                  {button(l("İçerikleri görür, ekler ve silebilir", "Can view, add and delete content"), () => setAccessRole("editor"), accessRole === "editor")}
+                </>}
                 {token && slots.some((x) => !x.used_at) && expires > asOf ? (
                   <Text selectable style={s.title}>
                     {token}
@@ -296,7 +302,7 @@ export function Family({
                   <View key={invite.id} style={s.stack}>
                     <Text style={s.label}>
                       {i + 1}.{" "}
-                      {invite.used_at
+                      {invite.role === "editor" ? l("Düzenleyebilir", "Can edit") : l("Sadece görüntüler", "View only")} · {invite.used_at
                         ? l("Erişim açık", "Active access")
                         : l("Katılım bekleniyor", "Pending")}
                     </Text>
@@ -328,7 +334,7 @@ export function Family({
                     () =>
                       void run(async () => {
                         const { data } = await db
-                          .rpc("issue_family_code", { fid: id })
+                          .rpc("issue_family_code", { fid: id, access_role: accessRole })
                           .throwOnError();
                         setExpires(Date.now() + 600000);
                         return data;
