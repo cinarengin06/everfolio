@@ -17,6 +17,13 @@
     "plugins": [
       "./scripts/withMetro.cjs",
       "expo-router",
+      [
+        "expo-notifications",
+        {
+          "defaultChannel": "likes",
+          "color": "#D6B47C"
+        }
+      ],
       "expo-secure-store",
       [
         "expo-image-picker",
