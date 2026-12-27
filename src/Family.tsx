@@ -1,6 +1,4 @@
 import { localize as l } from "./languages";
-import { ProfileGroup, ProfileSection } from "./ProfileMenu";
-import Users from "lucide-react-native/icons/users";
 
 import { Account } from "./Account";
 import { useDesign, Button, Loading } from "./design";
@@ -256,13 +254,7 @@ export function Family({
         />
       )}
       {(owner || groups.length > 1) && (
-        <ProfileGroup>
-          <ProfileSection
-            tone={2}
-            icon={Users}
-            label={l("Aile Yönetimi", "Family Management")}
-            value={group?.name}
-          >
+        <>
             {groups.length > 1 && (
               <View style={s.wrap}>
                 {groups.map((g) =>
@@ -343,8 +335,7 @@ export function Family({
                 )}
               </View>
             )}
-          </ProfileSection>
-        </ProfileGroup>
+        </>
       )}
       {error && (
         <View style={s.stack}>

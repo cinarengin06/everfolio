@@ -9,7 +9,8 @@ import { demoStories } from "./demoStories";
 import { PortfolioTabs, PortfolioLibrary } from "./PortfolioLibrary";
 
 import { PhotoViewer } from "./PhotoViewer";
-import { ProfileGroup, ProfileRow } from "./ProfileMenu";
+import Users from "lucide-react-native/icons/users";
+import { ProfileGroup, ProfileRow, ProfileSection } from "./ProfileMenu";
 import { LegalLinks } from "./Account";
 import LogOut from "lucide-react-native/icons/log-out";
 
@@ -918,20 +919,6 @@ export function Portfolio({
                     )}
                   </Text>
                 )}
-                {children}
-                {writable && (
-                  <ProfileGroup>
-                    <ProfileRow
-                      tone={1}
-                      icon={UserPlus}
-                      label={l("Çocuk ekle", "Add child")}
-                      press={() => {
-                        setProfile("new");
-                        top();
-                      }}
-                    />
-                  </ProfileGroup>
-                )}
                 {(!!students.length || writable) && (
                   <ProfileGroup>
                     {[...students]
@@ -1093,6 +1080,24 @@ export function Portfolio({
                       })}
                   </ProfileGroup>
                 )}
+                <ProfileGroup>
+                  <ProfileSection icon={Users} tone={2} label={l("Aile Yönetimi", "Family Management")}>
+                    {children}
+                {writable && (
+                  <>
+                    <ProfileRow
+                      tone={1}
+                      icon={UserPlus}
+                      label={l("Çocuk ekle", "Add child")}
+                      press={() => {
+                        setProfile("new");
+                        top();
+                      }}
+                    />
+                  </>
+                )}
+                  </ProfileSection>
+                </ProfileGroup>
                 {current && (
                   <ProfileGroup>
                     {collection("profile")}
