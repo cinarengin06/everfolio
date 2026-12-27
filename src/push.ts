@@ -36,7 +36,7 @@ export async function registerAndroidPushToken(
       platform: "android",
       updated_at: new Date().toISOString(),
     },
-    { onConflict: "expo_push_token" },
+    { onConflict: "user_id,expo_push_token" },
   );
   if (error) throw error;
   return result.data;
