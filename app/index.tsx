@@ -7,6 +7,9 @@ import { Welcome, useWelcome } from "../src/Welcome";
 import { finishLaunch, useLaunchReady } from "../src/launch";
 import { useDesign, tokens, Journey, Loading } from "../src/design";
 import * as Linking from "expo-linking";
+import * as Notifications from "expo-notifications";
+import { useRouter, useLocalSearchParams } from "expo-router";
+import { registerAndroidPushToken } from "../src/push";
 import { Family } from "../src/Family";
 import "../src/i18n";
 import { useTranslation } from "react-i18next";
@@ -30,9 +33,20 @@ import { DemoEntry } from "../src/Demo";
 
 import { authenticate, logout, signInError } from "../src/auth";
 
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowBanner: true,
+    shouldShowList: true,
+    shouldPlaySound: true,
+    shouldSetBadge: false,
+  }),
+});
+
 const web = Platform.OS === "web";
 const teal = tokens.navy;
 export default function Home() {
+  const router = useRouter();
+  const params = useLocalSearchParams<{ openPortfolioId?: string }>();
   const { s: ds, c } = useDesign();
   const s = {
     ...shared,
@@ -50,6 +64,7 @@ export default function Home() {
   const compact = height < 735 || width < 360 || fontScale > 1.15;
   const [guest, isGuest] = useState(false);
   const [uid, setUid] = useState("");
+  const [notificationPortfolioId, setNotificationPortfolioId] = useState("");
   const [signed, setSigned] = useState<boolean | null>(client ? null : false);
   const [familyMode, family] = useState(false);
   const [pin, setPin] = useState("");
@@ -64,6 +79,35 @@ export default function Home() {
       typeof window !== "undefined" &&
       new URLSearchParams(window.location.search).get("demo") === "1",
   );
+
+  useEffect(() => {
+    const openFromNotification = (response: Notifications.NotificationResponse | null) => {
+      const portfolioId = response?.notification.request.content.data?.portfolioId;
+      if (typeof portfolioId === "string" && portfolioId) {
+        router.push({ pathname: "/", params: { openPortfolioId: portfolioId } });
+      }
+    };
+    const subscription = Notifications.addNotificationResponseReceivedListener(
+      openFromNotification,
+    );
+    void Notifications.getLastNotificationResponseAsync().then(openFromNotification);
+    return () => subscription.remove();
+  }, [router]);
+
+  useEffect(() => {
+    const portfolioId = params.openPortfolioId;
+    if (signed && typeof portfolioId === "string" && portfolioId) {
+      setNotificationPortfolioId(portfolioId);
+      router.setParams({ openPortfolioId: undefined });
+    }
+  }, [params.openPortfolioId, signed, router]);
+
+  useEffect(() => {
+    if (Platform.OS !== "android" || !client || !uid || !signed || guest) return;
+    void registerAndroidPushToken(client, uid).catch((error) => {
+      console.warn("Unable to register Android push token", error);
+    });
+  }, [uid, signed, guest]);
 
   const [expired, setExpired] = useState(
     () =>
@@ -178,6 +222,7 @@ export default function Home() {
         uid={uid}
         exit={submit}
         authError={error}
+        openPortfolioId={notificationPortfolioId}
       />
     );
   if (demo && signed === false) {
