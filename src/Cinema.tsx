@@ -11,7 +11,6 @@ import {
 } from "react-native";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import ArrowRight from "lucide-react-native/icons/arrow-right";
-import ArrowLeft from "lucide-react-native/icons/arrow-left";
 import { localize as l } from "./languages";
 import { ThumbnailImage } from "./ThumbnailImage";
 import { StoryPhoto } from "./Media";
@@ -79,7 +78,6 @@ export function Cinema({
   firstPageGallery?: boolean;
 }) {
   const { c } = useDesign();
-  const accent = c.accent;
   const [index, set] = useState(-1);
   const { height } = useWindowDimensions();
   const pages = Children.toArray(children);
@@ -186,37 +184,6 @@ export function Cinema({
       else previous?.();
     },
   });
-  const controls = (
-    <View
-      style={{
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "space-between",
-      }}
-    >
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={l("Önceki", "Previous")}
-        style={[styles.arrow, { backgroundColor: c.soft }]}
-        onPress={() => go(page - 1)}
-      >
-        <ArrowLeft color={accent} size={21} />
-      </Pressable>
-      <Text style={{ fontWeight: "700", color: c.ink, letterSpacing: 1 }}>
-        {page + 1} / {pages.length}
-      </Text>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={
-          page + 1 === pages.length ? l("Kapak", "Cover") : l("Sonraki", "Next")
-        }
-        style={[styles.arrow, { backgroundColor: c.soft }]}
-        onPress={() => go(page + 1 === pages.length ? -1 : page + 1)}
-      >
-        <ArrowRight color={accent} size={21} />
-      </Pressable>
-    </View>
-  );
   return (
     <View style={{ gap: 16 }}>
       <Pressable accessibilityRole="button" onPress={() => go(-1)}>
@@ -246,16 +213,6 @@ export function Cinema({
           {pages[page]}
         </View>
       </StoryNavigation.Provider>
-      {controls}
     </View>
   );
 }
-const styles = StyleSheet.create({
-  arrow: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-});
