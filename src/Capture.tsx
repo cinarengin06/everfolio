@@ -318,6 +318,8 @@ export function Capture({
     };
   }, [db, initialId]);
   const [saved, lock] = useState<Moment>();
+  const [formStarted, startForm] = useState(false);
+  const [focusTitle, requestTitleFocus] = useState(false);
   const titleInput = useRef<React.ComponentRef<typeof TextInput>>(null);
   const pendingInsert = useRef<string | undefined>(undefined);
   const saving = useRef(false);
@@ -417,6 +419,8 @@ export function Capture({
               <Text style={s.meta}>{label}</Text>
               <TextInput
                 ref={k === "title" ? titleInput : undefined}
+                autoFocus={k === "title" && focusTitle}
+                onFocus={k === "title" ? () => requestTitleFocus(false) : undefined}
                 accessibilityLabel={label}
                 editable={!busy}
                 placeholder={
@@ -605,6 +609,7 @@ export function Capture({
       )
         throw Error();
       attach(next);
+      if (next.length) startForm(true);
       if (
         source === "camera" &&
         media &&
@@ -1153,6 +1158,7 @@ export function Capture({
       </View>
     );
   }
+  const showForm = !!initial || formStarted || !!analysis || files.length > 0;
   const previews = [
     ...photos.flatMap((photo) =>
       photo.url && !files.some((file) => file.replaces === photo.id)
@@ -1237,7 +1243,13 @@ export function Capture({
               [Images, l("Fotoğraf veya video", "Photo or video"), "#FFE1D8", "#A43E26", () => void pick("gallery")],
               [FolderOpen, l("Belge seç", "Choose document"), "#DDEBFF", "#305D96", () => void pick("files")],
               [Camera, l("Kamera", "Camera"), "#D7F2E6", "#186849", () => void pick("camera")],
-              [Pencil, l("Elle yaz", "Write manually"), "#EEE4FF", "#7041A2", () => titleInput.current?.focus()],
+              [Pencil, l("Elle yaz", "Write manually"), "#EEE4FF", "#7041A2", () => {
+                if (titleInput.current) titleInput.current.focus();
+                else {
+                  requestTitleFocus(true);
+                  startForm(true);
+                }
+              }],
             ] as const).map(([Icon, label, backgroundColor, color, action]) => (
               <Pressable
                 key={label}
@@ -1489,7 +1501,7 @@ export function Capture({
           {error}
         </Text>
       )}
-      {!busy && !saved && (
+      {showForm && !busy && !saved && (
         <>
           {analysis?.partial && (
             <Text style={s.meta}>
@@ -1624,7 +1636,7 @@ export function Capture({
           )}
         </>
       )}
-      {!busy && (
+      {!busy && (showForm || !!saved) && (
         <Button
           primary
           text={
