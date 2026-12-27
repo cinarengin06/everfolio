@@ -179,7 +179,12 @@ export default function Home() {
     setExpired(false);
     setError("");
     try {
-      if (signed) await logout(client.auth);
+      if (signed) {
+        if (uid) {
+          await client.from("push_devices").delete().eq("user_id", uid);
+        }
+        await logout(client.auth);
+      }
       else if (familyMode) {
         const { data, error } = await client.functions.invoke("family-login", {
           body: { pin },
