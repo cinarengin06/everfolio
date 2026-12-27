@@ -109,6 +109,28 @@ export type Database = {
         never,
         { seen: boolean }
       >;
+      push_devices: Table<
+        {
+          id: string;
+          user_id: string;
+          expo_push_token: string;
+          platform: string;
+          created_at: string;
+          updated_at: string;
+        },
+        {
+          user_id: string;
+          expo_push_token: string;
+          platform: string;
+          updated_at?: string;
+        },
+        Partial<{
+          user_id: string;
+          expo_push_token: string;
+          platform: string;
+          updated_at: string;
+        }>
+      >;
       portfolios: Table<
         SavedPortfolio,
         Pick<SavedPortfolio, "student_id" | "title" | "settings">,
