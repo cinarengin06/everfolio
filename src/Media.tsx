@@ -1,3 +1,4 @@
+import { PhotoNavigation } from "./StoryNavigation";
 import { ThumbnailImage } from "./ThumbnailImage";
 import { localize as l } from "./languages";
 import { PhotoViewer } from "./PhotoViewer";
@@ -31,6 +32,7 @@ export function StoryPhoto({
   useTranslation();
   return (
     <>
+      <PhotoNavigation>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={l("Tam ekran aç: ", "Open full screen: ") + label}
@@ -38,6 +40,7 @@ export function StoryPhoto({
       >
         {children ?? <PostImage uri={uri} label={label} />}
       </Pressable>
+      </PhotoNavigation>
       {open && (
         <PhotoViewer
           photos={photos}

@@ -1787,6 +1787,7 @@ export function PortfolioLibrary({
               )}
               <Cinema
                 title={reading.title}
+                firstPageGallery={slides.length > 1}
                 background={palette.ink}
                 photos={slides}
                 top={() => reader.current?.scrollTo({ y: 0, animated: false })}

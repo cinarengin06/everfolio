@@ -1,5 +1,7 @@
+import { StoryNavigation } from "./StoryNavigation";
 import { Children, useId, useState, type ReactNode } from "react";
 import {
+  PanResponder,
   Image,
   Pressable,
   StyleSheet,
@@ -65,6 +67,7 @@ export function Cinema({
   children,
   top,
   background,
+  firstPageGallery = false,
 }: {
   title: string;
   meta: string;
@@ -73,6 +76,7 @@ export function Cinema({
   children: ReactNode;
   top?: () => void;
   background?: string;
+  firstPageGallery?: boolean;
 }) {
   const { c } = useDesign();
   const accent = c.accent;
@@ -166,6 +170,22 @@ export function Cinema({
         </View>
       </View>
     );
+  const previous = page > 0 ? () => go(page - 1) : undefined;
+  const next = page + 1 < pages.length ? () => go(page + 1) : undefined;
+  const swipe = PanResponder.create({
+    onMoveShouldSetPanResponderCapture: (_, g) =>
+      !(firstPageGallery && page === 0) &&
+      g.numberActiveTouches === 1 &&
+      g.x0 > 24 &&
+      Math.abs(g.dx) > 12 &&
+      Math.abs(g.dx) > Math.abs(g.dy) * 1.7 &&
+      (g.dx < 0 ? !!next : !!previous),
+    onPanResponderRelease: (_, g) => {
+      if (Math.abs(g.dx) < 35 || Math.abs(g.dx) < Math.abs(g.dy) * 1.4) return;
+      if (g.dx < 0) next?.();
+      else previous?.();
+    },
+  });
   const controls = (
     <View
       style={{
@@ -221,7 +241,11 @@ export function Cinema({
           }}
         />
       </View>
-      {pages[page]}
+      <StoryNavigation.Provider value={{ previous, next }}>
+        <View key={page} {...swipe.panHandlers}>
+          {pages[page]}
+        </View>
+      </StoryNavigation.Provider>
       {controls}
     </View>
   );
