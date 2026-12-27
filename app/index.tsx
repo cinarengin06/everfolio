@@ -85,6 +85,7 @@ export default function Home() {
       const portfolioId = response?.notification.request.content.data?.portfolioId;
       if (typeof portfolioId === "string" && portfolioId) {
         router.push({ pathname: "/", params: { openPortfolioId: portfolioId } });
+        void Notifications.clearLastNotificationResponseAsync();
       }
     };
     const subscription = Notifications.addNotificationResponseReceivedListener(
