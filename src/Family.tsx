@@ -24,12 +24,14 @@ export function Family({
   uid,
   exit,
   authError,
+  openPortfolioId,
 }: {
   guest?: boolean;
   db: SupabaseClient<Database>;
   uid: string;
   exit: () => void;
   authError: string;
+  openPortfolioId?: string;
 }) {
   const { c, s } = useDesign();
 
@@ -238,6 +240,7 @@ export function Family({
         />
       }
       authError={authError}
+      openPortfolioId={openPortfolioId}
     >
       {guest && !group && !busy && (
         <Text style={s.body}>
