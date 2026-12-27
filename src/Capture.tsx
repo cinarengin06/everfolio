@@ -318,6 +318,7 @@ export function Capture({
     };
   }, [db, initialId]);
   const [saved, lock] = useState<Moment>();
+  const titleInput = useRef<React.ComponentRef<typeof TextInput>>(null);
   const pendingInsert = useRef<string | undefined>(undefined);
   const saving = useRef(false);
   const [busy, wait] = useState("");
@@ -415,6 +416,7 @@ export function Capture({
             <View style={{ flex: 1 }}>
               <Text style={s.meta}>{label}</Text>
               <TextInput
+                ref={k === "title" ? titleInput : undefined}
                 accessibilityLabel={label}
                 editable={!busy}
                 placeholder={
@@ -1219,41 +1221,42 @@ export function Capture({
         </Text>
       </View>
       {!saved && !busy && (initial || !files.length) && (
-        <View style={{ gap: 14 }}>
+        <View style={{ gap: 12 }}>
           {!initial && (
-            <View style={{ alignItems: "center", gap: 6, paddingVertical: 8 }}>
-              <Text style={[s.heading, { textAlign: "center", fontSize: 25 }]}>
-                {l("Anılarını paylaşmaya hazır mısın?", "Ready to share a memory?")}
+            <View style={{ gap: 6, paddingHorizontal: 6 }}>
+              <Text style={[s.heading, { textAlign: "center", fontSize: 21 }]}>
+                {l("Anılarını ekleyerek portfolyonu hazırla!", "Add memories to build your portfolio!")}
               </Text>
-              <Text style={[s.body, { textAlign: "center", fontSize: 15 }]}>
-                {l(
-                  "Çocuğunun güzel anlarını kolayca kaydet.",
-                  "Save your child’s special moments with ease.",
-                )}
+              <Text style={[s.meta, { textAlign: "center", lineHeight: 20 }]}>
+                {l("Kaydettiğin anıları Portfolyolarım’da bir araya getirebilirsin.", "Bring your saved memories together in My Portfolios.")}
               </Text>
             </View>
           )}
-          <Button
-            primary
-            icon={Images}
-            text={l("Fotoğraf Ekle", "Add photos")}
-            press={() => void pick("gallery")}
-          />
-          <View style={s.row}>
-            <View style={{ flex: 1 }}>
-              <Button
-                icon={FolderOpen}
-                text={l("Belge Seç", "Choose document")}
-                press={() => void pick("files")}
-              />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Button
-                icon={Camera}
-                text={l("Kamera", "Camera")}
-                press={() => void pick("camera")}
-              />
-            </View>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 9 }}>
+            {([
+              [Images, l("Fotoğraf veya video", "Photo or video"), "#FFE1D8", "#A43E26", () => void pick("gallery")],
+              [FolderOpen, l("Belge seç", "Choose document"), "#DDEBFF", "#305D96", () => void pick("files")],
+              [Camera, l("Kamera", "Camera"), "#D7F2E6", "#186849", () => void pick("camera")],
+              [Pencil, l("Elle yaz", "Write manually"), "#EEE4FF", "#7041A2", () => titleInput.current?.focus()],
+            ] as const).map(([Icon, label, backgroundColor, color, action]) => (
+              <Pressable
+                key={label}
+                accessibilityRole="button"
+                onPress={action}
+                style={({ pressed }) => ({
+                  flexBasis: "46%", flexGrow: 1, flexDirection: "row",
+                  alignItems: "center", gap: 8, minHeight: 62, padding: 9,
+                  backgroundColor: c.card, borderRadius: 16,
+                  borderColor: c.line, borderWidth: 1, opacity: pressed ? 0.65 : 1,
+                })}
+              >
+                <View style={{ backgroundColor, width: 34, height: 34, borderRadius: 12,
+                  alignItems: "center", justifyContent: "center" }}>
+                  <Icon size={19} color={color} />
+                </View>
+                <Text style={[s.label, { flex: 1, fontSize: 14 }]}>{label}</Text>
+              </Pressable>
+            ))}
           </View>
           {!db && (
             <Text style={s.meta}>
@@ -1548,6 +1551,7 @@ export function Capture({
             ))}
           </View>
           {field("title", l("Başlık", "Title"))}
+          {field("description", l("Açıklama", "Description"))}
           <MemoryDate
             value={v("date")}
             tr={tr}
@@ -1559,7 +1563,6 @@ export function Capture({
             value={v("grade")}
             change={(grade) => set((old) => ({ ...old, grade }))}
           />
-          {field("description", l("Açıklama", "Description"))}
           <Button
             text={
               options

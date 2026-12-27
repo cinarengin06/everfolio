@@ -3,6 +3,11 @@ export const translations: Record<
   string,
   readonly [string, string, string, string, string]
 > = {
+  "write manually": ["Selbst schreiben", "Scrivi a mano", "Escribir a mano", "اكتب يدويًا", "Ввести вручную"],
+  "choose document": ["Dokument wählen", "Scegli documento", "Elegir documento", "اختر مستندًا", "Выбрать документ"],
+  "photo or video": ["Foto oder Video", "Foto o video", "Foto o vídeo", "صورة أو فيديو", "Фото или видео"],
+  "bring your saved memories together in my portfolios.": ["Unter „Meine Portfolios“ kannst du deine Erinnerungen zusammenstellen.", "Riunisci i ricordi salvati in «I miei portfolio».", "Reúne tus recuerdos guardados en «Mis portafolios».", "اجمع ذكرياتك المحفوظة في «ملفاتي».", "Объединяй сохранённые воспоминания в разделе «Мои портфолио»."],
+  "add memories to build your portfolio!": ["Erstelle dein Portfolio mit deinen Erinnerungen!", "Aggiungi ricordi per creare il tuo portfolio!", "¡Añade recuerdos para crear tu portafolio!", "أضف ذكرياتك لإنشاء ملف إنجازاتك!", "Добавляй воспоминания и создавай портфолио!"],
   "explore memories": ["Erinnerungen entdecken","Esplora i ricordi","Explorar recuerdos","استكشف الذكريات","Открыть воспоминания"],
   "separate with commas": [
     "Durch Kommas trennen",
