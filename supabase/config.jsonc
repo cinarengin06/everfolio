@@ -500,4 +500,10 @@
       // "format_options": "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":180,\"commaStyle\":\"trailing\"}",
     }
   }
+,
+  "functions": {
+    "push-portfolio-like": {
+      "verify_jwt": false
+    }
+  }
 }
