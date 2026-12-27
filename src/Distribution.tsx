@@ -143,6 +143,7 @@ export function PublicActions({
 }
 type MenuProps = {
   linkOnly?: boolean;
+  linkButton?: boolean;
   videos: Record<string, string[]>;
   tr: boolean;
 } & (
@@ -376,27 +377,39 @@ export function BookMenu(props: MenuProps) {
   };
   return (
     <>
-      <EntryAction
-        icon={memory ? ShareIcon : props.linkOnly ? Link : More}
-        tone={memory ? 5 : 2}
-        disabled={busy || (!!props.memory && props.sharing)}
-        label={
-          memory
-            ? l("Paylaş", "Share")
-            : props.linkOnly
-              ? "Link"
-              : l("Diğer", "More")
-        }
-        hint={
-          memory
-            ? l("Anıyı paylaş", "Share memory")
-            : l("Yönet ve paylaş", "Manage and share")
-        }
-        run={() => {
-          show(true);
-          void run(reload);
-        }}
-      />
+      {props.linkButton ? (
+        <Button
+          icon={Link}
+          text={l("Link olarak", "As a link")}
+          disabled={busy}
+          press={() => {
+            show(true);
+            void run(reload);
+          }}
+        />
+      ) : (
+        <EntryAction
+          icon={memory ? ShareIcon : props.linkOnly ? Link : More}
+          tone={memory ? 5 : 2}
+          disabled={busy || (!!props.memory && props.sharing)}
+          label={
+            memory
+              ? l("Paylaş", "Share")
+              : props.linkOnly
+                ? "Link"
+                : l("Diğer", "More")
+          }
+          hint={
+            memory
+              ? l("Anıyı paylaş", "Share memory")
+              : l("Yönet ve paylaş", "Manage and share")
+          }
+          run={() => {
+            show(true);
+            void run(reload);
+          }}
+        />
+      )}
       <Sheet open={open} close={close}>
         <Text style={s.heading}>{title}</Text>
         {busy && <Loading label={l("İşlem yapılıyor…", "Working…")} />}

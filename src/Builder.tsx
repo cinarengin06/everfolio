@@ -1,3 +1,4 @@
+import Share from "lucide-react-native/icons/share";
 import { Cinema, CinemaImage } from "./Cinema";
 import MonitorUp from "lucide-react-native/icons/monitor-up";
 import { ornaments } from "./palettes";
@@ -117,7 +118,7 @@ export function Builder({
     [patch, change] = useState<SavedPortfolio["settings"]["edits"]>(
       saved?.settings.edits ?? {},
     ),
-    [confirm, ask] = useState<false | "digital" | "pdf" | "choose">(
+    [confirm, ask] = useState<false | "digital" | "pdf" | "choose" | "publish">(
       saved && initialAction === "export" ? "choose" : false,
     ),
     [error, fail] = useState("");
@@ -793,6 +794,20 @@ export function Builder({
                 {chips(purposes, title, (i) => setTitle(purposes[i]))}
               </ProfileSection>
             </ProfileGroup>
+            <View style={s.wrap}>
+              <Button
+                icon={MonitorUp}
+                disabled={busy || !selected.length}
+                text={l("Dijital sunum", "Digital presentation")}
+                press={() => ask("digital")}
+              />
+              <Button
+                icon={Images}
+                disabled={busy || !selected.length}
+                text={l("GIF oluştur", "Create GIF")}
+                press={() => void outputReel()}
+              />
+            </View>
           </>
         )}
         {!preview && !details ? (
@@ -911,58 +926,64 @@ export function Builder({
           </>
         ) : null}
         {preview ? (
-          <Cinema
-            title={title}
-            meta={name + " · " + selected.length + " " + l("anı", "entries")}
-            summary={selected[0]?.description}
-            photos={photos ? slides : []}
-            background={palette.ink}
-            top={top}
-          >
-            {selected.map((r) => (
-              <View key={r.id} style={s.stack}>
-                {photos &&
-                  imagesFor(r.id).map((uri, index) => (
-                    <StoryPhoto
-                      photos={slides}
-                      key={index}
-                      uri={uri}
-                      label={r.title}
-                    />
+          <>
+            {" "}
+            <MusicPicker theme={theme} choice={music} autoPlay compact />
+            <Cinema
+              title={title}
+              meta={name + " · " + selected.length + " " + l("anı", "entries")}
+              summary={selected[0]?.description}
+              photos={photos ? slides : []}
+              background={palette.ink}
+              top={top}
+            >
+              {selected.map((r) => (
+                <View key={r.id} style={s.stack}>
+                  {photos &&
+                    imagesFor(r.id).map((uri, index) => (
+                      <StoryPhoto
+                        photos={slides}
+                        key={index}
+                        uri={uri}
+                        label={r.title}
+                      />
+                    ))}
+                  {videos[r.id]?.map((source) => (
+                    <Clip key={source} db={db} source={source} />
                   ))}
-                {videos[r.id]?.map((source) => (
-                  <Clip key={source} db={db} source={source} />
-                ))}
-                {documents[r.id]?.map((f) => (
-                  <Preview key={f.uri} {...f} name={r.title} />
-                ))}
-                <Text style={[s.meta, { color: c.accent, letterSpacing: 1.2 }]}>
-                  {displayDate(r.event_date, tr)}
-                </Text>
-                <Text style={s.title}>{r.title}</Text>
-                <Text style={s.body}>{r.description}</Text>
-                <View style={s.wrap}>
-                  {r.tags.map((tag, i) => (
-                    <Text
-                      key={i}
-                      style={[
-                        s.label,
-                        {
-                          backgroundColor: c.soft,
-                          color: c.accent,
-                          paddingHorizontal: 14,
-                          paddingVertical: 8,
-                          borderRadius: 20,
-                        },
-                      ]}
-                    >
-                      {tag}
-                    </Text>
+                  {documents[r.id]?.map((f) => (
+                    <Preview key={f.uri} {...f} name={r.title} />
                   ))}
+                  <Text
+                    style={[s.meta, { color: c.accent, letterSpacing: 1.2 }]}
+                  >
+                    {displayDate(r.event_date, tr)}
+                  </Text>
+                  <Text style={s.title}>{r.title}</Text>
+                  <Text style={s.body}>{r.description}</Text>
+                  <View style={s.wrap}>
+                    {r.tags.map((tag, i) => (
+                      <Text
+                        key={i}
+                        style={[
+                          s.label,
+                          {
+                            backgroundColor: c.soft,
+                            color: c.accent,
+                            paddingHorizontal: 14,
+                            paddingVertical: 8,
+                            borderRadius: 20,
+                          },
+                        ]}
+                      >
+                        {tag}
+                      </Text>
+                    ))}
+                  </View>
                 </View>
-              </View>
-            ))}
-          </Cinema>
+              ))}
+            </Cinema>
+          </>
         ) : (
           details && (
             <ProfileGroup>
@@ -1029,7 +1050,7 @@ export function Builder({
             </ProfileGroup>
           )
         )}
-        {preview && !busy && <MusicPicker theme={theme} choice={music} />}
+
         {preview && (
           <Text style={s.meta}>
             {photos
@@ -1055,7 +1076,7 @@ export function Builder({
                   label={
                     published
                       ? l("Yayını düzenle", "Edit publication")
-                      : l("Yayınla", "Publish")
+                      : l("Herkese Yayınla", "Publish publicly")
                   }
                   hint={
                     published
@@ -1066,61 +1087,15 @@ export function Builder({
                       : l("Herkese açık yap", "Make this portfolio public")
                   }
                   disabled={busy || hasChanges}
-                  run={onPublish}
-                />
-              )}
-              {saved && db && published && onUnpublish && (
-                <EntryAction
-                  icon={EyeOff}
-                  tone={1}
-                  label={l("Yayından kaldır", "Unpublish")}
-                  hint={l(
-                    "Portfolyo özel alanında kalır",
-                    "Keep the portfolio private",
-                  )}
-                  disabled={busy}
-                  run={() => void onUnpublish()}
-                />
-              )}
-              {saved && db && !hasChanges && (
-                <BookMenu
-                  linkOnly
-                  db={db}
-                  tr={tr}
-                  book={saved}
-                  moments={rows}
-                  videos={videos}
-                  copy={async () => {}}
-                  remove={async () => {}}
-                />
-              )}
-              {media && (
-                <EntryAction
-                  icon={Film}
-                  tone={3}
-                  label={l("Video", "Video")}
-                  disabled={busy || !selected.length}
-                  run={() => void outputReel(true)}
+                  run={() => (published ? ask("publish") : onPublish())}
                 />
               )}
               <EntryAction
-                icon={FileUp}
-                tone={1}
-                label="PDF"
-                hint={
-                  Platform.OS === "web"
-                    ? l("PDF kaydet", "Save PDF")
-                    : l("PDF paylaş", "Share PDF")
-                }
+                icon={Share}
+                tone={5}
+                label={l("Paylaş", "Share")}
                 disabled={busy || !selected.length}
-                run={() => ask("pdf")}
-              />
-              <EntryAction
-                icon={Printer}
-                tone={2}
-                label={l("Yazdır", "Print")}
-                disabled={busy || !selected.length}
-                run={() => void output(false)}
+                run={() => ask("choose")}
               />
               <EntryAction
                 icon={Pencil}
@@ -1151,14 +1126,6 @@ export function Builder({
                 run={() => void savePortfolio()}
               />
             )}
-            <EntryAction
-              icon={Images}
-              tone={4}
-              label="GIF"
-              hint={l("GIF oluştur", "Create GIF")}
-              disabled={busy || !selected.length}
-              run={() => void outputReel()}
-            />
           </EntryActions>
         )}
         {!preview && !selected.length && (
@@ -1289,19 +1256,58 @@ export function Builder({
         )}
       </Sheet>
       <Sheet open={!!confirm} close={() => ask(false)}>
-        {confirm === "choose" ? (
+        {confirm === "publish" ? (
           <>
-            <Text style={s.heading}>{l("Dışa aktar", "Export")}</Text>
             <Button
-              icon={MonitorUp}
-              disabled={busy || !selected.length}
-              text={l("Dijital sunum", "Digital presentation")}
-              press={() => ask("digital")}
+              icon={Globe}
+              text={l("Yayını düzenle", "Edit publication")}
+              press={() => {
+                ask(false);
+                onPublish?.();
+              }}
             />
+            {onUnpublish && (
+              <Button
+                icon={EyeOff}
+                text={l("Yayından kaldır", "Unpublish")}
+                press={() => {
+                  ask(false);
+                  void onUnpublish();
+                }}
+              />
+            )}
+          </>
+        ) : confirm === "choose" ? (
+          <>
+            <Text style={s.heading}>{l("Paylaş", "Share")}</Text>
+            {saved && db && !hasChanges && (
+              <BookMenu
+                linkOnly
+                linkButton
+                db={db}
+                tr={tr}
+                book={saved}
+                moments={rows}
+                videos={videos}
+                copy={async () => {}}
+                remove={async () => {}}
+              />
+            )}
+            {media && (
+              <Button
+                icon={Film}
+                disabled={busy || !selected.length}
+                text={l("Video olarak", "As a video")}
+                press={() => {
+                  ask(false);
+                  void outputReel(true);
+                }}
+              />
+            )}
             <Button
               icon={FileUp}
               disabled={busy || !selected.length}
-              text="PDF"
+              text={l("PDF olarak", "As a PDF")}
               press={() => ask("pdf")}
             />
             <Button

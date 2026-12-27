@@ -3,6 +3,9 @@ export const translations: Record<
   string,
   readonly [string, string, string, string, string]
 > = {
+  "as a link": ["Als Link", "Come link", "Como enlace", "كرابط", "Ссылкой"],
+  "as a video": ["Als Video", "Come video", "Como vídeo", "كفيديو", "Как видео"],
+  "as a pdf": ["Als PDF", "Come PDF", "Como PDF", "كملف PDF", "Как PDF"],
   "your first selected photo becomes the cover.": ["Das erste Foto wird zum Titelbild.", "La prima foto sarà la copertina.", "La primera foto será la portada.", "ستكون الصورة الأولى هي الغلاف.", "Первое фото станет обложкой."],
   "save portfolio": ["Portfolio speichern", "Salva portfolio", "Guardar portafolio", "حفظ ملف الإنجازات", "Сохранить портфолио"],
   "order and text": ["Reihenfolge und Texte", "Ordine e testi", "Orden y textos", "الترتيب والنصوص", "Порядок и тексты"],

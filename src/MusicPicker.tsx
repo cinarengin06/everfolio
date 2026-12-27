@@ -1,5 +1,5 @@
 import { useEvent } from "expo";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { View, Text, Pressable, Platform } from "react-native";
 import { useVideoPlayer } from "expo-video";
 import Play from "lucide-react-native/icons/play";
@@ -32,14 +32,18 @@ function NativeTrack({
   const { status } = useEvent(player, "statusChange", {
     status: player.status,
   });
+  const started = useRef(false);
   useEffect(() => {
-    if (autoPlay && status === "readyToPlay") {
+    if (autoPlay && !started.current && status === "readyToPlay") {
+      started.current = true;
       void player.play();
     }
   }, [autoPlay, status, player]);
   const failed = status === "error";
   const Icon = playing ? Pause : Play;
-  const label = playing ? l("Müziği durdur", "Pause music") : l("Müziği başlat", "Play music");
+  const label = playing
+    ? l("Müziği durdur", "Pause music")
+    : l("Müziği başlat", "Play music");
   return failed ? (
     <Text style={s.meta}>{l("Şarkı açılamadı.", "Cannot open song.")}</Text>
   ) : (
@@ -113,10 +117,25 @@ export function MusicPicker({
   }, [theme, choice]);
   if (!change && choice === "off") return null;
   if (compact) {
-    if (!uri || Platform.OS === "web") return null;
+    if (!uri) return null;
+    if (Platform.OS === "web")
+      return (
+        <audio
+          src={uri}
+          autoPlay={autoPlay}
+          controls
+          loop
+          style={{ width: "100%" }}
+        />
+      );
     return (
       <View style={{ alignItems: "flex-end", minHeight: 36 }}>
-        <NativeTrack key={choice + ":" + theme} uri={uri} autoPlay={autoPlay} compact />
+        <NativeTrack
+          key={choice + ":" + theme}
+          uri={uri}
+          autoPlay={autoPlay}
+          compact
+        />
       </View>
     );
   }
@@ -134,7 +153,11 @@ export function MusicPicker({
           </Text>
         </View>
         {!!uri && Platform.OS !== "web" && (
-          <NativeTrack key={choice + ":" + theme} uri={uri} autoPlay={autoPlay} />
+          <NativeTrack
+            key={choice + ":" + theme}
+            uri={uri}
+            autoPlay={autoPlay}
+          />
         )}
       </View>
       {!!uri && Platform.OS === "web" && (
