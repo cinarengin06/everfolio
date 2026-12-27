@@ -982,7 +982,6 @@ export function Builder({
                 </View>
               ))}
             </Cinema>
-            <MusicPicker theme={theme} choice={music} autoPlay compact />
           </>
         ) : (
           details && (
@@ -1097,6 +1096,7 @@ export function Builder({
                 disabled={busy || !selected.length}
                 run={() => ask("choose")}
               />
+              <MusicPicker theme={theme} choice={music} autoPlay compact />
               <EntryAction
                 icon={Pencil}
                 tone={4}

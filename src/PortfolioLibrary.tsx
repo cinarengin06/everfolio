@@ -1855,18 +1855,20 @@ export function PortfolioLibrary({
                     );
                   })}
               </Cinema>
-              {reading.theme_music && (
-                <MusicPicker
-                  theme={reading.theme ?? 0}
-                  choice="theme"
-                  autoPlay
-                  compact
-                />
-              )}
               {db && (
                 <>
                   <PublicActions db={db} uid={uid} id={reading.id} tr={tr}>
                     {reactions(reading)}
+                    <EntryActions compact>
+                      {reading.theme_music && (
+                        <MusicPicker
+                          theme={reading.theme ?? 0}
+                          choice="theme"
+                          autoPlay
+                          compact
+                        />
+                      )}
+                    </EntryActions>
                   </PublicActions>
                 </>
               )}
@@ -1896,7 +1898,10 @@ export function PortfolioLibrary({
                 <Button
                   primary
                   icon={Plus}
-                  text={l("İlk portfolyonu oluştur", "Create your first portfolio")}
+                  text={l(
+                    "İlk portfolyonu oluştur",
+                    "Create your first portfolio",
+                  )}
                   press={create}
                 />
               </View>

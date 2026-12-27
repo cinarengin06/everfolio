@@ -1,3 +1,4 @@
+import { EntryAction } from "./EntryActions";
 import { useEvent } from "expo";
 import { useEffect, useState, useRef } from "react";
 import { View, Text, Pressable, Platform } from "react-native";
@@ -44,35 +45,66 @@ function NativeTrack({
   const label = playing
     ? l("Müziği durdur", "Pause music")
     : l("Müziği başlat", "Play music");
-  return failed ? (
-    <Text style={s.meta}>{l("Şarkı açılamadı.", "Cannot open song.")}</Text>
-  ) : (
+  if (failed)
+    return (
+      <Text style={s.meta}>{l("Şarkı açılamadı.", "Cannot open song.")}</Text>
+    );
+  const toggle = () => (playing ? player.pause() : player.play());
+  const caption = playing ? l("Duraklat", "Pause") : l("Dinle", "Listen");
+  if (compact)
+    return (
+      <EntryAction
+        icon={Icon}
+        label={caption}
+        hint={label}
+        tone={2}
+        run={toggle}
+      />
+    );
+  return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      onPress={() => (playing ? player.pause() : player.play())}
+      onPress={toggle}
       style={[
         s.row,
-        compact
-          ? {
-              width: 36,
-              height: 36,
-              padding: 0,
-              alignItems: "center",
-              justifyContent: "center",
-              backgroundColor: c.action,
-              borderRadius: 18,
-            }
-          : { padding: 10, backgroundColor: c.action, borderRadius: 20 },
+        { padding: 10, backgroundColor: c.action, borderRadius: 20 },
       ]}
     >
       <Icon color={c.onAction} size={17} />
-      {!compact && (
-        <Text style={[s.label, { color: c.onAction }]}>
-          {playing ? l("Duraklat", "Pause") : l("Dinle", "Listen")}
-        </Text>
-      )}
+      <Text style={[s.label, { color: c.onAction }]}>{caption}</Text>
     </Pressable>
+  );
+}
+function WebTrack({ uri, autoPlay }: { uri: string; autoPlay: boolean }) {
+  const audio = useRef<HTMLAudioElement>(null);
+  const [playing, setPlaying] = useState(false);
+  return (
+    <>
+      <audio
+        ref={audio}
+        src={uri}
+        loop
+        autoPlay={autoPlay}
+        style={{ display: "none" }}
+        onPlaying={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+      />
+      <EntryAction
+        icon={playing ? Pause : Play}
+        tone={2}
+        label={playing ? l("Duraklat", "Pause") : l("Dinle", "Listen")}
+        hint={
+          playing
+            ? l("Müziği durdur", "Pause music")
+            : l("Müziği başlat", "Play music")
+        }
+        run={() => {
+          if (playing) audio.current?.pause();
+          else void audio.current?.play().catch(() => setPlaying(false));
+        }}
+      />
+    </>
   );
 }
 export function MusicPicker({
@@ -119,24 +151,14 @@ export function MusicPicker({
   if (compact) {
     if (!uri) return null;
     if (Platform.OS === "web")
-      return (
-        <audio
-          src={uri}
-          autoPlay={autoPlay}
-          controls
-          loop
-          style={{ width: "100%" }}
-        />
-      );
+      return <WebTrack key={uri} uri={uri} autoPlay={autoPlay} />;
     return (
-      <View style={{ alignItems: "flex-end", minHeight: 36 }}>
-        <NativeTrack
-          key={choice + ":" + theme}
-          uri={uri}
-          autoPlay={autoPlay}
-          compact
-        />
-      </View>
+      <NativeTrack
+        key={choice + ":" + theme}
+        uri={uri}
+        autoPlay={autoPlay}
+        compact
+      />
     );
   }
   return (
