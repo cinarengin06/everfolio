@@ -48,7 +48,7 @@
           "ios": {
             "enabled": true,
             "appGroupId": "group.com.lunaacademy.everfolio",
-            "extensionBundleIdentifier": "com.lunaacademy.everfolio.share",
+            "extensionBundleIdentifier": "com.lunaacademy.everfolioapp.share",
             "activationRule": {
               "supportsImageWithMaxCount": 6,
               "supportsMovieWithMaxCount": 6,
@@ -86,7 +86,8 @@
       ]
     ],
     "ios": {
-      "bundleIdentifier": "com.lunaacademy.everfolio",
+      "appleTeamId": "22YD84Z8L9",
+      "bundleIdentifier": "com.lunaacademy.everfolioapp",
       "googleServicesFile": "./GoogleService-Info.plist"
     },
     "android": {
@@ -113,7 +114,7 @@
               "appExtensions": [
                 {
                   "targetName": "expo-sharing-extension",
-                  "bundleIdentifier": "com.lunaacademy.everfolio.share",
+                  "bundleIdentifier": "com.lunaacademy.everfolioapp.share",
                   "entitlements": {
                     "com.apple.security.application-groups": [
                       "group.com.lunaacademy.everfolio"
