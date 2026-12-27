@@ -67,6 +67,35 @@ function publicText(description: string) {
     text: match ? description.slice(match[0].length) : description,
   };
 }
+export function PublicCard({
+  children,
+  actions,
+}: {
+  children: ReactNode;
+  actions: ReactNode;
+}) {
+  const { c } = useDesign();
+  return (
+    <View
+      style={[
+        cinemaCell,
+        {
+          backgroundColor: c.card,
+          borderRadius: 19,
+          borderWidth: 1,
+          borderColor: c.line,
+          paddingHorizontal: 8,
+          paddingTop: 8,
+          paddingBottom: 2,
+          gap: 9,
+        },
+      ]}
+    >
+      <View style={{ flexGrow: 1 }}>{children}</View>
+      {actions}
+    </View>
+  );
+}
 export function PortfolioCard({
   title,
   description,
@@ -754,12 +783,12 @@ export function PortfolioLibrary({
       requests.endVote(id);
     }
   }
-  function reactions(p: PublishedPortfolio) {
+  function reactions(p: PublishedPortfolio, inline = false) {
     if (!db) return null;
     const active = votes[p.id] === 1;
     const count = scores[p.id]?.likes ?? 0;
     const label = l("Aferin", "Well done");
-    const color = active ? c.onAction : c.accent;
+    const color = active && !inline ? c.onAction : c.accent;
     return (
       <Pressable
         accessibilityRole="button"
@@ -771,16 +800,27 @@ export function PortfolioLibrary({
           s.row,
           {
             minHeight: 44,
-            paddingHorizontal: 7,
-            gap: 4,
+            paddingHorizontal: inline ? 0 : 7,
+            flex: inline ? 1 : undefined,
+            minWidth: 0,
+            gap: 3,
             borderRadius: 22,
-            backgroundColor: active ? c.action : c.soft,
+            backgroundColor: inline
+              ? "transparent"
+              : active
+                ? c.action
+                : c.soft,
             opacity: pressed ? 0.7 : 1,
           },
         ]}
       >
         <ThumbsUp size={16} color={color} fill={active ? color : "none"} />
-        <Text style={[s.label, { fontSize: 12, color }]}>
+        <Text
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.75}
+          style={[s.label, { fontSize: 12, color, flexShrink: 1 }]}
+        >
           {label} {count}
         </Text>
       </Pressable>
@@ -809,7 +849,7 @@ export function PortfolioLibrary({
           favoriteIds?.includes(p.id) && !mine.some((book) => book.id === p.id),
       )
     : pages;
-  function favoriteAction(id: string) {
+  function favoriteAction(id: string, inline = false) {
     if (!uid || !favoriteIds) return null;
     const selected = favoriteIds.includes(id);
     return (
@@ -817,10 +857,10 @@ export function PortfolioLibrary({
         accessibilityRole="button"
         accessibilityState={{ selected, disabled: togglingFavorite }}
         style={({ pressed }) => ({
-          backgroundColor: "#111A17DE",
-          minWidth: 44,
+          backgroundColor: inline ? "transparent" : "#111A17DE",
+          width: inline ? 36 : 44,
           minHeight: 44,
-          paddingHorizontal: 8,
+          paddingHorizontal: inline ? 0 : 8,
           borderRadius: 22,
           alignItems: "center",
           justifyContent: "center",
@@ -847,7 +887,7 @@ export function PortfolioLibrary({
       >
         <Heart
           size={21}
-          color={selected ? "#FF7979" : "#FFFFFF"}
+          color={selected ? "#F05A69" : inline ? c.ink : "#FFFFFF"}
           fill={selected ? "#FF7979" : "none"}
         />
       </Pressable>
@@ -1735,14 +1775,21 @@ export function PortfolioLibrary({
           (feed || viewingFavorites) &&
           db &&
           listedPublic.map((p) => (
-            <View style={cinemaCell} key={p.id}>
+            <PublicCard
+              key={p.id}
+              actions={
+                <PublicActions compact db={db} uid={uid} id={p.id} tr={tr}>
+                  {reactions(p, true)}
+                  {favoriteAction(p.id, true)}
+                </PublicActions>
+              }
+            >
               <PortfolioCard
                 title={p.title}
                 description={p.description}
                 theme={p.theme ?? 0}
                 owned={mine.some((book) => book.id === p.id)}
                 images={p.thumbnail ? [jpeg(p.thumbnail)] : []}
-                favorite={favoriteAction(p.id)}
                 meta={[
                   mine.some((book) => book.id === p.id)
                     ? l("Portfolyom", "My portfolio")
@@ -1761,10 +1808,7 @@ export function PortfolioLibrary({
                   else void viewPublication(p);
                 }}
               />
-              <PublicActions compact db={db} uid={uid} id={p.id} tr={tr}>
-                {reactions(p)}
-              </PublicActions>
-            </View>
+            </PublicCard>
           ))}
       </View>
       {reading && (

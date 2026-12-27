@@ -8,7 +8,9 @@ import ChevronRight from "lucide-react-native/icons/chevron-right";
 import Award from "lucide-react-native/icons/award";
 import type { DemoStory } from "./demoStories";
 import { StoryPhoto } from "./Media";
-import { PortfolioCard } from "./PortfolioLibrary";
+import Heart from "lucide-react-native/icons/heart";
+import Share from "lucide-react-native/icons/share";
+import { PublicCard, PortfolioCard } from "./PortfolioLibrary";
 import { displayDate } from "./timeline";
 import { Button, useDesign, tokens } from "./design";
 export function DemoEntry({
@@ -313,9 +315,10 @@ export function DemoBooks({
         <Text style={s.body}>{l("Sonuç bulunamadı.", "No results.")}</Text>
       )}
       <View style={cinemaGrid}>
-        {matches.map((book) => (
-          <View key={book.title} style={cinemaCell}>
+        {matches.map((book) => {
+          const card = (
             <PortfolioCard
+              owned={shared && book === books[2]}
               title={book.title}
               theme={books.indexOf(book) % 3}
               meta={book.rows.length + l(" anı", " memories")}
@@ -328,16 +331,57 @@ export function DemoBooks({
               years={book.rows.map((row) => row.event_date)}
               onOpen={() => open(book)}
             />
-            {shared && (
-              <View style={s.row}>
-                <ThumbsUp size={18} color={c.accent} />
-                <Text style={s.label}>
-                  {l("Aferin", "Well done")} {[32, 18, 24][books.indexOf(book)]}
-                </Text>
+          );
+          if (!shared)
+            return (
+              <View key={book.title} style={cinemaCell}>
+                {card}
               </View>
-            )}
-          </View>
-        ))}
+            );
+          return (
+            <PublicCard
+              key={book.title}
+              actions={
+                <View
+                  style={[
+                    s.row,
+                    {
+                      gap: 0,
+                      minHeight: 44,
+                      borderTopWidth: 1,
+                      borderColor: c.line,
+                    },
+                  ]}
+                >
+                  <ThumbsUp size={16} color={c.accent} />
+                  <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    style={[
+                      s.label,
+                      { flex: 1, fontSize: 12, color: c.accent, marginLeft: 3 },
+                    ]}
+                  >
+                    {l("Aferin", "Well done")}{" "}
+                    {[32, 18, 24][books.indexOf(book)]}
+                  </Text>
+                  <Heart
+                    size={20}
+                    color={c.ink}
+                    style={{ marginHorizontal: 8 }}
+                  />
+                  <Share
+                    size={20}
+                    color={c.ink}
+                    style={{ marginHorizontal: 8 }}
+                  />
+                </View>
+              }
+            >
+              {card}
+            </PublicCard>
+          );
+        })}
       </View>
     </View>
   );

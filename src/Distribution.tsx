@@ -51,11 +51,11 @@ export function PublicActions({
         style={[
           s.row,
           {
-            flexWrap: "wrap",
+            flexWrap: compact ? "nowrap" : "wrap",
             borderTopWidth: 1,
             borderTopColor: c.line,
-            paddingTop: 6,
-            gap: 4,
+            paddingTop: compact ? 0 : 6,
+            gap: compact ? 0 : 4,
           },
         ]}
       >
@@ -93,13 +93,19 @@ export function PublicActions({
             s.row,
             {
               marginLeft: "auto",
-              paddingHorizontal: 8,
-              minHeight: 46,
+              paddingHorizontal: compact ? 0 : 8,
+              width: compact ? 36 : undefined,
+              justifyContent: "center",
+              minHeight: compact ? 44 : 46,
               opacity: pressed ? 0.6 : 1,
             },
           ]}
         >
-          <ShareIcon size={21} color={tones[5][2]} strokeWidth={2.1} />
+          <ShareIcon
+            size={21}
+            color={compact ? c.ink : tones[5][2]}
+            strokeWidth={2.1}
+          />
           {!compact && <Text style={s.label}>{l("Paylaş", "Share")}</Text>}
         </Pressable>
       </View>
