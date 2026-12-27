@@ -47,7 +47,7 @@
         {
           "ios": {
             "enabled": true,
-            "appGroupId": "group.com.lunaacademy.everfolio",
+            "appGroupId": "group.com.lunaacademy.everfolioapp",
             "extensionBundleIdentifier": "com.lunaacademy.everfolioapp.share",
             "activationRule": {
               "supportsImageWithMaxCount": 6,
@@ -88,7 +88,15 @@
     "ios": {
       "appleTeamId": "22YD84Z8L9",
       "bundleIdentifier": "com.lunaacademy.everfolioapp",
-      "googleServicesFile": "./GoogleService-Info.plist"
+      "googleServicesFile": "./GoogleService-Info.plist",
+      "entitlements": {
+        "com.apple.security.application-groups": [
+          "group.com.lunaacademy.everfolioapp"
+        ]
+      },
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "com.lunaacademy.everfolio",
@@ -97,7 +105,9 @@
         "backgroundColor": "#F5F6F8"
       },
       "googleServicesFile": "./google-services.json",
-      "permissions": ["android.permission.RECORD_AUDIO"]
+      "permissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "userInterfaceStyle": "automatic",
     "icon": "./assets/brand/icon.png",
@@ -117,7 +127,7 @@
                   "bundleIdentifier": "com.lunaacademy.everfolioapp.share",
                   "entitlements": {
                     "com.apple.security.application-groups": [
-                      "group.com.lunaacademy.everfolio"
+                      "group.com.lunaacademy.everfolioapp"
                     ]
                   }
                 }
