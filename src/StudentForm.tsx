@@ -27,7 +27,7 @@ export function StudentForm({
   const [name, rename] = useState(student?.display_name ?? "");
   const [school, setSchool] = useState(student?.school ?? "");
   const [grade, setGrade] = useState(student?.grade ?? "");
-  const [more, expand] = useState(first || !!student);
+  const [more, expand] = useState(!!student);
   const [busy, wait] = useState(false);
   const [error, fail] = useState(false);
   const [photo, setPhoto] = useState<string | null | undefined>(
@@ -99,6 +99,14 @@ export function StudentForm({
             ? l("Profili düzenle", "Edit profile")
             : l("Çocuk ekle", "Add child")}
       </Text>
+      {first && (
+        <Text style={s.body}>
+          {l(
+            "Küçük anların, ilklerin ve gurur duyduğunuz günlerin birikeceği yer burası. Kimin hikâyesini saklayalım?",
+            "A place to keep the little moments, the firsts and the days that made you proud. Whose story shall we save?",
+          )}
+        </Text>
+      )}
       {!first && (
         <>
           {photo && (
@@ -151,7 +159,9 @@ export function StudentForm({
         onChangeText={rename}
         editable={!busy}
       />
-      <GradePicker value={grade} change={setGrade} tr={tr} disabled={busy} />
+      {(!first || more) && (
+        <GradePicker value={grade} change={setGrade} tr={tr} disabled={busy} />
+      )}
       {more ? (
         <>
           <Field
@@ -164,7 +174,11 @@ export function StudentForm({
         </>
       ) : (
         <Button
-          text={l("Okul ekle", "Add school")}
+          text={
+            first
+              ? l("Yaş, sınıf veya okul ekle", "Add age, grade or school")
+              : l("Okul ekle", "Add school")
+          }
           press={() => expand(true)}
         />
       )}

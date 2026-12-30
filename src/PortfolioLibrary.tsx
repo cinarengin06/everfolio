@@ -1,9 +1,4 @@
 import { Cinema, cinemaCell, cinemaGrid } from "./Cinema";
-import Heart from "lucide-react-native/icons/heart";
-import {
-  readPortfolioFavorites,
-  writePortfolioFavorites,
-} from "./favoriteStore";
 import Svg, { Path } from "react-native-svg";
 import { tint } from "./palettes";
 import { ThumbnailImage } from "./ThumbnailImage";
@@ -108,7 +103,6 @@ export function PortfolioCard({
   years,
   onHold,
   onOpen,
-  favorite,
   owned,
 }: {
   title: string;
@@ -119,7 +113,6 @@ export function PortfolioCard({
   years?: string[];
   onHold?: () => void;
   onOpen: () => void;
-  favorite?: ReactNode;
   owned?: boolean;
 }) {
   const { c } = useDesign();
@@ -286,11 +279,6 @@ export function PortfolioCard({
           </Text>
         </View>
       )}
-      {favorite && (
-        <View style={{ position: "absolute", top: "12%", end: 3 }}>
-          {favorite}
-        </View>
-      )}
     </View>
   );
 }
@@ -343,8 +331,8 @@ export function PortfolioLibrary({
   studentGrade?: string;
   db: SupabaseClient<Database> | null;
   videos: Record<string, string[]>;
-  section: "mine" | "shared" | "favorites";
-  selectSection: (section: "mine" | "shared" | "favorites") => void;
+  section: "mine" | "shared";
+  selectSection: (section: "mine" | "shared") => void;
   localBooks: SavedPortfolio[];
   localChange: (book: SavedPortfolio, remove: boolean) => void;
   publicOnly?: boolean;
@@ -370,9 +358,6 @@ export function PortfolioLibrary({
   const edgeBack = useEdgeBack(!!reading, close);
   const section = publicOnly ? "shared" : selectedSection;
   const feed = section === "shared";
-  const viewingFavorites = section === "favorites";
-  const [favoriteIds, setFavoriteIds] = useState<string[]>();
-  const [togglingFavorite, setTogglingFavorite] = useState(false);
   const [mine, setMine] = useState<SavedPortfolio[]>([]);
   const [pages, setPages] = useState<PublishedPortfolio[]>([]);
   const [held, hold] = useState<{
@@ -454,9 +439,6 @@ export function PortfolioLibrary({
       setPages([]);
       setMine([]);
       fail(false);
-      const favorites = uid ? await readPortfolioFavorites(uid) : [];
-      if (!active) return;
-      setFavoriteIds(favorites);
       if (!uid && !feed) {
         setMine(localBooks.filter((p) => p.student_id === studentId));
         setPages([]);
@@ -482,17 +464,8 @@ export function PortfolioLibrary({
       if (feed && filter) query.ilike("title", "%" + filter + "%");
       const published = feed
         ? (await query.range(offset, offset + 49).throwOnError()).data
-        : saved.length || (viewingFavorites && favorites.length)
-          ? (
-              await query
-                .in("id", [
-                  ...new Set([
-                    ...saved.map((p) => p.id),
-                    ...(viewingFavorites ? favorites : []),
-                  ]),
-                ])
-                .throwOnError()
-            ).data
+        : saved.length
+          ? (await query.in("id", saved.map((p) => p.id)).throwOnError()).data
           : [];
       // Older publications may have a gallery but no generated thumbnail.
       // Fetch only those missing covers so discovery cards can still show their first photo.
@@ -583,7 +556,6 @@ export function PortfolioLibrary({
     db,
     studentId,
     feed,
-    viewingFavorites,
     publicOnly,
     uid,
     revision,
@@ -769,10 +741,6 @@ export function PortfolioLibrary({
       setSaving(false);
     }
   }
-  const footer = [
-    s.row,
-    { borderTopWidth: 1, borderTopColor: c.line, paddingTop: 6, gap: 4 },
-  ];
   async function vote(id: string, value: number) {
     if (!db || !uid || !requests.beginVote(id)) return;
     const previous = votes[id] ?? 0,
@@ -848,7 +816,7 @@ export function PortfolioLibrary({
           numberOfLines={1}
           adjustsFontSizeToFit
           minimumFontScale={0.75}
-          style={[s.label, { fontSize: 12, color, flexShrink: 1 }]}
+          style={[s.label, { fontSize: 12, color, flexShrink: 1, includeFontPadding: false }]}
         >
           {label} {count}
         </Text>
@@ -865,75 +833,10 @@ export function PortfolioLibrary({
           notify("");
           setDraft(undefined);
           setRemoving(undefined);
-          setFavoriteQuery("");
           selectSection(next);
         }}
       />
     ) : null;
-  const [favoriteQuery, setFavoriteQuery] = useState("");
-  const matchesFavorite = (title: string, author: string) =>
-    [title, author]
-      .join(" ")
-      .toLocaleLowerCase()
-      .includes(favoriteQuery.trim().toLocaleLowerCase());
-  const listedMine = viewingFavorites
-    ? mine.filter(
-        (p) =>
-          favoriteIds?.includes(p.id) && matchesFavorite(p.title, studentName),
-      )
-    : mine;
-  const listedPublic = viewingFavorites
-    ? pages.filter(
-        (p) =>
-          favoriteIds?.includes(p.id) &&
-          matchesFavorite(p.title, publicText(p.description).byline) &&
-          !mine.some((book) => book.id === p.id),
-      )
-    : pages;
-  function favoriteAction(id: string, inline = false) {
-    if (!uid || !favoriteIds) return null;
-    const selected = favoriteIds.includes(id);
-    return (
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ selected, disabled: togglingFavorite }}
-        style={({ pressed }) => ({
-          backgroundColor: inline ? "transparent" : "#111A17DE",
-          width: inline ? 36 : 44,
-          minHeight: 44,
-          paddingHorizontal: inline ? 0 : 8,
-          borderRadius: 22,
-          alignItems: "center",
-          justifyContent: "center",
-          opacity: pressed ? 0.6 : 1,
-        })}
-        disabled={togglingFavorite}
-        accessibilityLabel={
-          selected
-            ? l("Favoriden çıkar", "Remove from favorites")
-            : l("Favoriye ekle", "Add to favorites")
-        }
-        onPress={() => {
-          const next = selected
-            ? favoriteIds.filter((value) => value !== id)
-            : [...favoriteIds, id];
-          setTogglingFavorite(true);
-          void writePortfolioFavorites(uid, next)
-            .then(
-              () => setFavoriteIds(next),
-              () => fail(true),
-            )
-            .finally(() => setTogglingFavorite(false));
-        }}
-      >
-        <Heart
-          size={21}
-          color={selected ? "#F05A69" : inline ? c.ink : "#FFFFFF"}
-          fill={selected ? "#FF7979" : "none"}
-        />
-      </Pressable>
-    );
-  }
   function excerptFor(p: SavedPortfolio) {
     return p.settings.ids
       .flatMap((id) => {
@@ -1257,7 +1160,7 @@ export function PortfolioLibrary({
           <Text style={[s.title, { flex: 1 }]}>
             {l("Portfolyolarım", "Portfolios")}
           </Text>
-          {create && !feed && !viewingFavorites && (
+          {create && !feed && (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={l("Portfolyo Oluştur", "Create portfolio")}
@@ -1305,16 +1208,6 @@ export function PortfolioLibrary({
             press={() => refresh((n) => n + 1)}
           />
         </View>
-      )}
-      {viewingFavorites && !!favoriteIds?.length && (
-        <TextInput
-          accessibilityLabel={l("Başlık veya isim ara", "Search title or name")}
-          placeholder={l("Başlık veya isim ara", "Search title or name")}
-          placeholderTextColor={c.sub}
-          value={favoriteQuery}
-          onChangeText={setFavoriteQuery}
-          style={s.input}
-        />
       )}
       {feed ? (
         <View style={s.stack}>
@@ -1369,7 +1262,7 @@ export function PortfolioLibrary({
       <View style={cinemaGrid}>
         {!loading &&
           !feed &&
-          listedMine.map((p) => {
+          mine.map((p) => {
             const page = pages.find((x) => x.id === p.id);
             const excerpts = excerptFor(p);
             return (
@@ -1387,7 +1280,7 @@ export function PortfolioLibrary({
                       },
                     ]}
                   >
-                    {favoriteAction(p.id, true)}
+                    {page && !!uid && reactions(page, true)}
                     <Pressable
                       accessibilityRole="button"
                       accessibilityLabel={l("Paylaş", "Share")}
@@ -1426,18 +1319,8 @@ export function PortfolioLibrary({
                     hold({ id: p.id, title: p.title, published: !!page })
                   }
                   title={p.title}
-                  description={
-                    viewingFavorites &&
-                    !publicText(page?.description || "").byline &&
-                    profileLine
-                      ? "Student: " +
-                        profileLine +
-                        "\n\n" +
-                        (page?.description || excerpts)
-                      : page?.description || excerpts
-                  }
+                  description={page?.description || excerpts}
                   theme={p.settings.theme}
-                  owned={viewingFavorites}
                   years={moments
                     .filter((m) => p.settings.ids.includes(m.id))
                     .map((m) => m.event_date || "")}
@@ -1449,26 +1332,15 @@ export function PortfolioLibrary({
                           .slice(0, 3)
                       : []
                   }
-                  meta={
-                    viewingFavorites
-                      ? page
-                        ? l("Herkese açık", "Public")
-                        : l("Özel", "Private")
-                      : [
-                          p.settings.ids.length + " " + l("anı", "entries"),
-                          ...(p.settings.ids.some((id) => videos[id]?.length)
-                            ? ["▶ Video"]
-                            : []),
-                          page
-                            ? l("Herkese açık", "Public")
-                            : l("Özel", "Private"),
-                        ].join(" · ")
-                  }
+                  meta={[
+                    p.settings.ids.length + " " + l("anı", "entries"),
+                    ...(p.settings.ids.some((id) => videos[id]?.length)
+                      ? ["▶ Video"]
+                      : []),
+                    page ? l("Herkese açık", "Public") : l("Özel", "Private"),
+                  ].join(" · ")}
                   onOpen={() => open(p, undefined, !!page)}
                 />
-                {!viewingFavorites && !!uid && page && (
-                  <View style={footer}>{reactions(page)}</View>
-                )}
                 {db && page && removing === p.id && (
                   <View style={s.stack}>
                     <Text style={s.body}>
@@ -1878,15 +1750,14 @@ export function PortfolioLibrary({
             );
           })}
         {!loading &&
-          (feed || viewingFavorites) &&
+          feed &&
           db &&
-          listedPublic.map((p) => (
+          pages.map((p) => (
             <PublicCard
               key={p.id}
               actions={
                 <PublicActions compact db={db} uid={uid} id={p.id} tr={tr}>
                   {reactions(p, true)}
-                  {favoriteAction(p.id, true)}
                 </PublicActions>
               }
             >
@@ -2046,22 +1917,11 @@ export function PortfolioLibrary({
       )}
       {!loading &&
         !error &&
-        (viewingFavorites
-          ? !listedMine.length && !listedPublic.length
-          : feed
-            ? !pages.length
-            : !mine.length) && (
+        (feed ? !pages.length : !mine.length) && (
           <View style={s.card}>
             <AlbumArt />
             <Text style={[s.meta, { textAlign: "center" }]}>
-              {viewingFavorites && favoriteQuery.trim()
-                ? l("Sonuç bulunamadı.", "No results.")
-                : viewingFavorites
-                  ? l(
-                      "Henüz favori portfolyo yok.",
-                      "No favorite portfolios yet.",
-                    )
-                  : l("Henüz portfolyo yok.", "No portfolios yet.")}
+              {l("Henüz portfolyo yok.", "No portfolios yet.")}
             </Text>
             {create && section === "mine" && (
               <View style={{ alignSelf: "center", marginVertical: 10 }}>
@@ -2082,7 +1942,7 @@ export function PortfolioLibrary({
   );
 }
 
-type Section = "mine" | "shared" | "favorites";
+type Section = "mine" | "shared";
 export function PortfolioTabs({
   tr,
   section,
@@ -2102,7 +1962,7 @@ export function PortfolioTabs({
         paddingVertical: 5,
       }}
     >
-      {(["mine", "shared", "favorites"] as const).map((next) => {
+      {(["mine", "shared"] as const).map((next) => {
         const active = section === next;
         return (
           <Pressable
@@ -2115,7 +1975,7 @@ export function PortfolioTabs({
               }
             }}
             style={({ pressed }) => ({
-              flex: next === "mine" ? 0.75 : next === "shared" ? 1.2 : 1.05,
+              flex: 1,
               minHeight: 44,
               alignItems: "center",
               justifyContent: "center",
@@ -2139,9 +1999,7 @@ export function PortfolioTabs({
             >
               {next === "shared"
                 ? l("Herkese Açık", "Public")
-                : next === "favorites"
-                  ? l("Favorilerim", "My Favorites")
-                  : l("Özel", "Private")}
+                : l("Özel", "Private")}
             </Text>
           </Pressable>
         );

@@ -205,7 +205,7 @@ export function Portfolio({
   const [localBooks, setLocalBooks] = useState<SavedPortfolio[]>([]);
   const [builder, build] = useState(false);
   const [portfolioSection, setPortfolioSection] = useState<
-    "mine" | "shared" | "favorites"
+    "mine" | "shared"
   >("mine");
   useEffect(() => {
     if (!openPortfolioId) return;
@@ -230,6 +230,7 @@ export function Portfolio({
   const [shareProblem, setShareProblem] = useState(false);
   const [printProblem, setPrintProblem] = useState(false);
   const [captureActive, retain] = useState(false);
+  const [firstChoice, setFirstChoice] = useState("");
   const labels = tr
     ? ["Sayfam", "Eklediklerim", "Ekle", "Portfolyolarım", "Ayarlar"]
     : ["My Page", "My Entries", "Add", "Portfolios", "Settings"].map((label) =>
@@ -382,6 +383,7 @@ export function Portfolio({
   }
   function go(n: number) {
     if (demo && n === 2) return;
+    setFirstChoice("");
     setNotice("");
     progress("");
     readBook(undefined);
@@ -446,8 +448,8 @@ export function Portfolio({
       { created_by: edit?.created_by ?? uid, ...row },
       ...old.filter((x) => x.id !== row.id),
     ]);
-    go(1);
-    open(row.id);
+    go(firstChoice ? 0 : 1);
+    if (!firstChoice) open(row.id);
     reload((x) => x + 1);
   }
   useEffect(() => {
@@ -959,12 +961,12 @@ export function Portfolio({
             {(captureActive || tab === 2) && writable && id && (
               <View style={{ display: tab === 2 ? "flex" : "none" }}>
                 <Capture
-                  defaultCategory={category}
+                  defaultCategory={firstChoice || category}
                   activeTab={tab === 2}
                   incoming={incoming}
                   onNotice={setNotice}
                   onProgress={progress}
-                  key={edit?.id ?? id}
+                  key={edit?.id ?? id + ":" + firstChoice}
                   db={db}
                   students={[current, ...students.filter((x) => x.id !== id)]}
                   first={!!db && !edit && !state && !complete.length}
@@ -1530,9 +1532,7 @@ export function Portfolio({
                   >
                     <ArrowLeft size={19} color={c.ink} />
                     <Text style={s.label}>
-                      {tab === 3 && portfolioSection === "favorites"
-                        ? l("Favorilerim", "My Favorites")
-                        : labels[tab]}
+                      {labels[tab]}
                     </Text>
                   </Pressable>
                 </View>
@@ -1884,7 +1884,7 @@ export function Portfolio({
                                   byYear(year);
                                 }}
                                 style={{
-                                  width: (Math.min(screenWidth, 600) - 48) / 3,
+                                  width: (Math.min(screenWidth, 600) - 48) / 2,
                                   overflow: "hidden",
                                   borderRadius: 16,
                                 }}
@@ -1920,40 +1920,46 @@ export function Portfolio({
                     )}
                   </>
                 ) : (
-                  <>
-                    {heading(
-                      l("Eklenen Son Anılar", "Recently Added Memories"),
-                      1,
-                    )}
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={() => go(2)}
-                      style={{
-                        borderRadius: 16,
-                        borderWidth: 1,
-                        borderColor: c.line,
-                        backgroundColor: c.card,
-                        padding: 18,
-                      }}
-                    >
-                      <View style={{ gap: 6 }}>
-                        <Text style={[s.label, { color: c.ink, fontSize: 16 }]}>
-                          {l("Henüz anı yok", "No memories yet")}
-                        </Text>
-                        <Text
-                          style={[s.heading, { color: c.accent, fontSize: 17 }]}
-                        >
-                          {l(
-                            (firstName ?? "Çınar") +
-                              "’ın ilk anısını ekleyerek başla!",
-                            "Start by adding " +
-                              (firstName ?? "your child's") +
-                              " first memory!",
-                          )}
-                        </Text>
-                      </View>
-                    </Pressable>
-                  </>
+                  writable ? (
+                    <View style={[s.card, { gap: 12 }]}>
+                      <Text style={s.heading}>
+                        {firstName
+                          ? l(
+                              possessive(firstName) + " hikâyesi burada başlıyor",
+                              firstName + "’s story starts here",
+                            )
+                          : l("Hikâyen burada başlıyor", "Your story starts here")}
+                      </Text>
+                      <Text style={s.body}>
+                        {l(
+                          "Bir gün dönüp gülümseyeceğiniz ilk anı hangisi? Bir fotoğraf, bir ödül ya da birkaç kelimeyle başlayın.",
+                          "What’s the first moment you’ll smile about together someday? Start with a photo, an award or a few words.",
+                        )}
+                      </Text>
+                      {([
+                        ["memory", l("Anı ekle", "Add a memory")],
+                        ["certificate", l("Sertifika ekle", "Add a certificate")],
+                        ["achievement", l("Yarışma ekle", "Add a competition")],
+                        ["project", l("Proje ekle", "Add a project")],
+                      ] as const).map(([kind, title], index) => {
+                        const Icon = kinds[kind][2];
+                        return (
+                          <Button
+                            key={kind}
+                            primary={index === 0}
+                            icon={Icon}
+                            text={title}
+                            press={() => {
+                              go(2);
+                              setFirstChoice(kind);
+                            }}
+                          />
+                        );
+                      })}
+                    </View>
+                  ) : (
+                    <Text style={s.meta}>{l("Henüz anı yok.", "No memories yet.")}</Text>
+                  )
                 )}
                 {shortcuts}
                 {!db && (
@@ -1983,24 +1989,15 @@ export function Portfolio({
                       section={portfolioSection}
                       selectSection={setPortfolioSection}
                     />
-                    {portfolioSection === "favorites" ? (
-                      <Text style={s.meta}>
-                        {l(
-                          "Henüz favori portfolyo yok.",
-                          "No favorite portfolios yet.",
-                        )}
-                      </Text>
-                    ) : (
-                      <DemoBooks
-                        stories={samples}
-                        tr={tr}
-                        shared={portfolioSection === "shared"}
-                        open={(x) => {
-                          readBook(x);
-                          top();
-                        }}
-                      />
-                    )}
+                    <DemoBooks
+                      stories={samples}
+                      tr={tr}
+                      shared={portfolioSection === "shared"}
+                      open={(x) => {
+                        readBook(x);
+                        top();
+                      }}
+                    />
                   </View>
                 )}
                 {tab === 3 && !demo && (

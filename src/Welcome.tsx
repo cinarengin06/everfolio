@@ -74,8 +74,8 @@ export function Welcome({
   const pages = tr
     ? [
         [
-          "Bebeklikten üniversiteye",
-          "İlk adımlarını, katıldığı etkinlikleri ve sınav sonuçlarını biriktir. Kazandığı dereceleri, madalyaları ve ödülleri de hikâyesine ekle.",
+          "Küçük anlar, sonsuz hatıralar",
+          "İlk adımı, eve getirdiği resim, kürsüdeki heyecanı… Yıllar sonra birlikte hatırlamak isteyeceğiniz anları biriktirin.",
           "İlk fotoğraftan mezuniyet gününe",
         ],
         [
@@ -90,14 +90,14 @@ export function Welcome({
         ],
         [
           "Şimdi sen de çocuğun için başla",
-          "Portfolyoyu yazdır, PDF olarak gönder veya dijital sunum bağlantısını paylaş.",
+          "E-postanla kendi alanını aç. Ailen seni davet ettiyse aile kodunla katıl.",
           "İlk anını eklemek için bir fotoğraf ya da birkaç cümle yeter.",
         ],
       ]
     : [
         [
-          "From baby steps to graduation",
-          "Keep first steps, school events and exam results alongside medals, awards and competition results.",
+          "Little moments, lasting memories",
+          "First steps, a drawing brought home, the excitement of standing on stage. Keep the moments you’ll want to remember together.",
           "From the first photo to graduation day",
         ],
         [
@@ -112,7 +112,7 @@ export function Welcome({
         ],
         [
           "Start your child’s story",
-          "Print a portfolio, send a PDF or share a link to a digital presentation.",
+          "Start your own space with email, or use a family code if you’ve been invited.",
           "Start with a picture or a few words.",
         ],
       ];

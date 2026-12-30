@@ -8,7 +8,6 @@ import ChevronRight from "lucide-react-native/icons/chevron-right";
 import Award from "lucide-react-native/icons/award";
 import type { DemoStory } from "./demoStories";
 import { StoryPhoto } from "./Media";
-import Heart from "lucide-react-native/icons/heart";
 import Share from "lucide-react-native/icons/share";
 import { PublicCard, PortfolioCard } from "./PortfolioLibrary";
 import { displayDate } from "./timeline";
@@ -365,11 +364,6 @@ export function DemoBooks({
                     {l("Aferin", "Well done")}{" "}
                     {[32, 18, 24][books.indexOf(book)]}
                   </Text>
-                  <Heart
-                    size={20}
-                    color={c.ink}
-                    style={{ marginHorizontal: 8 }}
-                  />
                   <Share
                     size={20}
                     color={c.ink}
