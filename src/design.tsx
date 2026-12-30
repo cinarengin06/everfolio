@@ -117,8 +117,10 @@ export function useDesign() {
           onAction: dark ? "#091220" : "#FFFFFF",
           accent: dark ? highlight : p.accent,
         };
+  const androidText = Platform.OS === "android" ? { includeFontPadding: false } : {};
   const s = StyleSheet.create({
     title: {
+      ...androidText,
       fontFamily: headingFont,
       fontWeight: "bold",
       fontSize: 28,
@@ -127,6 +129,7 @@ export function useDesign() {
       color: c.ink,
     },
     heading: {
+      ...androidText,
       fontFamily: headingFont,
       fontWeight: "bold",
       fontSize: 22,
@@ -134,14 +137,16 @@ export function useDesign() {
 
       color: c.ink,
     },
-    label: { color: c.ink, fontSize: 15, fontFamily: "InterSemi" },
+    label: { ...androidText, color: c.ink, fontSize: 15, fontFamily: "InterSemi" },
     body: {
+      ...androidText,
       fontFamily: "InterRegular",
       fontSize: 16,
       lineHeight: 24,
       color: c.body,
     },
     meta: {
+      ...androidText,
       fontFamily: "InterRegular",
       fontSize: 14,
       lineHeight: 20,

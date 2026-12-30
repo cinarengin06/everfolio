@@ -236,7 +236,8 @@ export function Portfolio({
     : ["My Page", "My Entries", "Add", "Portfolios", "Settings"].map((label) =>
         l(label, label),
       );
-  const { width: screenWidth } = useWindowDimensions();
+  const { width: screenWidth, fontScale } = useWindowDimensions();
+  const compactAndroidTabs = Platform.OS === "android" && (screenWidth < 380 || fontScale > 1.1);
   const icons = [House, BookOpen, Plus, Layers, CircleUserRound];
   const all = demo ? samples : data;
   const complete = all.filter(
@@ -1864,7 +1865,8 @@ export function Portfolio({
                         style={{
                           flexDirection: "row",
                           flexWrap: "wrap",
-                          gap: 8,
+                          justifyContent: "space-between",
+                          rowGap: 8,
                         }}
                       >
                         {Array.from(homeYears.keys())
@@ -1884,7 +1886,7 @@ export function Portfolio({
                                   byYear(year);
                                 }}
                                 style={{
-                                  width: (Math.min(screenWidth, 600) - 48) / 2,
+                                  width: "48.5%",
                                   overflow: "hidden",
                                   borderRadius: 16,
                                 }}
@@ -2576,10 +2578,12 @@ export function Portfolio({
                 </View>
                 {
                   <Text
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
+                    numberOfLines={compactAndroidTabs ? 2 : 1}
+                    adjustsFontSizeToFit={!compactAndroidTabs}
                     minimumFontScale={0.75}
                     style={{
+                      includeFontPadding: Platform.OS !== "android",
+                      width: "100%",
                       color:
                         i === tab ? (i === 2 ? c.onAction : c.accent) : c.ink,
                       textAlign: "center",

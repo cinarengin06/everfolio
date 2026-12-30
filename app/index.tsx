@@ -299,9 +299,13 @@ export default function Home() {
   return (
     <SafeAreaView style={s.page}>
       <ScrollView
-        automaticallyAdjustKeyboardInsets
+        automaticallyAdjustKeyboardInsets={Platform.OS === "ios"}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={[s.content, { gap: compact ? 8 : 12 }]}
+        contentContainerStyle={[
+          s.content,
+          { gap: compact ? 8 : 12 },
+          Platform.OS === "android" && compact && { justifyContent: "flex-start" },
+        ]}
         keyboardDismissMode="on-drag"
       >
         <View style={s.row}>
