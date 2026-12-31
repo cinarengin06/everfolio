@@ -9,14 +9,16 @@
       "environment": "preview",
       "android": {
         "buildType": "app-bundle"
-      }
+      },
+      "autoIncrement": true
     },
     "app-store": {
       "distribution": "store",
       "environment": "production",
       "ios": {
         "simulator": false
-      }
+      },
+      "autoIncrement": true
     }
   },
   "cli": {
