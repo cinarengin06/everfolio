@@ -1,3 +1,4 @@
+import { responsiveLayout } from "./responsive";
 import { useEffectEvent, useState, useEffect, useRef } from "react";
 import { currentLanguage, localize as l } from "./languages";
 import type { IncomingFiles } from "./incomingFiles";
@@ -15,6 +16,7 @@ import {
   Text,
   View,
   Platform,
+  useWindowDimensions,
 } from "react-native";
 import { AttachmentGallery } from "./AttachmentGallery";
 import { GradePicker } from "./GradePicker";
@@ -337,6 +339,8 @@ export function Capture({
   const [confirmStudent, confirm] = useState(false);
   const [memory, remember] = useState<{ id: string; rows: Moment[] }>();
   const { s, c } = useDesign();
+  const { width, fontScale } = useWindowDimensions();
+  const density = responsiveLayout(width, fontScale);
   const tr = i18n.language === "tr";
   const job = useRef("");
   const [analyzing, indicate] = useState(false);
@@ -1199,7 +1203,7 @@ export function Capture({
     );
   return (
     <View style={s.stack}>
-      <View style={[s.row, { justifyContent: "center", minHeight: 48 }]}>
+      <View style={[s.row, { justifyContent: "center", minHeight: 48, paddingHorizontal: 48 }]}>
         {(!first || !!saved) && (!busy || (!!analyzing && !saved)) && (
           <Pressable
             accessibilityRole="button"
@@ -1220,7 +1224,7 @@ export function Capture({
             <X size={26} color={c.ink} />
           </Pressable>
         )}
-        <Text style={s.title}>
+        <Text style={[s.title, { flex: 1, minWidth: 0, textAlign: "center" }]}>
           {initial
             ? l("Kaydı düzenle", "Edit entry")
             : l("Anı ekle", "Add memory")}
@@ -1256,7 +1260,7 @@ export function Capture({
                 accessibilityRole="button"
                 onPress={action}
                 style={({ pressed }) => ({
-                  flexBasis: "46%", flexGrow: 1, flexDirection: "row",
+                  flexBasis: density.stackCapture ? "100%" : "46%", flexGrow: 1, minWidth: 0, flexDirection: "row",
                   alignItems: "center", gap: 8, minHeight: 62, padding: 9,
                   backgroundColor: c.card, borderRadius: 16,
                   borderColor: c.line, borderWidth: 1, opacity: pressed ? 0.65 : 1,
@@ -1266,7 +1270,7 @@ export function Capture({
                   alignItems: "center", justifyContent: "center" }}>
                   <Icon size={19} color={color} />
                 </View>
-                <Text style={[s.label, { flex: 1, fontSize: 14 }]}>{label}</Text>
+                <Text style={[s.label, { flex: 1, minWidth: 0, fontSize: 15 }]}>{label}</Text>
               </Pressable>
             ))}
           </View>
@@ -1545,6 +1549,10 @@ export function Capture({
                   borderRadius: 18,
                   paddingHorizontal: 10,
                   paddingVertical: 10,
+                  minHeight: 48,
+                  maxWidth: "100%",
+                  flexShrink: 1,
+                  justifyContent: "center",
                   backgroundColor: category === id ? "#FF9764" : c.soft,
                 }}
               >

@@ -1976,7 +1976,10 @@ export function PortfolioTabs({
             }}
             style={({ pressed }) => ({
               flex: 1,
-              minHeight: 44,
+              minHeight: 48,
+              minWidth: 0,
+              paddingHorizontal: 8,
+              paddingVertical: 8,
               alignItems: "center",
               justifyContent: "center",
               borderRadius: 24,
@@ -1985,14 +1988,12 @@ export function PortfolioTabs({
             })}
           >
             <Text
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.8}
               style={[
                 s.label,
                 {
                   textAlign: "center",
-                  fontSize: 13,
+                  fontSize: 14,
+                  flexShrink: 1,
                   color: active ? c.onAction : c.body,
                 },
               ]}

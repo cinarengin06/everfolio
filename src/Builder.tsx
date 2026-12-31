@@ -561,9 +561,7 @@ export function Builder({
           {details ? <ArrowLeft color={c.ink} /> : <X color={c.ink} />}
         </Pressable>
         <Text
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          style={[s.heading, { flex: 1, textAlign: "center", marginRight: 44 }]}
+          style={[s.heading, { flex: 1, minWidth: 0, textAlign: "center", marginRight: 44, paddingVertical: 8 }]}
         >
           {preview
             ? l("Önizle", "Preview")
@@ -884,7 +882,7 @@ export function Builder({
                 <View style={{ width: 56 }}>
                   <Cover uri={covers[x.id]} category={x.category} height={54} />
                 </View>
-                <View style={{ flex: 1, gap: 3 }}>
+                <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
                   <Text style={s.label}>
                     {x.title}
                     {videos[x.id]?.length ? "  ▶ " + videos[x.id].length : ""}
