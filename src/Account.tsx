@@ -3,7 +3,7 @@ import { ProfileRow } from "./ProfileMenu";
 
 import Trash from "lucide-react-native/icons/trash-2";
 import { useState } from "react";
-import { Linking, Platform, Text, TextInput, View } from "react-native";
+import { Linking, Platform, Text, View } from "react-native";
 import * as secure from "expo-secure-store";
 import { useTranslation } from "react-i18next";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -57,16 +57,12 @@ export function Account({
   const { c, s } = useDesign();
   useTranslation();
   const [open, show] = useState(false);
-  const [email, setEmail] = useState("");
-  const [code, setCode] = useState("");
   const [busy, wait] = useState(false);
   const [error, fail] = useState(false);
   const [done, finish] = useState(false);
   function close() {
     if (busy) return;
     if (done) return exit();
-    setEmail("");
-    setCode("");
     fail(false);
     show(false);
   }
@@ -75,27 +71,6 @@ export function Account({
     wait(true);
     fail(false);
     try {
-      if (!guest) {
-        if (!email) {
-          const {
-            data: { user },
-          } = await db.auth.getUser();
-          if (!user?.email || user.id !== uid) throw Error();
-          const { error } = await db.auth.signInWithOtp({
-            email: user.email,
-            options: { shouldCreateUser: false },
-          });
-          if (error) throw error;
-          setEmail(user.email);
-          return;
-        }
-        const verified = await db.auth.verifyOtp({
-          email,
-          token: code,
-          type: "email",
-        });
-        if (verified.error || verified.data.user?.id !== uid) throw Error();
-      }
       const { data: rows } = await db.from("moments").select("id");
       const { data } = await db
         .rpc("request_account_deletion", { confirmation: "DELETE" })
@@ -114,8 +89,7 @@ export function Account({
         ]);
     } catch {
       fail(true);
-      setCode("");
-    } finally {
+      } finally {
       wait(false);
     }
   }
@@ -156,37 +130,21 @@ export function Account({
                   : "This cannot be undone. All profiles, memories and portfolios in families you own, including other members’ contributions, will be erased. Your memories, files and portfolios in other families will also be removed. Related publications and links will close. Download anything you want to keep first.",
               )}
             </Text>
-            {!!email && (
-              <>
-                <Text style={s.body}>{email}</Text>
-                <TextInput
-                  style={s.input}
-                  value={code}
-                  maxLength={6}
-                  keyboardType="number-pad"
-                  textContentType="oneTimeCode"
-                  placeholder={l("6 haneli kod", "6-digit code")}
-                  onChangeText={setCode}
-                />
-              </>
-            )}
             {error && (
               <Text accessibilityRole="alert" style={{ color: c.danger }}>
                 {l(
-                  "İşlem doğrulanamadı. Kodunu kontrol et veya yeni kod almak için yeniden başla.",
-                  "Could not confirm. Check the code or restart to request a new one.",
+                  "Silme talebi tamamlanamadı. Lütfen tekrar dene.",
+                  "Deletion request failed. Please try again.",
                 )}
               </Text>
             )}
             <Button
-              disabled={busy || (!!email && !/^\d{6}$/.test(code))}
+              disabled={busy}
               press={proceed}
               text={
                 busy
                   ? l("İşlem yapılıyor…", "Working…")
-                  : guest || email
-                    ? l("Kalıcı olarak sil", "Delete permanently")
-                    : l("Doğrulama kodu gönder", "Send verification code")
+                  : l("Evet, hesabımı sil", "Yes, delete my account")
               }
             />
             <Button

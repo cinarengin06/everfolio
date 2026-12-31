@@ -288,7 +288,9 @@
 
       "template": {
         "confirmation": {"subject": "Everfolio | Kodunuz", "content_path": "./supabase/templates/confirmation.html"},
-        "magic_link": {"subject": "Everfolio | Kodunuz", "content_path": "./supabase/templates/magic_link.html"}
+        "magic_link": {"subject": "Everfolio | Kodunuz", "content_path": "./supabase/templates/magic_link.html"},
+        "recovery": {"subject": "Everfolio | Şifrenizi sıfırlayın", "content_path": "./supabase/templates/recovery.html"},
+        "email_change": {"subject": "Everfolio | E-posta değişikliğini doğrulayın", "content_path": "./supabase/templates/email_change.html"}
       },
       // Uncomment to customize email template
       // "template": {

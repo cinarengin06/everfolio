@@ -9,6 +9,7 @@ if (form) {
   const email = form.elements.email,
     token = form.elements.token,
     statusText = document.querySelector("[role=status]");
+  let session;
   async function post(path, body, jwt) {
     const response = await fetch(config.url + path, {
       method: "POST",
@@ -31,12 +32,18 @@ if (form) {
     statusText.textContent = "…";
     const address = email.value.trim();
     try {
-      if (token.disabled) {
+      if (session) {
+        if (!window.confirm(en ? "Permanently delete your account?" : "Hesabını kalıcı olarak silmek istediğine emin misin?")) return;
+        if (await post("/rest/v1/rpc/request_account_deletion", { confirmation: "DELETE" }, session) !== true) throw Error();
+        session = undefined;
+        form.hidden = true;
+        statusText.textContent = en ? "Deletion requested." : "Silme talebin alındı.";
+      } else if (token.disabled) {
         await post("/auth/v1/otp", { email: address, create_user: false });
         email.readOnly = true;
         token.disabled = false;
         document.querySelector("#confirm").hidden = false;
-        button.textContent = en ? "Delete permanently" : "Kalıcı olarak sil";
+        button.textContent = en ? "Sign in" : "Giriş yap";
         button.style.background = "#a62e42";
         token.focus();
         statusText.textContent = en
@@ -48,20 +55,12 @@ if (form) {
           type: "email",
           token: token.value,
         });
-        if (
-          !result.access_token ||
-          (await post(
-            "/rest/v1/rpc/request_account_deletion",
-            { confirmation: "DELETE" },
-            result.access_token,
-          )) !== true
-        )
-          throw Error();
-        form.reset();
-        form.hidden = true;
-        statusText.textContent = en
-          ? "Request accepted. Your archive was removed. File and account cleanup will follow."
-          : "Talebin alındı. Arşivin kaldırıldı. Dosyaların ve giriş hesabın arka planda silinecek.";
+        if (!result.access_token) throw Error();
+        session = result.access_token;
+        token.disabled = true;
+        document.querySelector("#confirm").hidden = true;
+        button.textContent = en ? "Delete my account" : "Hesabımı sil";
+        statusText.textContent = en ? "Signed in." : "Giriş yapıldı.";
       }
     } catch {
       token.value = "";
