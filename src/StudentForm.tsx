@@ -1,5 +1,6 @@
 import { localize as l } from "./languages";
 import Camera from "lucide-react-native/icons/camera";
+import CircleUserRound from "lucide-react-native/icons/circle-user-round";
 import { GradePicker } from "./GradePicker";
 import { useRef, useState } from "react";
 import { View, Text, Image, Platform } from "react-native";
@@ -27,7 +28,7 @@ export function StudentForm({
   const [name, rename] = useState(student?.display_name ?? "");
   const [school, setSchool] = useState(student?.school ?? "");
   const [grade, setGrade] = useState(student?.grade ?? "");
-  const [more, expand] = useState(!!student);
+  const [more, expand] = useState(first || !!student);
   const [busy, wait] = useState(false);
   const [error, fail] = useState(false);
   const [photo, setPhoto] = useState<string | null | undefined>(
@@ -91,8 +92,13 @@ export function StudentForm({
     }
   }
   return (
-    <View style={s.card}>
-      <Text style={s.heading}>
+    <View style={[s.card, first && { padding: 22, gap: 16, borderRadius: 24 }]}>
+      {first && (
+        <View style={{ width: 68, height: 68, backgroundColor: c.soft, borderRadius: 24, alignItems: "center", justifyContent: "center" }}>
+          <CircleUserRound size={35} strokeWidth={1.5} color={c.ink} />
+        </View>
+      )}
+      <Text accessibilityRole="header" style={first ? s.title : s.heading}>
         {first
           ? l("Çocuğunu tanıyalım", "Your child’s profile")
           : student
@@ -102,8 +108,8 @@ export function StudentForm({
       {first && (
         <Text style={s.body}>
           {l(
-            "Küçük anların, ilklerin ve gurur duyduğunuz günlerin birikeceği yer burası. Kimin hikâyesini saklayalım?",
-            "A place to keep the little moments, the firsts and the days that made you proud. Whose story shall we save?",
+            "Çocuğunun adını yaz, dilersen okulunu ve sınıfını ekle. Birlikte ilk portfolyosunu oluşturalım.",
+            "Enter your child’s name and optionally their school and grade. Let’s start their first portfolio.",
           )}
         </Text>
       )}
@@ -152,6 +158,7 @@ export function StudentForm({
             ? l("Çocuğunun adı", "Child’s name")
             : l("Ad veya takma ad", "Name or nickname")
         }
+        placeholder={first ? l("Örn. Deniz Kaya", "e.g. Alex Morgan") : undefined}
         autoCapitalize="words"
         autoCorrect={false}
         maxLength={80}
