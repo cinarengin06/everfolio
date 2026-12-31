@@ -1,3 +1,4 @@
+import { responsiveLayout } from "./responsive";
 import { localize as l } from "./languages";
 import { LanguagePicker } from "./LanguagePicker";
 import { DemoEntry } from "./Demo";
@@ -73,7 +74,8 @@ export function Welcome({
   const { i18n } = useTranslation(),
     tr = i18n.language === "tr";
   const [step, go] = useState(0);
-  const { height } = useWindowDimensions();
+  const { height, width, fontScale } = useWindowDimensions();
+  const density = responsiveLayout(width, fontScale);
   const pages = tr
     ? [
         [
@@ -128,7 +130,7 @@ export function Welcome({
         contentContainerStyle={{
           flexGrow: 1,
           gap: 18,
-          paddingHorizontal: 23,
+          paddingHorizontal: density.compact ? 16 : 23,
           paddingVertical: 12,
           width: "100%",
           maxWidth: 520,
@@ -136,7 +138,7 @@ export function Welcome({
         }}
       >
         <View style={s.between}>
-          <View style={s.row}>
+          <View style={[s.wrap, { flex: 1, justifyContent: "space-between" }]}>
             <LanguagePicker />
             <Pressable
               accessibilityRole="button"
@@ -155,7 +157,7 @@ export function Welcome({
           <View
             style={{
               width: "82%",
-              maxWidth: Math.min(285, height * (demo ? 0.27 : 0.34)),
+              maxWidth: Math.min(285, height * (density.compact ? 0.23 : demo ? 0.27 : 0.34)),
               aspectRatio: 1,
               borderRadius: 24,
               overflow: "hidden",
@@ -215,11 +217,13 @@ export function Welcome({
                 borderRadius: 18,
                 backgroundColor: c.action,
                 justifyContent: "center",
+                paddingHorizontal: 12,
+                paddingVertical: 8,
               },
             ]}
             onPress={() => (last ? finish() : go(step + 1))}
           >
-            <Text style={[s.label, { color: c.onAction }]}>
+            <Text style={[s.label, { color: c.onAction, flexShrink: 1, minWidth: 0, textAlign: "center" }]}>
               {last && !demo
                 ? l("Bitir", "Finish")
                 : last
@@ -230,7 +234,7 @@ export function Welcome({
           </Pressable>
           {demo && (
             <>
-              <View style={s.row}>
+              <View style={[s.row, { flexDirection: density.stackLogin ? "column" : "row", alignItems: "stretch" }]}>
                 {[finish, join].map(
                   (action, i) =>
                     action && (
@@ -238,8 +242,9 @@ export function Welcome({
                         accessibilityRole="button"
                         key={i}
                         style={{
-                          flex: 1,
-                          minHeight: 45,
+                          flex: density.stackLogin ? undefined : 1,
+                          minWidth: 0,
+                          minHeight: 48,
                           justifyContent: "center",
                           padding: 6,
                           borderRadius: 12,

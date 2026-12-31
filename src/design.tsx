@@ -117,7 +117,7 @@ export function useDesign() {
           onAction: dark ? "#091220" : "#FFFFFF",
           accent: dark ? highlight : p.accent,
         };
-  const androidText = Platform.OS === "android" ? { includeFontPadding: false } : {};
+  const androidText = Platform.OS === "android" ? { includeFontPadding: true } : {};
   const s = StyleSheet.create({
     title: {
       ...androidText,
@@ -276,7 +276,6 @@ export function Button({
       });
     }
   }
-  if (pending) return <Loading label={l("İşlem yapılıyor…", "Working…")} />;
   const Icon =
     icon ??
     actionIcons.get(text) ??
@@ -285,13 +284,17 @@ export function Button({
   if (detail)
     return (
       <Pressable
-        disabled={disabled}
+        disabled={disabled || pending}
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel ?? text}
+        accessibilityState={{ disabled: disabled || pending, busy: pending }}
         onPress={activate}
         style={({ pressed }) => ({
           minHeight: 52,
           paddingHorizontal: 8,
+          maxWidth: "100%",
+          minWidth: 0,
+          flexShrink: 1,
           flexDirection: "row",
           alignItems: "center",
           gap: 14,
@@ -300,11 +303,12 @@ export function Button({
           opacity: disabled || pressed ? 0.55 : 1,
         })}
       >
-        {Icon &&
+        {pending ? <ActivityIndicator size="small" color={c.ink} /> : Icon &&
           createElement(Icon, { size: 21, color: c.ink, strokeWidth: 1.6 })}
         <Text
           style={{
             flex: 1,
+            minWidth: 0,
             fontFamily: "InterRegular",
             fontSize: 16,
             color: c.ink,
@@ -319,7 +323,8 @@ export function Button({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? text}
-      disabled={disabled}
+      disabled={disabled || pending}
+      accessibilityState={{ disabled: disabled || pending, busy: pending }}
       onPress={activate}
       style={({ pressed }) => ({
         minHeight: 48,
@@ -328,8 +333,10 @@ export function Button({
         justifyContent: "center",
         alignItems: "center",
         maxWidth: "100%",
-        paddingHorizontal: 16,
-        transform: [{ scale: pressed ? 0.975 : 1 }],
+        minWidth: 0,
+        flexShrink: 1,
+        paddingHorizontal: 14,
+        transform: [{ scale: Platform.OS === "android" ? 1 : pressed ? 0.975 : 1 }],
         paddingVertical: 10,
         borderRadius: 13,
         borderWidth: 1,
@@ -338,11 +345,13 @@ export function Button({
         opacity: disabled ? 0.45 : pressed ? 0.72 : 1,
       })}
     >
-      {Icon && createElement(Icon, { size: iconAbove ? 22 : 18, color })}
+      {pending ? <ActivityIndicator size="small" color={color} /> : Icon && createElement(Icon, { size: iconAbove ? 22 : 18, color })}
       <Text
         style={{
           color,
           flexShrink: 1,
+          minWidth: 0,
+          maxWidth: "100%",
           fontSize: 16,
           fontFamily: "InterSemi",
           textAlign: "center",
@@ -576,6 +585,7 @@ export function Tile({
   count,
   wide = false,
   compact = false,
+  columns,
 }: {
   label: string;
   icon: ReactNode;
@@ -584,6 +594,7 @@ export function Tile({
   count?: number;
   wide?: boolean;
   compact?: boolean;
+  columns?: 1 | 2 | 4;
 }) {
   const { c } = useDesign();
   return (
@@ -607,12 +618,12 @@ export function Tile({
         borderWidth: 1,
         borderColor: c.isLight ? c.line : "#FFFFFFAA",
         borderRadius: wide ? 18 : 14,
-        flexGrow: compact ? 1 : 1,
-        flexBasis: compact ? 0 : wide ? "45%" : "29%",
-        minWidth: compact ? 0 : undefined,
-        minHeight: wide ? 120 : compact ? 72 : 68,
+        flexGrow: 1,
+        flexBasis: columns === 1 ? "100%" : columns === 2 ? "45%" : compact ? 0 : wide ? "45%" : "29%",
+        minWidth: 0,
+        minHeight: wide ? 120 : columns && columns < 4 ? 88 : compact ? 72 : 68,
         paddingVertical: wide ? 12 : 7,
-        paddingHorizontal: compact ? 2 : 4,
+        paddingHorizontal: columns && columns < 4 ? 8 : compact ? 4 : 4,
         alignItems: "center",
         justifyContent: "center",
         gap: wide ? 8 : 5,
@@ -621,14 +632,15 @@ export function Tile({
     >
       {icon}
       <Text
-        adjustsFontSizeToFit
-        numberOfLines={2}
+        adjustsFontSizeToFit={!columns}
+        numberOfLines={columns ? undefined : 2}
         minimumFontScale={0.9}
         style={{
           color: tokens.navy,
           fontFamily: "InterSemi",
-          fontSize: wide ? 16 : compact ? 10 : 12,
+          fontSize: wide ? 16 : columns && columns < 4 ? 14 : compact ? 11 : 12,
           textAlign: "center",
+          maxWidth: "100%",
         }}
       >
         {label}

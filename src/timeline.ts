@@ -38,9 +38,10 @@ export function displayDate(d: string | null, tr: boolean) {
   if (!d) return l("Tarihsiz", "Undated");
   if (d.length === 4) return d;
   const [, m, day] = d.split("-");
-  const month = new Date(2000, Number(m) - 1, 1).toLocaleString(
+  // The middle of the month avoids month-boundary shifts in native Intl formatters.
+  const month = new Date(Date.UTC(2000, Number(m) - 1, 15, 12)).toLocaleString(
     dateLocale("en-US"),
-    { month: "long" },
+    { month: "long", timeZone: "UTC", calendar: "gregory" },
   );
   return (day ? Number(day) + " " : "") + month + " " + d.slice(0, 4);
 }

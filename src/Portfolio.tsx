@@ -1,3 +1,4 @@
+import { responsiveLayout } from "./responsive";
 import { claimThemePrompt } from "./favoriteStore";
 import { ThemePicker } from "./ThemePicker";
 import { localize as l } from "./languages";
@@ -242,7 +243,18 @@ export function Portfolio({
         l(label, label),
       );
   const { width: screenWidth, fontScale } = useWindowDimensions();
-  const compactAndroidTabs = Platform.OS === "android" && (screenWidth < 380 || fontScale > 1.1);
+  const density = responsiveLayout(screenWidth, fontScale);
+  const compactAndroidTabs = Platform.OS === "android" && density.compact;
+  const tabLabels = compactAndroidTabs
+    ? [labels[0], l("Kayıtlar", "Entries"), labels[2], l("Portfolyo", "Portfolio"), labels[4]]
+    : labels;
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+  useEffect(() => {
+    if (Platform.OS !== "android") return;
+    const show = Keyboard.addListener("keyboardDidShow", () => setKeyboardVisible(true));
+    const hide = Keyboard.addListener("keyboardDidHide", () => setKeyboardVisible(false));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
   const icons = [House, BookOpen, Plus, Layers, CircleUserRound];
   const all = demo ? samples : data;
   const complete = all.filter(
@@ -389,6 +401,7 @@ export function Portfolio({
   }
   function go(n: number) {
     if (demo && n === 2) return;
+    Keyboard.dismiss();
     setFirstChoice("");
     setNotice("");
     progress("");
@@ -547,10 +560,11 @@ export function Portfolio({
     open(x.id);
     top();
   }
-  function cover(x: Entry, height: number, zoom = false) {
+  function cover(x: Entry, height: number, zoom = false, fit: "cover" | "contain" = "cover") {
     const content = (
       <Cover
         video={!!videos[x.id]?.length}
+        fit={fit}
         uri={covers[x.id]}
         height={height}
         category={x.category}
@@ -745,7 +759,7 @@ export function Portfolio({
     <View
       style={{
         flexDirection: "row",
-        flexWrap: "nowrap",
+        flexWrap: density.homeColumns < 4 ? "wrap" : "nowrap",
         gap: 7,
         alignItems: "stretch",
       }}
@@ -771,7 +785,8 @@ export function Portfolio({
                   ? homeStats[2].value
                   : homeStats[3].value
           }
-          compact
+          compact={density.homeColumns === 4}
+          columns={density.homeColumns}
           icon={<Icon size={18} strokeWidth={2.1} color={tones[i][2]} />}
           press={() => {
             go(1);
@@ -810,7 +825,7 @@ export function Portfolio({
   if (showStarter) {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
-        <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: "center", padding: 24, gap: 18, maxWidth: 520, width: "100%", alignSelf: "center" }}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: density.compact ? "flex-start" : "center", padding: density.compact ? 16 : 24, gap: 18, maxWidth: 520, width: "100%", alignSelf: "center" }}>
           <Brand home />
           <Text accessibilityRole="header" style={s.title}>
             {l("İlk anını birlikte ekleyelim", "Let’s add your first memory")}
@@ -832,7 +847,7 @@ export function Portfolio({
                 <View style={{ width: 52, height: 52, borderRadius: 16, backgroundColor: tint, alignItems: "center", justifyContent: "center" }}>
                   <Icon size={26} color={color} />
                 </View>
-                <View style={{ flex: 1, gap: 4 }}>
+                <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
                   <Text style={s.label}>{title}</Text>
                   <Text style={s.meta}>{detail}</Text>
                 </View>
@@ -939,7 +954,8 @@ export function Portfolio({
               : undefined
           }
           ref={ref}
-          automaticallyAdjustKeyboardInsets
+          automaticallyAdjustKeyboardInsets={Platform.OS === "ios"}
+          keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{
             gap: 10,
@@ -1846,7 +1862,7 @@ export function Portfolio({
                               borderColor: c.line,
                             }}
                           >
-                            {cover(entry, 112)}
+                            {cover(entry, 150, false, "contain")}
                             <View style={{ padding: 9, gap: 4 }}>
                               <Text
                                 numberOfLines={2}
@@ -1879,7 +1895,7 @@ export function Portfolio({
                               borderColor: c.line,
                             }}
                           >
-                            {cover(entry, 112)}
+                            {cover(entry, 150, false, "contain")}
                             <View style={{ padding: 9, gap: 4 }}>
                               <Text
                                 numberOfLines={2}
@@ -1934,15 +1950,11 @@ export function Portfolio({
                                   borderRadius: 16,
                                 }}
                               >
-                                {cover(feature, 112)}
+                                {cover(feature, 150, false, "contain")}
                                 <View
                                   style={{
-                                    position: "absolute",
-                                    bottom: 0,
-                                    left: 0,
-                                    right: 0,
                                     paddingVertical: 6,
-                                    backgroundColor: "#09213BAA",
+                                    backgroundColor: "#09213B",
                                   }}
                                 >
                                   <Text
@@ -2101,6 +2113,7 @@ export function Portfolio({
                             s.row,
                             {
                               flex: 1,
+                              minWidth: 0,
                               backgroundColor: c.isLight ? c.soft : c.card,
                               borderRadius: 14,
                               paddingLeft: 12,
@@ -2146,6 +2159,8 @@ export function Portfolio({
                             s.row,
                             {
                               maxWidth: "38%",
+                              flexShrink: 1,
+                              minWidth: 0,
                               borderRadius: 28,
                               minHeight: 44,
                               paddingHorizontal: 2,
@@ -2249,13 +2264,15 @@ export function Portfolio({
                               ]}
                             >
                               <Text
-                                numberOfLines={1}
-                                adjustsFontSizeToFit
+                                numberOfLines={2}
+                                adjustsFontSizeToFit={false}
                                 minimumFontScale={0.8}
                                 style={[
                                   s.label,
                                   {
                                     flexShrink: 1,
+                                    minWidth: 0,
+                                    textAlign: "center",
                                     fontSize: 14,
                                     color: active ? c.accent : c.sub,
                                   },
@@ -2547,12 +2564,12 @@ export function Portfolio({
             />
           </View>
         )}
-        {!!id && (
+        {!!id && !keyboardVisible && (
           <View
             style={{
               ...(c.isLight ? {} : lift),
               backgroundColor: c.isLight ? c.card : c.bg,
-              paddingHorizontal: 6,
+              paddingHorizontal: compactAndroidTabs ? 3 : 6,
               flexDirection: "row",
               maxWidth: 600,
               width: "100%",
@@ -2583,12 +2600,15 @@ export function Portfolio({
                 }}
                 style={{
                   flex: 1,
+                  minWidth: 0,
                   alignItems: "center",
                   justifyContent: "center",
                   gap: 2,
                   borderRadius: 16,
                   minHeight: 58,
-                  marginHorizontal: 2,
+                  marginHorizontal: compactAndroidTabs ? 1 : 2,
+                  paddingHorizontal: 2,
+                  paddingVertical: 3,
                   backgroundColor:
                     i === tab ? (i === 2 ? c.action : c.soft) : "transparent",
                   opacity: i === 2 && !writable ? 0.35 : 1,
@@ -2621,11 +2641,11 @@ export function Portfolio({
                 </View>
                 {
                   <Text
-                    numberOfLines={compactAndroidTabs ? 2 : 1}
-                    adjustsFontSizeToFit={!compactAndroidTabs}
-                    minimumFontScale={0.75}
+                    numberOfLines={2}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.85}
                     style={{
-                      includeFontPadding: Platform.OS !== "android",
+                      includeFontPadding: true,
                       width: "100%",
                       color:
                         i === tab ? (i === 2 ? c.onAction : c.accent) : c.ink,
@@ -2634,7 +2654,7 @@ export function Portfolio({
                       fontFamily: "InterSemi",
                     }}
                   >
-                    {labels[i]}
+                    {tabLabels[i]}
                   </Text>
                 }
               </Pressable>

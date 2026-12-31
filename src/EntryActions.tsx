@@ -1,5 +1,6 @@
+import { responsiveLayout } from "./responsive";
 import { createContext, useContext } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, Text, View, useWindowDimensions } from "react-native";
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react-native";
 import { tones, useDesign } from "./design";
@@ -60,6 +61,8 @@ export function EntryAction({
 }) {
   const { s, c } = useDesign();
   const compact = useContext(Compact);
+  const { width, fontScale } = useWindowDimensions();
+  const density = responsiveLayout(width, fontScale);
   const color = danger ? c.danger : selected ? "#EC5045" : tones[tone][2];
   if (compact)
     return (
@@ -94,8 +97,9 @@ export function EntryAction({
       onPress={run}
       style={({ pressed }) => ({
         flexGrow: 1,
-        flexBasis: "15%",
-        minWidth: 46,
+        flexBasis: density.entryColumns === 2 ? "45%" : density.entryColumns === 3 ? "29%" : "15%",
+        minWidth: 0,
+        maxWidth: "100%",
         alignItems: "center",
         gap: 5,
         minHeight: 54,
@@ -114,10 +118,7 @@ export function EntryAction({
         <Icon size={22} strokeWidth={2.1} color={color} fill={selected ? color : "none"} />
       </View>
       <Text
-        numberOfLines={1}
-        adjustsFontSizeToFit
-        minimumFontScale={0.82}
-        style={[s.meta, { textAlign: "center", fontSize: 11, color: c.ink }]}
+        style={[s.meta, { textAlign: "center", fontSize: 12, color: c.ink, maxWidth: "100%", flexShrink: 1 }]}
       >
         {label}
       </Text>

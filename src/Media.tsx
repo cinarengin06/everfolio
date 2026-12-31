@@ -337,12 +337,15 @@ export function Cover({
   uri,
   height = 130,
   video = false,
+  fit = "cover",
 }: {
   category: string;
   uri?: string | number;
   height?: number;
   video?: boolean;
+  fit?: "cover" | "contain";
 }) {
+  const { c } = useDesign();
   const Icon =
     category === "certificate" || category === "achievement"
       ? Medal
@@ -356,8 +359,9 @@ export function Cover({
     return (
       <ThumbnailImage
         fadeDuration={0}
+        resizeMode={fit}
         accessibilityLabel={l("Kayıt görseli", "Entry image")}
-        style={{ width: "100%", height, borderRadius: 18 }}
+        style={{ width: "100%", height, borderRadius: 18, backgroundColor: fit === "contain" ? c.soft : undefined }}
         source={typeof uri === "string" ? { uri } : uri}
       />
     );

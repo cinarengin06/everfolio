@@ -1,5 +1,6 @@
+import { responsiveLayout } from "./responsive";
 import { useState, type ReactNode } from "react";
-import { View, Text, Pressable } from "react-native";
+import { View, Text, Pressable, useWindowDimensions } from "react-native";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
 import ChevronDown from "lucide-react-native/icons/chevron-down";
 import { tones, useDesign, Sheet } from "./design";
@@ -23,12 +24,15 @@ export function ProfileRow({
   press,
 }: RowProps) {
   const { s, c } = useDesign();
+  const { width, fontScale } = useWindowDimensions();
+  const { compact } = responsiveLayout(width, fontScale);
   const color = danger ? c.danger : tones[tone][2];
   const Arrow = expanded ? ChevronDown : ChevronRight;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ expanded }}
+      accessibilityLabel={[label, value].filter(Boolean).join(", ")}
       onPress={press}
       style={({ pressed }) => [
         s.row,
@@ -47,13 +51,12 @@ export function ProfileRow({
       >
         <Icon size={18} color={color} strokeWidth={2.1} />
       </View>
-      <Text style={[s.label, { flex: 1 }, danger && { color: c.danger }]}>
-        {label}
-      </Text>
-      {!!value && (
-        <Text numberOfLines={1} style={[s.meta, { maxWidth: "38%" }]}>
-          {value}
-        </Text>
+      <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+        <Text style={[s.label, danger && { color: c.danger }]}>{label}</Text>
+        {!!value && compact && <Text style={s.meta}>{value}</Text>}
+      </View>
+      {!!value && !compact && (
+        <Text style={[s.meta, { maxWidth: "38%", flexShrink: 1 }]}>{value}</Text>
       )}
       {!danger && <Arrow size={17} color={c.sub} />}
     </Pressable>

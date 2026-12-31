@@ -1,3 +1,4 @@
+import { responsiveLayout } from "../src/responsive";
 import { localize as l } from "../src/languages";
 import { LanguagePicker } from "../src/LanguagePicker";
 import Mail from "lucide-react-native/icons/mail";
@@ -61,7 +62,8 @@ export default function Home() {
   };
   const { t, i18n } = useTranslation();
   const { height, width, fontScale } = useWindowDimensions();
-  const compact = height < 735 || width < 360 || fontScale > 1.15;
+  const density = responsiveLayout(width, fontScale);
+  const compact = height < 735 || density.compact;
   const [guest, isGuest] = useState(false);
   const [uid, setUid] = useState("");
   const [notificationPortfolioId, setNotificationPortfolioId] = useState("");
@@ -322,7 +324,7 @@ export default function Home() {
           {waiting ? t("code") : signed ? t("home") : "Everfolio"}
         </Text>
         {!waiting && (
-          <View style={s.row}>
+          <View style={[s.row, { gap: 8, flexDirection: density.stackLogin ? "column" : "row", alignItems: "stretch" }]}>
             {[false, true].map((x) => (
               <Pressable
                 key={String(x)}
@@ -335,7 +337,8 @@ export default function Home() {
                   setPin("");
                 }}
                 style={{
-                  flex: 1,
+                  flex: density.stackLogin ? undefined : 1,
+                  minWidth: 0,
                   padding: 10,
                   minHeight: 55,
                   borderRadius: 14,
@@ -533,5 +536,7 @@ const shared = StyleSheet.create({
     fontFamily: "InterSemi",
     color: tokens.navy,
     fontSize: 16,
+    flexShrink: 1,
+    minWidth: 0,
   },
 });
