@@ -18,7 +18,7 @@ import Check from "lucide-react-native/icons/circle-check";
 import ArrowRight from "lucide-react-native/icons/arrow-right";
 import { useDesign } from "./design";
 
-const key = "everfolio.intro.v1";
+const key = "everfolio.intro.v2";
 function persistWelcome() {
   if (Platform.OS === "web") {
     try {
@@ -53,7 +53,10 @@ export function useWelcome(signed: boolean | null) {
     persistWelcome();
   }
   useEffect(() => {
-    if (signed && seen === false) persistWelcome();
+    if (signed && seen === false) {
+      set(true);
+      persistWelcome();
+    }
   }, [signed, seen]);
   return { seen: signed && seen === false ? true : seen, finish };
 }
@@ -79,13 +82,13 @@ export function Welcome({
           "İlk fotoğraftan mezuniyet gününe",
         ],
         [
-          "Her anıya yer var",
-          "Bir konserin videosunu, ilk şarkısının ses kaydını ya da çizdiği bir resmin fotoğrafını ekle.",
-          "PDF, sunum, fotoğraf, video ve ses",
+          "Sertifikalar ve başarılar",
+          "Sertifikalarını, yarışma derecelerini, ödüllerini ve madalyalarını tek bir yerde sakla.",
+          "Sertifika, yarışma, fotoğraf ve PDF",
         ],
         [
-          "Bir hikâye, farklı portfolyolar",
-          "Anıları seçerek bir STEM koleksiyonu, akademik portfolyo veya yıllık oluştur.",
+          "Projelerden portfolyoya",
+          "Okul projelerini, sunumlarını ve STEM çalışmalarını yükle; seçtiğin kayıtlarla portfolyo oluştur.",
           "Okul başvuruları için çalışmalarını bir araya getir.",
         ],
         [
@@ -101,13 +104,13 @@ export function Welcome({
           "From the first photo to graduation day",
         ],
         [
-          "A place for every memory",
-          "Add a concert video, a recording of a first song or a picture of a drawing.",
-          "PDFs, slides, photos, video and audio",
+          "Certificates and achievements",
+          "Keep certificates, competition results, awards and medals in one place.",
+          "Certificates, competitions, photos and PDFs",
         ],
         [
-          "One story, many portfolios",
-          "Turn selected memories into a STEM collection, an academic portfolio or a yearbook.",
+          "From projects to portfolios",
+          "Upload school projects, presentations and STEM work, then turn selected entries into a portfolio.",
           "Gather work for school applications.",
         ],
         [
