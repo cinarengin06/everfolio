@@ -6,7 +6,9 @@ import { withProfile, type ProfileFields } from "./profiles";
 import { StudentForm } from "./StudentForm";
 import { Portfolio } from "./Portfolio";
 import { useState, useRef, useEffect, useCallback } from "react";
-import { Text, View, AppState } from "react-native";
+import { Text, View, AppState, ScrollView } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { useLaunchReady } from "./launch";
 import { useTranslation } from "react-i18next";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Student, Invite } from "./auth";
@@ -41,6 +43,7 @@ export function Family({
   const [groups, set] = useState<Group[]>([]);
   const [expires, setExpires] = useState(0);
   const [selected, select] = useState("");
+  const [starterStudent, setStarterStudent] = useState("");
   const [busy, wait] = useState(true),
     [error, fail] = useState(false);
 
@@ -69,7 +72,9 @@ export function Family({
     fail(false);
     stamp(Date.now());
     select((previous) =>
-      f.data.some((x) => x.id === previous) ? previous : (f.data[0]?.id ?? ""),
+      f.data.some((x) => x.id === previous)
+        ? previous
+        : (f.data.find((x) => s.data.some((student) => student.family_id === x.id && !student.archived_at))?.id ?? f.data[0]?.id ?? ""),
     );
 
     set(
@@ -212,6 +217,8 @@ export function Family({
     }
     return row;
   }
+  const needsProfile = !guest && !active.length && (!group || !!canWrite);
+  useLaunchReady(initialized && (needsProfile || error || !active.length));
   if (!initialized)
     return (
       <View
@@ -220,6 +227,28 @@ export function Family({
         <Loading label={l("Yükleniyor…", "Loading…")} />
       </View>
     );
+  if (needsProfile) {
+    return (
+      <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
+        <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets
+          contentContainerStyle={{ flexGrow: 1, justifyContent: "center", padding: 24, gap: 20, width: "100%", maxWidth: 520, alignSelf: "center" }}>
+          <Text style={[s.title, { fontSize: 26 }]}>Everfolio</Text>
+          {error ? (
+            <View style={s.card}>
+              <Text accessibilityRole="alert" style={s.body}>{l("Profil bilgilerine ulaşılamadı.", "Could not load your profile.")}</Text>
+              {button(l("Tekrar dene", "Retry"), () => void run(async () => {}), true)}
+            </View>
+          ) : (
+            <StudentForm first tr={i18n.language === "tr"} save={async (values) => {
+              const row = await saveProfile(values);
+              setStarterStudent(row.id);
+            }} />
+          )}
+          {button(l("Çıkış yap", "Sign out"), exit)}
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
   return (
     <Portfolio
       key={id}
@@ -242,20 +271,13 @@ export function Family({
       }
       authError={authError}
       openPortfolioId={openPortfolioId}
+      starterStudentId={starterStudent}
+      finishStarter={() => setStarterStudent("")}
     >
       {guest && !group && !busy && (
         <Text style={s.body}>
           {l("Aile erişimin sona erdi.", "Your family access has ended.")}
         </Text>
-      )}
-      {!guest && !group && !busy && !error && (
-        <StudentForm
-          first
-          tr={i18n.language === "tr"}
-          save={async (values) => {
-            await saveProfile(values);
-          }}
-        />
       )}
       {(owner || groups.length > 1) && (
         <>
