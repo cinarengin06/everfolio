@@ -560,10 +560,11 @@ export function Portfolio({
     open(x.id);
     top();
   }
-  function cover(x: Entry, height: number, zoom = false) {
+  function cover(x: Entry, height: number, zoom = false, fit: "cover" | "contain" = "cover") {
     const content = (
       <Cover
         video={!!videos[x.id]?.length}
+        fit={fit}
         uri={covers[x.id]}
         height={height}
         category={x.category}
@@ -1861,7 +1862,7 @@ export function Portfolio({
                               borderColor: c.line,
                             }}
                           >
-                            {cover(entry, 112)}
+                            {cover(entry, 150, false, "contain")}
                             <View style={{ padding: 9, gap: 4 }}>
                               <Text
                                 numberOfLines={2}
@@ -1894,7 +1895,7 @@ export function Portfolio({
                               borderColor: c.line,
                             }}
                           >
-                            {cover(entry, 112)}
+                            {cover(entry, 150, false, "contain")}
                             <View style={{ padding: 9, gap: 4 }}>
                               <Text
                                 numberOfLines={2}
@@ -1949,15 +1950,11 @@ export function Portfolio({
                                   borderRadius: 16,
                                 }}
                               >
-                                {cover(feature, 112)}
+                                {cover(feature, 150, false, "contain")}
                                 <View
                                   style={{
-                                    position: "absolute",
-                                    bottom: 0,
-                                    left: 0,
-                                    right: 0,
                                     paddingVertical: 6,
-                                    backgroundColor: "#09213BAA",
+                                    backgroundColor: "#09213B",
                                   }}
                                 >
                                   <Text
