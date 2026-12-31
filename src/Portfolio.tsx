@@ -141,6 +141,8 @@ type Props = {
   authError?: string;
   owner?: boolean;
   openPortfolioId?: string;
+  starterStudentId?: string;
+  finishStarter?: () => void;
 };
 export function Portfolio({
   db,
@@ -156,6 +158,8 @@ export function Portfolio({
   authError,
   owner,
   openPortfolioId,
+  starterStudentId,
+  finishStarter,
 }: Props) {
   const { i18n, t } = useTranslation(),
     tr = i18n.language === "tr";
@@ -195,6 +199,7 @@ export function Portfolio({
   const current = students.find((x) => x.id === selected) ?? students[0],
     id = current?.id;
   const tab = !id ? 4 : page;
+  const showStarter = !!id && writable && id === starterStudentId && !openPortfolioId;
 
   const [removed, hide] = useState<string[]>([]);
   const [heldId, holdId] = useState("");
@@ -277,7 +282,7 @@ export function Portfolio({
   const posters = useVideoPosters(db, videos, photos);
   const covers = { ...posters, ...photos };
   const firstName = current?.display_name.trim().split(/\s+/)[0];
-  useLaunchReady(state === "error" || (!state && coversReady));
+  useLaunchReady(showStarter || state === "error" || (!state && coversReady));
   const homeEntries = list.filter((x) => x.status === "published");
   const homeRecent = [...homeEntries].sort((a, b) =>
     (b.created_at ?? b.event_date ?? "").localeCompare(
@@ -802,6 +807,44 @@ export function Portfolio({
     });
     return () => sub.remove();
   });
+  if (showStarter) {
+    return (
+      <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
+        <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: "center", padding: 24, gap: 18, maxWidth: 520, width: "100%", alignSelf: "center" }}>
+          <Brand home />
+          <Text accessibilityRole="header" style={s.title}>
+            {l("İlk anını birlikte ekleyelim", "Let’s add your first memory")}
+          </Text>
+          <Text style={s.body}>
+            {l("Ne yüklemek istersin? Bir belge, fotoğraf veya çocuğunun gurur duyduğu bir anla başlayabilirsin.", "What would you like to upload? Start with a document, photo or a moment your child is proud of.")}
+          </Text>
+          {([
+            ["certificate", l("Sertifika yükle", "Upload a certificate"), l("Diploma, katılım belgesi veya ödül", "Diploma, participation certificate or award")],
+            ["achievement", l("Yarışma ekle", "Add a competition"), l("Turnuva, derece veya madalya", "Tournament, placement or medal")],
+            ["project", l("Proje yükle", "Upload a project"), l("Okul projesi, sunum veya çalışmalar", "School project, presentation or coursework")],
+            ["memory", l("Anı yükle", "Upload a memory"), l("Fotoğraf, video ya da güzel bir gün", "Photo, video or a special day")],
+          ] as const).map(([kind, title, detail]) => {
+            const [, , Icon, tint, color] = kinds[kind];
+            return (
+              <Pressable key={kind} accessibilityRole="button" accessibilityLabel={title}
+                onPress={() => { finishStarter?.(); go(2); setFirstChoice(kind); }}
+                style={({ pressed }) => [s.card, { flexDirection: "row", alignItems: "center", gap: 14, opacity: pressed ? 0.75 : 1 }]}>
+                <View style={{ width: 52, height: 52, borderRadius: 16, backgroundColor: tint, alignItems: "center", justifyContent: "center" }}>
+                  <Icon size={26} color={color} />
+                </View>
+                <View style={{ flex: 1, gap: 4 }}>
+                  <Text style={s.label}>{title}</Text>
+                  <Text style={s.meta}>{detail}</Text>
+                </View>
+                <ChevronRight color={c.sub} size={20} />
+              </Pressable>
+            );
+          })}
+          <Button text={l("Şimdilik atla · Ana sayfaya git", "Skip for now · Go to home")} press={() => { finishStarter?.(); go(0); }} />
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
   return (
     <SafeAreaView {...edgeBack} style={{ flex: 1, backgroundColor: c.bg }}>
       <ArchiveProvider>
@@ -970,7 +1013,7 @@ export function Portfolio({
                   key={edit?.id ?? id + ":" + firstChoice}
                   db={db}
                   students={[current, ...students.filter((x) => x.id !== id)]}
-                  first={!!db && !edit && !state && !complete.length}
+                  first={!!db && !edit && !state && !complete.length && !firstChoice}
                   initial={edit}
                   localPhotos={!db && edit ? localFiles[edit.id] : undefined}
                   records={
