@@ -52,7 +52,7 @@ fs.mkdirSync(out, { recursive: true });
       await capture("detail");
       assert.equal(await p.getByRole("button", { name: "Düzenle", exact: true }).count(), 0);
 
-      await tab("Portfolyolarım");
+      await tab("Portfolyom");
       await p.getByText("Okul başvurum", { exact: true }).first().waitFor();
       await capture("gallery");
       await p.getByText("Okul başvurum", { exact: true }).first().click();
