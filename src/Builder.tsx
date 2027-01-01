@@ -1,7 +1,6 @@
 import { KeyboardScrollView } from "./KeyboardForm";
 import Share from "lucide-react-native/icons/share";
 import { Cinema, CinemaImage } from "./Cinema";
-import MonitorUp from "lucide-react-native/icons/monitor-up";
 import { ornaments } from "./palettes";
 import { ThemePicker, themeIcons, themeLabels } from "./ThemePicker";
 import { MusicPicker } from "./MusicPicker";
@@ -26,7 +25,7 @@ import { videoCopies } from "./videoExport";
 import { media } from "./smart";
 import Trash from "lucide-react-native/icons/trash-2";
 import { ShareOptions } from "./ShareOptions";
-import { BookMenu, sharePublished } from "./Distribution";
+import { sharePrivateLink } from "./Distribution";
 import { Loading, Button, Field, Sheet, useDesign } from "./design";
 import FileUp from "lucide-react-native/icons/file-up";
 import Pencil from "lucide-react-native/icons/pencil";
@@ -121,7 +120,7 @@ export function Builder({
     [patch, change] = useState<SavedPortfolio["settings"]["edits"]>(
       saved?.settings.edits ?? {},
     ),
-    [confirm, ask] = useState<false | "digital" | "pdf" | "choose" | "link" | "video" | "publish" | "save-public">(
+    [confirm, ask] = useState<false | "digital" | "pdf" | "choose" | "video" | "publish" | "save-public">(
       saved && initialAction === "export" ? "choose" : false,
     ),
     [error, fail] = useState("");
@@ -129,7 +128,6 @@ export function Builder({
   const top = () => scroll.current?.scrollTo({ y: 0, animated: false });
   const [details, step] = useState(false);
   const [panel, panelSet] = useState("");
-  const [senderName, setSenderName] = useState("");
   const [kind, chooseKind] = useState("");
   const types: Record<string, string> = {
     memory: l("Anı", "Memory"),
@@ -1281,49 +1279,32 @@ export function Builder({
             <Text style={s.heading}>{l("Paylaş", "Share")}</Text>
             <ShareOptions
               disabled={busy || !selected.length}
-              onLink={() => ask("link")}
+              onLink={async () => {
+                if (busy) return;
+                ask(false);
+                if (!saved || hasChanges) {
+                  fail(l("Önce portfolyoyu kaydedin.", "Save the portfolio first."));
+                  return;
+                }
+                setBusy(true);
+                fail("");
+                try {
+                  if (db && writable) {
+                    await sharePrivateLink({ db, book: saved, moments: rows, studentName: name });
+                  } else {
+                    throw Error("Link unavailable");
+                  }
+                } catch (e) {
+                  if (!(e instanceof Error && e.name === "AbortError"))
+                    fail(l("Bağlantı oluşturulamadı. Eklerin boyutunu kontrol edin.", "Could not create link. Check attachment sizes."));
+                } finally {
+                  setBusy(false);
+                }
+              }}
               onVideo={() => ask("video")}
               onPdf={() => ask("pdf")}
               onPrint={() => { ask(false); void output(false); }}
             />
-          </>
-        ) : confirm === "link" ? (
-          <>
-            <Text style={s.heading}>{l("Link olarak", "As a link")}</Text>
-            <Field label={l("Paylaşan kişi (isteğe bağlı)", "Shared by (optional)")} value={senderName} onChangeText={setSenderName} maxLength={100} />
-            {saved && published && !hasChanges && (
-              <Button icon={Globe} disabled={busy}
-                text={l("Herkese açık bağlantıyı paylaş", "Share public link")}
-                press={() => {
-                  ask(false);
-                  void sharePublished(saved.id, { title, student: name, sender: senderName }, db).catch(() =>
-                    fail(l("Bağlantı paylaşılamadı.", "Could not share the link.")),
-                  );
-                }}
-              />
-            )}
-            {saved && !hasChanges && (
-              <Button icon={MonitorUp} disabled={busy || !selected.length}
-                text={l("Çevrimdışı dijital sunum (HTML)", "Offline digital presentation (HTML)")}
-                press={() => ask("digital")}
-              />
-            )}
-            {writable && saved && db && !hasChanges && (
-              <BookMenu
-                inline
-                linkOnly
-                studentName={name}
-                senderName={senderName}
-                db={db}
-                tr={tr}
-                book={saved}
-                moments={rows}
-                videos={videos}
-                copy={async () => {}}
-                remove={async () => {}}
-              />
-            )}
-            <Button icon={ArrowLeft} text={l("Geri", "Back")} press={() => ask("choose")} />
           </>
         ) : confirm === "video" ? (
           <>

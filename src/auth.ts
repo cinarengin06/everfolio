@@ -185,6 +185,10 @@ export type Database = {
     };
     Views: Record<never, never>;
     Functions: {
+      create_share_link: {
+        Args: { target: string };
+        Returns: string;
+      };
       delete_student: { Args: { target_student: string }; Returns: undefined };
       replace_memory_photo: {
         Args: { mid: string; original: string; replacement: string };

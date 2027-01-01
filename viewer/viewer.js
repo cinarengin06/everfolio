@@ -119,8 +119,19 @@ function add(parent, tag, text) {
   parent.append(el);
   return el;
 }
+function safeMediaUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.origin === "https://jjtytanuvutnxboeehin.supabase.co"
+      && url.pathname.startsWith("/storage/v1/object/sign/everfolio/")
+      && url.searchParams.has("token");
+  } catch {
+    return false;
+  }
+}
+
 function image(parent, photo) {
-  if (typeof photo !== "string" || !photo.startsWith("/9j/")) return;
+  if (typeof photo !== "string" || (!photo.startsWith("/9j/") && !safeMediaUrl(photo))) return;
   const img = add(parent, "img");
   img.alt = photoLabel;
   img.loading = "lazy";
@@ -134,7 +145,7 @@ function image(parent, photo) {
       openPhotos(img);
     }
   };
-  img.src = "data:image/jpeg;base64," + photo;
+  img.src = safeMediaUrl(photo) ? photo : "data:image/jpeg;base64," + photo;
 }
 function openPhotos(start) {
   const photos = Array.from(root.querySelectorAll("article img"));
@@ -323,7 +334,27 @@ async function show() {
   );
   if (!response.ok) throw Error();
   const json = await response.json(),
-    book = shared ? json : json[0];
+    initialBook = shared ? json : json[0];
+  let book = initialBook;
+
+  if (shared && book?.version === 2) {
+    const mediaResponse = await fetch(
+      config.url + "/functions/v1/share-media",
+      {
+        method: "POST",
+        cache: "no-store",
+        credentials: "omit",
+        headers: {
+          apikey: config.key,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ token: id })
+      }
+    );
+
+    if (!mediaResponse.ok) throw Error();
+    book = await mediaResponse.json();
+  }
   if (!book?.title) throw Error();
   root.replaceChildren();
   const hero = add(root, "article");
@@ -384,7 +415,7 @@ async function show() {
     for (const uri of part.videos || []) {
       if (
         typeof uri !== "string" ||
-        !/^data:video\/(mp4|quicktime|webm);base64,/i.test(uri)
+        (!/^data:video\/(mp4|quicktime|webm);base64,/i.test(uri) && !safeMediaUrl(uri))
       )
         continue;
       const video = add(page, "video");
@@ -411,9 +442,9 @@ async function show() {
         "audio/flac": "flac",
         "audio/webm": "webm",
       };
-      if (!Object.hasOwn(ext, file.type) || typeof file.data !== "string")
+      if (!Object.hasOwn(ext, file.type) || (typeof file.data !== "string" && !safeMediaUrl(file.url)))
         continue;
-      const uri = "data:" + file.type + ";base64," + file.data;
+      const uri = safeMediaUrl(file.url) ? file.url : "data:" + file.type + ";base64," + file.data;
       if (file.type.startsWith("audio/")) {
         const audio = add(page, "audio");
         audio.src = uri;

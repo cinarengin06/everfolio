@@ -9,13 +9,11 @@ import Link from "lucide-react-native/icons/link";
 import ShareIcon from "lucide-react-native/icons/share";
 import Flag from "lucide-react-native/icons/flag";
 import { EntryAction, EntryActions } from "./EntryActions";
-import { videoCopies } from "./videoExport";
 import { useEffect, useState } from "react";
 import { Pressable, View, Text, Share, Platform } from "react-native";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Moment, SavedPortfolio } from "./auth";
 import { Button, Field, Sheet, useDesign, tones, Loading } from "./design";
-import { loadPdfPhotoSources, pdfPhotos } from "./pdfPhotos";
 type DB = SupabaseClient<Database>;
 const base = "https://cinarengin06.github.io/everfolio/#";
 type ShareDetails = { title?: string; student?: string; sender?: string; memory?: boolean };
@@ -201,6 +199,77 @@ type MenuProps = {
     }
 );
 
+
+export async function sharePrivateLink(props: {
+  db: DB;
+  studentName?: string;
+} & (
+  | { memory: Moment; book?: never }
+  | { book: SavedPortfolio; moments: Moment[]; memory?: never }
+)) {
+  const { db } = props;
+  const memory = props.memory;
+  const title = props.memory ? props.memory.title : props.book.title;
+  const details = { title, student: props.studentName, memory: !!memory };
+  async function containers(createIfMissing: boolean) {
+    const memory = props.memory;
+    if (!memory) return [props.book.id];
+    if (!db) return [];
+    const { data } = await db
+      .from("portfolios")
+      .select("id")
+      .eq("student_id", memory.student_id)
+      .eq("settings->>memoryShare", memory.id)
+      .contains("settings", { ids: [memory.id] })
+      .throwOnError();
+    if (data.length || !createIfMissing) return data.map((row) => row.id);
+    const settings = {
+      memoryShare: memory.id,
+      ids: [memory.id],
+      theme: 0,
+      layout: "story" as const,
+      photos: true,
+      edits: {},
+    };
+    const result = await db
+      .from("portfolios")
+      .insert({
+        student_id: memory.student_id,
+        title: "Everfolio",
+        settings,
+      })
+      .select("id")
+      .single()
+      .throwOnError();
+    return [result.data.id];
+  }
+
+  async function create() {
+    const ids = await containers(true);
+    const target = ids[0];
+
+    if (!target) {
+      throw new Error("Share target unavailable");
+    }
+
+    const { data: token, error } = await db.rpc(
+      "create_share_link",
+      { target }
+    );
+
+    if (error) throw error;
+    if (!token) throw new Error("Share link unavailable");
+
+    await send(
+      shareUrl("s", token),
+      details,
+      db
+    );
+  }
+
+  await create();
+}
+
 export function BookMenu(props: MenuProps) {
   const { db } = props;
   const memory = props.memory;
@@ -211,14 +280,10 @@ export function BookMenu(props: MenuProps) {
   const [open, show] = useState(false),
     [busy, wait] = useState(false),
     [deleting, ask] = useState(false),
-    [sender, setSender] = useState(props.senderName ?? ""),
-    [clips, includeClips] = useState(true),
-    [photos, include] = useState(true),
-    [files, includeFiles] = useState(true),
     [reason, setReason] = useState(""),
     [error, fail] = useState(false);
   const [links, set] = useState<{ id: string }[]>([]);
-  const details = { title, student: props.studentName, sender: props.senderName || sender, memory: !!memory };
+  const details = { title, student: props.studentName, memory: !!memory };
   async function run(fn: () => Promise<void>) {
     if (busy) return;
     wait(true);
@@ -284,128 +349,24 @@ export function BookMenu(props: MenuProps) {
       .throwOnError();
     set(data);
   }
+
   const entries = book
-    ? book.settings.ids.flatMap((id) =>
-        moments
-          .filter((m) => m.id === id && m.status === "published")
-          .map((m) => ({ ...m, ...book.settings.edits[id] })),
-      )
+    ? moments.filter(m => book.settings.ids.includes(m.id) && m.status === "published")
     : moments;
+
   async function create() {
-    if (!db || !entries.length) return;
-    const ids = entries.map((r) => r.id);
-    const { data: assets } = await db
-      .from("assets")
-      .select("moment_id,mime,storage_key,status,bytes")
-      .in("moment_id", ids)
-      .in("status", ["ready", "reserved", "quarantine"])
-      .order("storage_key")
-      .throwOnError();
-    const keys: Record<string, string[]> = {};
-    const attachments = new Map<string, { type: string; data: string }[]>();
-    let budget = 8_000_000;
-    for (const asset of assets) {
-      if (asset.mime.startsWith("image/")) continue;
-      const movie = asset.mime.startsWith("video/");
-      if (movie ? !clips : !files) continue;
-      if (asset.status !== "ready") throw Error("pending photos");
-      budget -= asset.bytes;
-      if (budget < 0) throw Error("video size");
-      if (movie) {
-        (keys[asset.moment_id] ??= []).push(asset.storage_key);
-        continue;
-      }
-      const { data, error } = await db.storage
-        .from("everfolio")
-        .createSignedUrl(asset.storage_key, 240);
-      if (error || !data) throw Error("file");
-      const response = await fetch(data.signedUrl);
-      if (!response.ok) throw Error("file");
-      const blob = await response.blob();
-      const encoded = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onerror = () => reject(Error("file"));
-        reader.onload = () => resolve(String(reader.result).split(",")[1]);
-        reader.readAsDataURL(blob);
-      });
-      if (!encoded) throw Error("file");
-      attachments.set(asset.moment_id, [
-        ...(attachments.get(asset.moment_id) ?? []),
-        { type: asset.mime, data: encoded },
-      ]);
+    if (!db) return;
+    if (props.memory) {
+      await sharePrivateLink({ db, memory: props.memory, studentName: props.studentName });
+    } else {
+      await sharePrivateLink({ db, book: props.book, moments: props.moments, studentName: props.studentName });
     }
-    const images = photos
-      ? await pdfPhotos(
-          ids,
-          {},
-          await loadPdfPhotoSources(db, ids),
-          Infinity,
-          960,
-        )
-      : new Map<string, string[]>();
-    const copies = clips
-      ? await videoCopies(db, ids, keys, 8_000_000)
-      : undefined;
-    const snapshot = {
-      title,
-      theme: book?.settings.theme ?? 0,
-      theme_music: book?.settings.music === "theme",
-      sections: entries.map((r) => ({
-        title: memory ? "" : r.title,
-        date: r.event_date,
-        text: [r.description, r.tags.map((t) => "#" + t).join(" ")]
-          .filter(Boolean)
-          .join("\n"),
-        photos: images.get(r.id) ?? [],
-        videos: copies?.get(r.id) ?? [],
-        files: attachments.get(r.id) ?? [],
-      })),
-    };
-    if (JSON.stringify(snapshot).length > 15_800_000) throw Error("video size");
-    const [portfolio_id] = await containers(true);
-    if (memory) {
-      await db
-        .from("moments")
-        .select("id")
-        .eq("id", memory.id)
-        .eq("student_id", memory.student_id)
-        .eq("status", "published")
-        .single()
-        .throwOnError();
-    }
-    const { data } = await db
-      .from("portfolio_links")
-      .insert({
-        portfolio_id,
-        expires_at: "infinity",
-        snapshot,
-      })
-      .select("id")
-      .single()
-      .throwOnError();
-    if (memory) {
-      // A concurrent deletion may have cleared the parent during upload.
-      const parent = await db
-        .from("portfolios")
-        .select("id")
-        .eq("id", portfolio_id)
-        .contains("settings", { ids: [memory.id] })
-        .maybeSingle();
-      if (!parent.data) {
-        await db.from("portfolio_links").delete().eq("id", data.id);
-        throw Error("Memory unavailable");
-      }
-    }
-    set((old) => [data, ...old]);
-    await send(shareUrl("s", data.id), details, db);
+    await reload();
   }
   const close = () => {
     if (!busy) {
       show(false);
       ask(false);
-      include(true);
-      includeClips(true);
-      includeFiles(true);
     }
   };
   useEffect(() => {
@@ -447,54 +408,6 @@ export function BookMenu(props: MenuProps) {
                 {entries.map((x) => x.title).join(" · ")}
               </Text>
             )}
-            {props.senderName === undefined && <Field
-              label={l("Paylaşan kişi (isteğe bağlı)", "Shared by (optional)")}
-              value={sender} onChangeText={setSender} maxLength={100}
-            />}
-            <Text style={s.meta}>{l("Bağlantı, erişimi kapatana kadar açık kalır.", "The link stays active until you revoke access.")}</Text>
-
-            {
-              <Button
-                disabled={busy}
-                text={
-                  (clips ? "☑ " : "☐ ") +
-                  l(
-                    "Orijinal videoları ekle · 8 MB",
-                    "Include original videos · 8 MB",
-                  )
-                }
-                press={() => includeClips(!clips)}
-              />
-            }
-            {
-              <Button
-                disabled={busy}
-                text={
-                  (photos ? "☑ " : "☐ ") +
-                  (memory
-                    ? l("Fotoğrafları ekle", "Include photos")
-                    : l(
-                        "Seçili anıların tüm fotoğraflarını da ekle",
-                        "Include all photos of selected entries",
-                      ))
-                }
-                press={() => include(!photos)}
-              />
-            }
-            <Button
-              disabled={busy}
-              text={
-                (files ? "☑ " : "☐ ") +
-                l("Ses ve belgeleri ekle", "Include audio and documents")
-              }
-              press={() => includeFiles(!files)}
-            />
-            <Text style={s.meta}>
-              {l(
-                "Bağlantıyı alan herkes seçili ekleri açabilir. Video, ses ve belgeler toplam 8 MB ile sınırlı.",
-                "Anyone with the link can open selected attachments. Audio, video and documents share an 8 MB limit.",
-              )}
-            </Text>
             <Button
               primary
               disabled={busy || !entries.length}
@@ -577,8 +490,8 @@ export function BookMenu(props: MenuProps) {
           <Text style={{ color: c.danger }}>
             {reason === "video size" || reason === "PDF image budget"
               ? l(
-                  "Ekler bağlantı için fazla büyük. Daha az içerik seç.",
-                  "Attachments are too large. Select fewer items.",
+                  "Ekler bağlantı için fazla büyük.",
+                  "Attachments are too large.",
                 )
               : reason === "pending photos"
                 ? l(
@@ -586,8 +499,8 @@ export function BookMenu(props: MenuProps) {
                     "Wait for all uploads to finish.",
                   )
                 : l(
-                    "İşlem tamamlanamadı. Video veya fotoğraf eklemeden tekrar deneyin.",
-                    "Operation failed. Try without videos or photos.",
+                    "İşlem tamamlanamadı. Tekrar deneyin.",
+                    "Operation failed. Please try again.",
                   )}
           </Text>
         )}

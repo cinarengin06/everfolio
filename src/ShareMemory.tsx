@@ -1,5 +1,5 @@
 import { localize as l } from "./languages";
-import { BookMenu } from "./Distribution";
+import { sharePrivateLink } from "./Distribution";
 import { useState } from "react";
 import { Platform, Share, Text, View } from "react-native";
 import { Asset } from "expo-asset";
@@ -46,7 +46,7 @@ export function ShareMemory({
   reportError: (failed: boolean) => void;
 }) {
   const [busy, setBusy] = useState(false);
-  const [menu, setMenu] = useState<false | "choose" | "link" | "video" | "pdf">(false);
+  const [menu, setMenu] = useState<false | "choose" | "video" | "pdf">(false);
   const { s } = useDesign();
   const localPhotos = local?.filter((file) => file.mime.startsWith("image/")).map((file) => file.uri);
   async function share(videoOnly = false) {
@@ -233,21 +233,28 @@ export function ShareMemory({
   }
   const close = () => { if (!busy) setMenu(false); };
   const content = <>
-    <Text style={s.heading}>{menu === "link" ? l("Link olarak", "As a link") :
-      menu === "video" ? l("Video olarak", "As a video") :
+    <Text style={s.heading}>{menu === "video" ? l("Video olarak", "As a video") :
       menu === "pdf" ? l("PDF olarak", "As a PDF") : l("Paylaş", "Share")}</Text>
     {busy && <Loading label={l("Dosya hazırlanıyor…", "Preparing file…")} />}
     {menu === "choose" && <ShareOptions disabled={busy}
-      onLink={() => setMenu("link")} onVideo={() => setMenu("video")}
+      onLink={async () => {
+        if (busy) return;
+        setMenu(false);
+        reportError(false);
+        if (!db || item.status !== "published") {
+          reportError(true);
+          return;
+        }
+        setBusy(true);
+        try {
+          await sharePrivateLink({ db, memory: item, studentName: name });
+        } catch (e) {
+          if (!(e instanceof Error && e.name === "AbortError")) reportError(true);
+        } finally {
+          setBusy(false);
+        }
+      }} onVideo={() => setMenu("video")}
       onPdf={() => setMenu("pdf")} onPrint={() => { setMenu(false); void document(false); }} />}
-    {menu === "link" && <>
-      {db && item.status === "published" ?
-        <BookMenu inline linkOnly studentName={name} db={db} memory={item} videos={videos} tr={tr}
-          sharing={busy} shareFiles={() => share()} /> :
-        <Text style={s.body}>{l("Bağlantı oluşturmak için anıyı kaydedip yayınlayın.", "Save and publish the memory to create a link.")}</Text>}
-      <Button icon={ShareIcon} disabled={busy} text={l("Orijinal ekleri paylaş", "Share original attachments")}
-        press={() => { setMenu(false); void share(); }} />
-    </>}
     {menu === "video" && <>
       {(videos[item.id]?.length || local?.some(f => f.mime.startsWith("video/"))) ? (
         <Button icon={Film} disabled={busy} text={l("Orijinal videoyu paylaş", "Share original video")}
