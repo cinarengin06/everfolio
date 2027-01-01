@@ -55,8 +55,8 @@ export function useWelcome(signed: boolean | null) {
   }
   useEffect(() => {
     if (signed && seen === false) {
-      set(true);
-      persistWelcome();
+      const timer = setTimeout(() => { set(true); persistWelcome(); }, 0);
+      return () => clearTimeout(timer);
     }
   }, [signed, seen]);
   return { seen: signed && seen === false ? true : seen, finish };

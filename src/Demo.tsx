@@ -327,7 +327,7 @@ export function DemoBooks({
                   : "") + book.description
               }
               images={book.rows.slice(0, 3).map((row) => row.photo)}
-              years={book.rows.map((row) => row.event_date)}
+              years={book.rows.flatMap((row) => row.event_date ? [row.event_date] : [])}
               onOpen={() => open(book)}
             />
           );

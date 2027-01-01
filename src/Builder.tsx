@@ -67,6 +67,7 @@ export function Builder({
   onPublish,
   onUnpublish,
   published = false,
+  writable = true,
 }: {
   close: () => void;
   rows: Moment[];
@@ -80,12 +81,13 @@ export function Builder({
   localImages?: Record<string, string[]>;
   initialAction?: "edit" | "export";
   saved?: SavedPortfolio;
-  onSaved: (portfolio: SavedPortfolio) => void;
+  onSaved: (portfolio: SavedPortfolio, refreshPublic?: boolean) => void;
   onRemoved: () => void;
   onPreviewChange: (visible: boolean) => void;
   onPublish?: () => void;
   onUnpublish?: () => void | Promise<void>;
   published?: boolean;
+  writable?: boolean;
 }) {
   const { i18n } = useTranslation(),
     tr = i18n.language === "tr",
@@ -118,7 +120,7 @@ export function Builder({
     [patch, change] = useState<SavedPortfolio["settings"]["edits"]>(
       saved?.settings.edits ?? {},
     ),
-    [confirm, ask] = useState<false | "digital" | "pdf" | "choose" | "publish">(
+    [confirm, ask] = useState<false | "digital" | "pdf" | "choose" | "publish" | "save-public">(
       saved && initialAction === "export" ? "choose" : false,
     ),
     [error, fail] = useState("");
@@ -238,7 +240,9 @@ export function Builder({
       : songChoice(musicPreference);
   const Motif = themeIcons[theme] ?? themeIcons[0];
   const palette = portfolioPalettes[theme] ?? portfolioPalettes[0];
-  async function savePortfolio() {
+  async function savePortfolio(confirmed = false) {
+    if (!writable) return;
+    if (published && !confirmed) { ask("save-public"); return; }
     if (busy || !title.trim() || (!saved && !selected.length)) return;
     setBusy(true);
     fail("");
@@ -274,7 +278,7 @@ export function Builder({
         .select("*")
         .single()
         .throwOnError();
-      onSaved(data);
+      onSaved(data, published);
     } catch {
       fail(l("Portfolyo kaydedilemedi.", "Could not save portfolio."));
     } finally {
@@ -510,10 +514,10 @@ export function Builder({
       setBusy(false);
     }
   }
-  const canSave = !busy && !!title.trim() && (!!saved || !!selected.length);
+  const canSave = writable && !busy && !!title.trim() && (!!saved || !!selected.length);
   const saveLabel = l("Kaydet", "Save");
   const imagesFor = (id: string): (string | number)[] =>
-    gallery.get(id) ?? localImages?.[id] ?? (covers[id] ? [covers[id]] : []);
+    gallery.get(id)?.length ? gallery.get(id)! : localImages?.[id]?.length ? localImages[id] : (covers[id] ? [covers[id]] : []);
   const slides = selected.flatMap((r) => imagesFor(r.id));
   const hasChanges =
     !saved ||
@@ -1057,15 +1061,15 @@ export function Builder({
         {saved?.settings.ids.some((id) => !ids.includes(id)) && (
           <Text style={s.meta}>
             {l(
-              "Anı çıkardığında mevcut yayın ve bağlantılar kapanır. Kaydettikten sonra yeniden paylaşabilirsin.",
-              "Removing an entry closes existing shares. You can share again after saving.",
+              "Anı çıkarınca eski paylaşım bağlantıları kapanır. Herkese açık portfolyo kaydedilirken yayın güncellenir.",
+              "Removing an entry closes old share links. If public, you can update the publication when saving.",
             )}
           </Text>
         )}
         {preview && (
           <EntryActions>
             <>
-              {saved && db && onPublish && (
+              {writable && saved && db && onPublish && (
                 <EntryAction
                   icon={Globe}
                   tone={3}
@@ -1083,7 +1087,7 @@ export function Builder({
                       : l("Herkese açık yap", "Make this portfolio public")
                   }
                   disabled={busy || hasChanges}
-                  run={() => (published ? ask("publish") : onPublish())}
+                  run={() => ask("publish")}
                 />
               )}
               <EntryAction
@@ -1094,7 +1098,7 @@ export function Builder({
                 run={() => ask("choose")}
               />
               <MusicPicker theme={theme} choice={music} autoPlay compact />
-              <EntryAction
+              {writable && <EntryAction
                 icon={Pencil}
                 tone={4}
                 label={l("Düzenle", "Edit")}
@@ -1103,8 +1107,8 @@ export function Builder({
                   show(false);
                   top();
                 }}
-              />
-              {db && saved && (
+              />}
+              {writable && db && saved && (
                 <EntryAction
                   icon={Trash}
                   danger
@@ -1253,17 +1257,25 @@ export function Builder({
         )}
       </Sheet>
       <Sheet open={!!confirm} close={() => ask(false)}>
-        {confirm === "publish" ? (
+        {confirm === "save-public" ? (
           <>
+            <Text style={s.heading}>{l("Herkese açık yayını güncelle", "Update public portfolio")}</Text>
+            <Text style={s.body}>{l("Yeni seçtiğin anılar, başlık, açıklamalar ve kapak görselleri herkes tarafından görülebilecek. Kişisel bilgileri kontrol et. Eski paylaşım bağlantıları, anı çıkarıldıysa kapanır.", "The selected memories, title, descriptions and cover images will be visible to everyone. Review personal information. Old share links close if entries were removed.")}</Text>
+            <Button primary text={l("Kaydet ve yayını güncelle", "Save and update publication")} press={() => {ask(false); void savePortfolio(true);}} />
+            <Button text={l("Vazgeç", "Cancel")} press={() => ask(false)} />
+          </>
+        ) : confirm === "publish" ? (
+          <>
+            {!published && <><Text style={s.heading}>{l("Herkese açık yayın", "Public publication")}</Text><Text style={s.body}>{l("Başlık, anı açıklamaları ve seçilen anılardan görseller herkes tarafından görülebilir. Yayınlamadan önce kişisel bilgileri kontrol et.", "Anyone can see the title, descriptions and images from the selected memories. Review personal information before publishing.")}</Text></>}
             <Button
               icon={Globe}
-              text={l("Yayını düzenle", "Edit publication")}
+              text={published ? l("Yayını düzenle", "Edit publication") : l("Onayla ve yayınla", "Confirm and publish")}
               press={() => {
                 ask(false);
                 onPublish?.();
               }}
             />
-            {onUnpublish && (
+            {published && onUnpublish && (
               <Button
                 icon={EyeOff}
                 text={l("Yayından kaldır", "Unpublish")}
@@ -1277,7 +1289,7 @@ export function Builder({
         ) : confirm === "choose" ? (
           <>
             <Text style={s.heading}>{l("Paylaş", "Share")}</Text>
-            {saved && db && !hasChanges && (
+            {writable && saved && db && !hasChanges && (
               <BookMenu
                 linkOnly
                 linkButton

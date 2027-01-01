@@ -33,6 +33,7 @@ import { useEdgeBack } from "./edgeBack";
 
 import { randomUUID } from "expo-crypto";
 import { pdfPhotos } from "./pdfPhotos";
+import { videoFrame } from "./useVideoPosters";
 import ThumbsUp from "lucide-react-native/icons/thumbs-up";
 import Pencil from "lucide-react-native/icons/pencil";
 import EyeOff from "lucide-react-native/icons/eye-off";
@@ -322,6 +323,7 @@ export function PortfolioLibrary({
   open,
   moments,
   publishTarget,
+  refreshPublic = false,
   onPublishTargetHandled,
   openPublishedId,
 }: {
@@ -347,6 +349,7 @@ export function PortfolioLibrary({
   ) => void;
   moments: Moment[];
   publishTarget?: SavedPortfolio;
+  refreshPublic?: boolean;
   onPublishTargetHandled?: () => void;
   openPublishedId?: string;
 }) {
@@ -389,6 +392,8 @@ export function PortfolioLibrary({
   const [loading, wait] = useState(true);
   const [removing, setRemoving] = useState<string>();
   const [saving, setSaving] = useState(false);
+  const [publishConfirm, setPublishConfirm] = useState<SavedPortfolio>();
+  const [publishing, setPublishing] = useState(false);
   const [error, fail] = useState(false);
   const [revision, refresh] = useState(0);
 
@@ -589,11 +594,11 @@ export function PortfolioLibrary({
   useEffect(() => {
     if (!db || !openPublishedId) return;
     let active = true;
-    void db
+    void Promise.resolve(db
       .from("published_portfolios")
       .select("*")
       .eq("id", openPublishedId)
-      .maybeSingle()
+      .maybeSingle())
       .then(({ data, error }) => {
         if (!active) return;
         if (error || !data) {
@@ -856,18 +861,19 @@ export function PortfolioLibrary({
       })
       .join("\n\n");
   }
-  async function publishBookDirect(book: SavedPortfolio) {
-    if (!db || !uid || saving) return;
-    await update(async () => {
-      const ids = book.settings.ids;
-      const { data: assets } = await db
+  async function publishBookDirect(book: SavedPortfolio, replace = false) {
+    if (!db || !uid || !create || saving) return;
+    setPublishing(true);
+    try { await update(async () => {
+      const ids = book.settings.photos ? book.settings.ids : [];
+      const { data: assets } = ids.length ? await db
         .from("assets")
         .select("moment_id,storage_key")
         .in("moment_id", ids)
         .eq("status", "ready")
         .like("mime", "image/%")
         .order("storage_key")
-        .throwOnError();
+        .throwOnError() : {data: []};
       const order = new Map(ids.map((id, index) => [id, index]));
       const keys = [
         ...new Set(
@@ -891,17 +897,22 @@ export function PortfolioLibrary({
           sources.set(":" + key, [uri]);
         }
       }
-      const encoded = await pdfPhotos(
-        keys.map((key) => ":" + key),
-        {},
-        sources,
-        24,
-        960,
-      );
-      const gallery = keys.flatMap((key) => {
-        const photo = encoded.get(":" + key)?.[0];
-        return photo ? [photo] : [];
-      });
+      // Include one still for video-only memories, never the video itself.
+      const photoMoments = new Set(assets.map((asset) => asset.moment_id));
+      const galleryKeys = [...keys.map((key) => ":" + key)];
+      for (const id of ids) {
+        if (galleryKeys.length >= 24) break;
+        if (!photoMoments.has(id) && videos[id]?.length) {
+          let poster = covers[id];
+          if (!poster) {
+            const signed = await db.storage.from("everfolio").createSignedUrl(videos[id][0], 300);
+            if (signed.data?.signedUrl) poster = await videoFrame(signed.data.signedUrl).catch(() => "");
+          }
+          if (typeof poster === "string" && poster) { sources.set(id, [poster]); galleryKeys.push(id); }
+        }
+      }
+      const encoded = await pdfPhotos(galleryKeys, {}, sources, 24, 960, 0.7);
+      const gallery = galleryKeys.flatMap((key) => encoded.get(key) ?? []);
       if (gallery.reduce((sum, photo) => sum + photo.length, 0) > 12_000_000)
         throw Object.assign(new Error("gallery size"), { code: "23514" });
       let thumbnail: string | null = null;
@@ -925,10 +936,7 @@ export function PortfolioLibrary({
           }
         }
       }
-      const line = profileLine.trim();
-      const description =
-        (line ? (tr ? "Öğrenci: " : "Student: ") + line + "\n\n" : "") +
-        excerptFor(book).slice(0, 4000);
+      const description = excerptFor(book).slice(0, 4000) || book.title.trim();
       const values = {
         gallery,
         thumbnail,
@@ -937,11 +945,13 @@ export function PortfolioLibrary({
         description,
       };
       const table = db.from("published_portfolios");
-      const publish = (fields: typeof values & { theme_music?: boolean }) =>
-        table
-          .insert({ id: book.id, ...fields })
-          .select("id")
-          .single();
+      const publish = async (fields: typeof values & { theme_music?: boolean }) => {
+        if (replace) {
+          const result = await table.update(fields).eq("id", book.id).select("id").maybeSingle();
+          if (result.error || result.data) return result;
+        }
+        return table.insert({ id: book.id, ...fields }).select("id").single();
+      };
       const result = await publish({
         ...values,
         theme_music: book.settings.music === "theme",
@@ -958,7 +968,7 @@ export function PortfolioLibrary({
         });
         if (legacy.error) throw legacy.error;
       }
-    }, book.id);
+    }, book.id); } finally { setPublishing(false); }
   }
   const handledPublishTarget = useRef("");
   useEffect(() => {
@@ -973,20 +983,25 @@ export function PortfolioLibrary({
       onPublishTargetHandled?.();
       return;
     }
+    void Promise.resolve().then(() => {
     choose(undefined);
     notify("");
     setPublishError("");
     setPublishedId("");
     const publishedPage = pages.find((page) => page.id === target.id);
-    if (publishedPage) {
+    if (refreshPublic) {
+      void publishBookDirect(target, true).finally(() => onPublishTargetHandled?.());
+    } else if (publishedPage) {
       void viewPublication(publishedPage, true).finally(() =>
         onPublishTargetHandled?.(),
       );
     } else {
       void publishBookDirect(target).finally(() => onPublishTargetHandled?.());
     }
+    });
   }, [
     publishTarget,
+    refreshPublic,
     loading,
     db,
     uid,
@@ -999,7 +1014,7 @@ export function PortfolioLibrary({
     const page = pages.find((x) => x.id === p.id);
     return (
       <>
-        {!!uid && db && !page && (
+        {!!create && !!uid && db && !page && (
           <EntryAction
             icon={Globe}
             tone={3}
@@ -1008,11 +1023,11 @@ export function PortfolioLibrary({
             hint={l("Herkese açık yap", "Make public")}
             run={() => {
               dismiss();
-              void publishBookDirect(p);
+              setPublishConfirm(p);
             }}
           />
         )}
-        {!!uid && db && page && (
+        {!!create && !!uid && db && page && (
           <>
             <EntryAction
               icon={Globe}
@@ -1042,7 +1057,7 @@ export function PortfolioLibrary({
             />
           </>
         )}
-        <BookMenu
+        {!!create && <BookMenu
           videos={videos}
           db={uid ? db : null}
           book={p}
@@ -1067,7 +1082,7 @@ export function PortfolioLibrary({
             else localChange(p, true);
             refresh((n) => n + 1);
           }}
-        />
+        />}
       </>
     );
   }
@@ -1181,6 +1196,13 @@ export function PortfolioLibrary({
       )}
       {tabs}
       {heldMenu}
+      <Sheet open={!!publishConfirm} close={() => setPublishConfirm(undefined)}>
+        <Text style={s.heading}>{l("Herkese açık yayın", "Public publication")}</Text>
+        <Text style={s.body}>{l("Portfolyonun başlığı, seçtiğin anı açıklamaları ve görseller herkes tarafından görülebilecek. Kişisel bilgileri kontrol et.", "Anyone can see the portfolio title, selected memories and images. Review personal information.")}</Text>
+        <Button primary text={l("Onayla ve yayınla", "Confirm and publish")} press={() => {if (publishConfirm) { const book = publishConfirm; setPublishConfirm(undefined); void publishBookDirect(book); }}} />
+        <Button text={l("Vazgeç", "Cancel")} press={() => setPublishConfirm(undefined)} />
+      </Sheet>
+      {!!publishError && !draft && <Text accessibilityRole="alert" style={{color:c.danger}}>{publishError}</Text>}
       {publicOnly && (
         <Text style={s.meta}>
           {l("Oy vermek için giriş yapın.", "Sign in to vote.")}
@@ -1253,7 +1275,9 @@ export function PortfolioLibrary({
       {(loading || saving) && (
         <Loading
           label={
-            saving
+            publishing
+              ? l("Görseller hazırlanıyor ve yayın güncelleniyor…", "Preparing images and publishing…")
+              : saving
               ? l("İşlem yapılıyor…", "Working…")
               : l("Yükleniyor…", "Loading…")
           }

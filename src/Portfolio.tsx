@@ -30,7 +30,6 @@ import { useEdgeBack } from "./edgeBack";
 import { Welcome } from "./Welcome";
 import { Mosaic, EntryGroup } from "./Mosaic";
 import {
-  PostImage,
   StoryPhoto,
   Preview,
   Cover,
@@ -215,8 +214,8 @@ export function Portfolio({
   >("mine");
   useEffect(() => {
     if (!openPortfolioId) return;
-    setPage(3);
-    setPortfolioSection("shared");
+    const timer = setTimeout(() => { setPage(3); setPortfolioSection("shared"); }, 0);
+    return () => clearTimeout(timer);
   }, [openPortfolioId]);
   const [portfolioPreview, setPortfolioPreview] = useState(false);
   const { s, c } = useDesign();
@@ -229,6 +228,7 @@ export function Portfolio({
   const [savedPublished, setSavedPublished] = useState(false);
   const [portfolioRevision, setPortfolioRevision] = useState(0);
   const [publishTarget, setPublishTarget] = useState<SavedPortfolio>();
+  const [refreshPublic, setRefreshPublic] = useState(false);
   const [sessionYear, scope] = useState("");
   const [deleting, block] = useState(false);
   const [blocked, setBlocked] = useState<string[]>([]);
@@ -297,8 +297,8 @@ export function Portfolio({
   useLaunchReady(showStarter || state === "error" || (!state && coversReady));
   const homeEntries = list.filter((x) => x.status === "published");
   const homeRecent = [...homeEntries].sort((a, b) =>
-    (b.created_at ?? b.event_date ?? "").localeCompare(
-      a.created_at ?? a.event_date ?? "",
+    (("created_at" in b ? b.created_at : undefined) ?? b.event_date ?? "").localeCompare(
+      ("created_at" in a ? a.created_at : undefined) ?? a.event_date ?? "",
     ),
   );
   const homeStats = [
@@ -885,6 +885,7 @@ export function Portfolio({
               top();
             }}
             published={savedPublished}
+            writable={writable}
             onUnpublish={async () => {
               if (!savedPortfolio || !db) return;
               try {
@@ -901,6 +902,7 @@ export function Portfolio({
             }}
             onPublish={() => {
               if (savedPortfolio && db) {
+                setRefreshPublic(false);
                 setPublishTarget(savedPortfolio);
                 build(false);
                 top();
@@ -925,7 +927,7 @@ export function Portfolio({
             rows={filterRows(complete, "", "", "", "")}
             name={current.display_name}
             videos={videos}
-            covers={photos}
+            covers={covers}
             db={db}
             studentId={current.id}
             saved={
@@ -933,7 +935,12 @@ export function Portfolio({
                 ? savedPortfolio
                 : undefined
             }
-            onSaved={(book) => {
+            onSaved={(book, refreshPublic) => {
+              if (refreshPublic && db) {
+                setRefreshPublic(true);
+                setPublishTarget(book);
+                setPortfolioRevision((value) => value + 1);
+              }
               if (!db)
                 setLocalBooks((old) => [
                   book,
@@ -942,7 +949,10 @@ export function Portfolio({
               if (!savedPortfolio) {
                 setSavedPortfolio(book);
                 setBookAction(undefined);
-              } else build(false);
+              } else {
+                setSavedPortfolio(book);
+                build(false);
+              }
               top();
             }}
           />
@@ -1017,7 +1027,7 @@ export function Portfolio({
               </View>
             </View>
           )}
-          <Fade page={[tab, focus, builder, !!profile].join("-")}>
+          <Fade page={[tab, builder, !!profile].join("-")}>
             {(captureActive || tab === 2) && writable && id && (
               <View style={{ display: tab === 2 ? "flex" : "none" }}>
                 <Capture
@@ -1331,10 +1341,8 @@ export function Portfolio({
                           }}
                         >
                           {l(
-                            pendingDelete
-                              ? pendingDelete.display_name +
-                                  " profiline ait eklenen tüm anılar, fotoğraflar, videolar, belgeler ve portfolyolar kalıcı olarak silinecektir. Bu işlem geri alınamaz."
-                              : "All memories, photos, videos, documents and portfolios added to this child's profile will be permanently deleted. This cannot be undone.",
+                            (pendingDelete?.display_name ? pendingDelete.display_name + " profiline ait " : "Bu profile ait ") + "eklenen tüm anılar, fotoğraflar, videolar, belgeler ve portfolyolar kalıcı olarak silinecektir. Bu işlem geri alınamaz.",
+                            "All memories, photos, videos, documents and portfolios added to this child's profile will be permanently deleted. This cannot be undone.",
                           )}
                         </Text>
                       </View>
@@ -1392,7 +1400,7 @@ export function Portfolio({
                         disabled={!deleteAcknowledged || !pendingDelete}
                         onPress={() => {
                           const target = pendingDelete;
-                          if (!target) return;
+                          if (!target || !deleteProfile) return;
                           setPendingDelete(null);
                           setDeleteAcknowledged(false);
                           void deleteProfile(target).catch(() =>
@@ -2088,13 +2096,14 @@ export function Portfolio({
                           : [book, ...old],
                       )
                     }
-                    covers={photos}
+                    covers={covers}
                     studentId={current.id}
                     uid={db ? uid : ""}
                     tr={tr}
                     moments={complete}
                     publishTarget={publishTarget}
-                    onPublishTargetHandled={() => setPublishTarget(undefined)}
+                    refreshPublic={refreshPublic}
+                    onPublishTargetHandled={() => {setPublishTarget(undefined); setRefreshPublic(false);}}
                     open={(p, action, published) => {
                       setBookAction(action);
                       setSavedPortfolio(p);
