@@ -11,7 +11,6 @@ import { PortfolioTabs, PortfolioLibrary } from "./PortfolioLibrary";
 import { PhotoViewer } from "./PhotoViewer";
 import Users from "lucide-react-native/icons/users";
 import { ProfileGroup, ProfileRow, ProfileSection } from "./ProfileMenu";
-import { LegalLinks } from "./Account";
 import LogOut from "lucide-react-native/icons/log-out";
 
 import Play from "lucide-react-native/icons/circle-play";
@@ -1570,7 +1569,6 @@ export function Portfolio({
                     label={db ? t("exit") : l("Girişe dön", "Sign in")}
                     press={exit}
                   />
-                  <LegalLinks />
                 </ProfileGroup>
               </>
             ) : tab === 2 ? null : state === "error" ? (

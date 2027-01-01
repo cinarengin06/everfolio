@@ -3,7 +3,6 @@ import { localize as l } from "../src/languages";
 import { LanguagePicker } from "../src/LanguagePicker";
 import Mail from "lucide-react-native/icons/mail";
 import Check from "lucide-react-native/icons/check";
-import { LegalLinks } from "../src/Account";
 import { Welcome, useWelcome } from "../src/Welcome";
 import { finishLaunch, useLaunchReady } from "../src/launch";
 import { useDesign, tokens, Journey, Loading } from "../src/design";
@@ -511,7 +510,6 @@ export default function Home() {
             <Text style={s.link}>{t("back")}</Text>
           </Pressable>
         )}
-        {signed === false && <LegalLinks />}
       </ScrollView>
     </SafeAreaView>
   );
