@@ -1252,21 +1252,19 @@ export function Capture({
           )}
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 9 }}>
             {([
-              [Images, l("Fotoğraf veya video", "Photo or video"), "#FFE1D8", "#A43E26", () => void pick("gallery")],
-              [FolderOpen, l("Belge seç", "Choose document"), "#DDEBFF", "#305D96", () => void pick("files")],
-              [Camera, l("Kamera", "Camera"), "#D7F2E6", "#186849", () => void pick("camera")],
-              [Pencil, l("Elle yaz", "Write manually"), "#EEE4FF", "#7041A2", () => {
-                if (titleInput.current) titleInput.current.focus();
-                else {
-                  requestTitleFocus(true);
-                  startForm(true);
-                }
-              }],
+              [Images, l("Fotoğraf veya video", "Photo or video"), "#FFE1D8", "#A43E26", "gallery"],
+              [FolderOpen, l("Belge seç", "Choose document"), "#DDEBFF", "#305D96", "files"],
+              [Camera, l("Kamera", "Camera"), "#D7F2E6", "#186849", "camera"],
+              [Pencil, l("Elle yaz", "Write manually"), "#EEE4FF", "#7041A2", "manual"],
             ] as const).map(([Icon, label, backgroundColor, color, action]) => (
               <Pressable
                 key={label}
                 accessibilityRole="button"
-                onPress={action}
+                onPress={() => {
+                  if (action !== "manual") { void pick(action); return; }
+                  if (titleInput.current) titleInput.current.focus();
+                  else { requestTitleFocus(true); startForm(true); }
+                }}
                 style={({ pressed }) => ({
                   flexBasis: density.stackCapture ? "100%" : "46%", flexGrow: 1, minWidth: 0, flexDirection: "row",
                   alignItems: "center", gap: 8, minHeight: 62, padding: 9,

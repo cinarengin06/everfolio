@@ -100,8 +100,11 @@ export default function Home() {
   useEffect(() => {
     const portfolioId = params.openPortfolioId;
     if (signed && typeof portfolioId === "string" && portfolioId) {
-      setNotificationPortfolioId(portfolioId);
-      router.setParams({ openPortfolioId: undefined });
+      const timer = setTimeout(() => {
+        setNotificationPortfolioId(portfolioId);
+        router.setParams({ openPortfolioId: undefined });
+      }, 0);
+      return () => clearTimeout(timer);
     }
   }, [params.openPortfolioId, signed, router]);
 

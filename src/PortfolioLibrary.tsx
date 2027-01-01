@@ -983,6 +983,7 @@ export function PortfolioLibrary({
       onPublishTargetHandled?.();
       return;
     }
+    void Promise.resolve().then(() => {
     choose(undefined);
     notify("");
     setPublishError("");
@@ -997,6 +998,7 @@ export function PortfolioLibrary({
     } else {
       void publishBookDirect(target).finally(() => onPublishTargetHandled?.());
     }
+    });
   }, [
     publishTarget,
     refreshPublic,

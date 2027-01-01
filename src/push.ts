@@ -17,7 +17,7 @@ export async function registerPushToken(
   if (Platform.OS === "android") {
     await Notifications.setNotificationChannelAsync("likes", {
       name: "Portfolyo beğenileri",
-      importance: Notifications.AndroidImportance.HIGH,
+      importance: 4, // AndroidImportance.HIGH (Expo enum value)
       vibrationPattern: [0, 250, 150, 250],
       lightColor: "#D6B47C",
     });

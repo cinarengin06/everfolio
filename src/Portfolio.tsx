@@ -30,7 +30,6 @@ import { useEdgeBack } from "./edgeBack";
 import { Welcome } from "./Welcome";
 import { Mosaic, EntryGroup } from "./Mosaic";
 import {
-  PostImage,
   StoryPhoto,
   Preview,
   Cover,
@@ -215,8 +214,8 @@ export function Portfolio({
   >("mine");
   useEffect(() => {
     if (!openPortfolioId) return;
-    setPage(3);
-    setPortfolioSection("shared");
+    const timer = setTimeout(() => { setPage(3); setPortfolioSection("shared"); }, 0);
+    return () => clearTimeout(timer);
   }, [openPortfolioId]);
   const [portfolioPreview, setPortfolioPreview] = useState(false);
   const { s, c } = useDesign();
