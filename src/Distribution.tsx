@@ -1,4 +1,5 @@
-import { localize as l } from "./languages";
+import { localize as l, currentLanguage } from "./languages";
+import { formatShareMessage, type ShareDetails } from "./shareMessage";
 import { shortShareToken } from "./shareToken";
 import More from "lucide-react-native/icons/ellipsis";
 import Copy from "lucide-react-native/icons/copy";
@@ -16,7 +17,6 @@ import type { Database, Moment, SavedPortfolio } from "./auth";
 import { Button, Field, Sheet, useDesign, tones, Loading } from "./design";
 type DB = SupabaseClient<Database>;
 const base = "https://cinarengin06.github.io/everfolio/#";
-type ShareDetails = { title?: string; student?: string; sender?: string; memory?: boolean };
 function shareUrl(mode: "p" | "s", id: string) {
   return base + mode + "/" + shortShareToken(id);
 }
@@ -25,21 +25,13 @@ async function profileName(db: DB | null): Promise<string> {
   try {
     const { data } = await db.auth.getSession();
     const metadata = data.session?.user.user_metadata;
-    const name = metadata?.full_name ?? metadata?.name ?? metadata?.display_name;
+    const name = metadata?.full_name ?? metadata?.name ?? metadata?.display_name ?? metadata?.given_name;
     return typeof name === "string" && !name.includes("@") ? name.trim().slice(0, 100) : "";
   } catch { return ""; }
 }
-function shareText(details: ShareDetails) {
-  return [
-    details.student ? l(details.student + (details.memory ? " · Bir anı" : " · Portfolyo"), details.student + (details.memory ? " · A memory" : " · Portfolio")) : l(details.memory ? "Everfolio · Anı" : "Everfolio · Portfolyo", details.memory ? "Everfolio · Memory" : "Everfolio · Portfolio"),
-    details.title ? "✨ " + details.title : "",
-    details.sender ? l("Paylaşan: ", "Shared by: ") + details.sender : "",
-    l("Everfolio'da görüntüle:", "View on Everfolio:"),
-  ].filter(Boolean).join("\n");
-}
 async function send(url: string, details: ShareDetails = {}, db: DB | null = null) {
   const sender = details.sender?.trim() || await profileName(db);
-  const message = shareText({ ...details, sender });
+  const message = formatShareMessage({ ...details, sender }, currentLanguage() === "tr");
   if (Platform.OS === "web") {
     if (navigator.share) await navigator.share({ title: details.title || "Everfolio", text: message, url });
     else await navigator.clipboard.writeText(message + "\n" + url);
