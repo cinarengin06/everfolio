@@ -1,3 +1,4 @@
+import { KeyboardScrollView, KeyboardTextInput } from "../src/KeyboardForm";
 import { responsiveLayout } from "../src/responsive";
 import { localize as l } from "../src/languages";
 import { LanguagePicker } from "../src/LanguagePicker";
@@ -19,10 +20,8 @@ import {
   useWindowDimensions,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -302,7 +301,7 @@ export default function Home() {
       : t("code");
   return (
     <SafeAreaView style={s.page}>
-      <ScrollView
+      <KeyboardScrollView
         automaticallyAdjustKeyboardInsets={Platform.OS === "ios"}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[
@@ -395,7 +394,7 @@ export default function Home() {
         {signed === false && (
           <>
             <Text style={s.label}>{label}</Text>
-            <TextInput
+            <KeyboardTextInput
               key={label}
               autoFocus={focusEmail && !waiting}
               onFocus={() => setFocusEmail(false)}
@@ -510,7 +509,7 @@ export default function Home() {
             <Text style={s.link}>{t("back")}</Text>
           </Pressable>
         )}
-      </ScrollView>
+      </KeyboardScrollView>
     </SafeAreaView>
   );
 }

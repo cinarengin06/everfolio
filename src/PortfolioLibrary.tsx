@@ -1,3 +1,4 @@
+import { KeyboardScrollView, KeyboardTextInput } from "./KeyboardForm";
 import { Cinema, cinemaCell, cinemaGrid } from "./Cinema";
 import Svg, { Path } from "react-native-svg";
 import { tint } from "./palettes";
@@ -10,8 +11,7 @@ import {
   Pressable,
   Modal,
   ScrollView,
-  TextInput,
-} from "react-native";
+  } from "react-native";
 import Trash2 from "lucide-react-native/icons/trash-2";
 import { sharePublished, BookMenu, PublicActions } from "./Distribution";
 import { MusicPicker } from "./MusicPicker";
@@ -1226,7 +1226,7 @@ export function PortfolioLibrary({
       )}
       {feed ? (
         <View style={s.stack}>
-          <TextInput
+          <KeyboardTextInput
             accessibilityLabel={l(
               "Herkese açık portfolyoları keşfet",
               "Discover public portfolios",
@@ -1817,7 +1817,7 @@ export function PortfolioLibrary({
                 press={close}
               />
             </View>
-            <ScrollView
+            <KeyboardScrollView
               ref={reader}
               contentContainerStyle={{
                 width: "100%",
@@ -1923,7 +1923,7 @@ export function PortfolioLibrary({
                   </PublicActions>
                 </>
               )}
-            </ScrollView>
+            </KeyboardScrollView>
           </SafeAreaView>
         </Modal>
       )}

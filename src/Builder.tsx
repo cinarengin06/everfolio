@@ -1,3 +1,4 @@
+import { KeyboardScrollView } from "./KeyboardForm";
 import Share from "lucide-react-native/icons/share";
 import { Cinema, CinemaImage } from "./Cinema";
 import MonitorUp from "lucide-react-native/icons/monitor-up";
@@ -575,7 +576,7 @@ export function Builder({
               : l("Portfolyo oluştur", "Create portfolio")}
         </Text>
       </View>
-      <ScrollView
+      <KeyboardScrollView
         ref={scroll}
         automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps="handled"
@@ -1140,7 +1141,7 @@ export function Builder({
           </Text>
         )}
         {busy && <Loading large label={l("Portfolyo hazırlanıyor…", "Preparing portfolio…")} />}
-      </ScrollView>
+      </KeyboardScrollView>
       {!preview && (
         <View
           style={[

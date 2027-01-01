@@ -1,3 +1,4 @@
+import { KeyboardScrollView, KeyboardTextInput } from "./KeyboardForm";
 import { OperationProgress, reportedPercent } from "./OperationProgress";
 import { portfolioPalettes, tint } from "./palettes";
 import { localize as l } from "./languages";
@@ -18,7 +19,6 @@ import { useTheme } from "./theme";
 import {
   Platform,
   Image,
-  ScrollView,
   ActivityIndicator,
   AccessibilityInfo,
   Animated,
@@ -26,8 +26,8 @@ import {
   Pressable,
   Text,
   View,
-  TextInput,
   Modal,
+  KeyboardAvoidingView,
   PanResponder,
   type TextInputProps,
 } from "react-native";
@@ -368,7 +368,7 @@ export function Field({ label, ...props }: TextInputProps & { label: string }) {
   return (
     <View style={{ gap: 6 }}>
       <Text style={s.label}>{label}</Text>
-      <TextInput
+      <KeyboardTextInput
         accessibilityLabel={label}
         placeholderTextColor={c.sub}
         style={[
@@ -418,7 +418,8 @@ export function Sheet({
       onRequestClose={close}
       animationType="slide"
     >
-      <View
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
         style={{
           flex: 1,
           justifyContent: "flex-end",
@@ -463,9 +464,9 @@ export function Sheet({
               }}
             />
           </View>
-          <ScrollView
+          <KeyboardScrollView
             keyboardShouldPersistTaps="handled"
-            automaticallyAdjustKeyboardInsets
+            automaticallyAdjustKeyboardInsets={false}
             style={{ flexShrink: 1 }}
             contentContainerStyle={{
               paddingHorizontal: 20,
@@ -474,9 +475,9 @@ export function Sheet({
             }}
           >
             {children}
-          </ScrollView>
+          </KeyboardScrollView>
         </Animated.View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
