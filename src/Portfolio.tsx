@@ -859,7 +859,7 @@ export function Portfolio({
   return (
     <SafeAreaView {...edgeBack} style={{ flex: 1, backgroundColor: c.bg }}>
       <ArchiveProvider>
-        {tab === 2 && !!progressLabel && <Loading label={progressLabel} />}
+        {tab === 2 && !!progressLabel && <Loading label={progressLabel} large />}
         {tab === 2 && !!notice && (
           <Pressable
             accessibilityRole="alert"
@@ -1757,8 +1757,6 @@ export function Portfolio({
                         />
                       )}
                   </EntryActions>
-                )}
-                  </Text>
                 )}
                 {shareProblem && (
                   <Text accessibilityRole="alert" style={{ color: c.danger }}>

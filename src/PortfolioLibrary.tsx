@@ -1267,12 +1267,13 @@ export function PortfolioLibrary({
       ) : null}
       {(loading || saving) && (
         <Loading
+          large
           label={
             publishing
               ? l("Görseller hazırlanıyor ve yayın güncelleniyor…", "Preparing images and publishing…")
               : saving
               ? l("İşlem yapılıyor…", "Working…")
-              : l("Yükleniyor…", "Loading…")
+              : feed ? l("Herkese açık portfolyolar yükleniyor…", "Loading public portfolios…") : l("Portfolyolarım yükleniyor…", "Loading my portfolios…")
           }
         />
       )}

@@ -1138,7 +1138,7 @@ export function Builder({
             {error}
           </Text>
         )}
-        {busy && <Loading label={l("İşlem yapılıyor…", "Working…")} />}
+        {busy && <Loading large label={l("Portfolyo hazırlanıyor…", "Preparing portfolio…")} />}
       </ScrollView>
       {!preview && (
         <View
@@ -1212,7 +1212,7 @@ export function Builder({
           )}
         </Text>
         {busy ? (
-          <Loading label={l("İşlem yapılıyor…", "Working…")} />
+          <Loading large label={l("Portfolyo hazırlanıyor…", "Preparing portfolio…")} />
         ) : (
           <>
             <Button

@@ -1,3 +1,4 @@
+import { OperationProgress, reportedPercent } from "./OperationProgress";
 import { portfolioPalettes, tint } from "./palettes";
 import { localize as l } from "./languages";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
@@ -552,30 +553,11 @@ export function Journey({
     </View>
   );
 }
-export function Loading({ label }: { label: string }) {
-  const { s, c } = useDesign();
-  return (
-    <View
-      style={[
-        s.row,
-        {
-          justifyContent: "center",
-          padding: 16,
-          borderRadius: 18,
-          backgroundColor: c.soft,
-          gap: 12,
-        },
-      ]}
-    >
-      <ActivityIndicator color={c.accent} />
-      <Text
-        accessibilityLiveRegion="polite"
-        style={[s.label, { flexShrink: 1 }]}
-      >
-        {label}
-      </Text>
-    </View>
-  );
+export function Loading({ label, large = false }: { label: string; large?: boolean }) {
+  const { c } = useDesign();
+  return <OperationProgress label={label} status={l("İşlem sürüyor", "In progress")}
+    accent={c.accent} ink={c.ink} muted={c.ink} surface={c.card} track={c.soft}
+    progress={reportedPercent(label)} large={large} />;
 }
 export function Tile({
   label,
