@@ -1,3 +1,4 @@
+import { KeyboardScrollView } from "./KeyboardForm";
 import { localize as l } from "./languages";
 
 import { Account } from "./Account";
@@ -6,7 +7,7 @@ import { withProfile, type ProfileFields } from "./profiles";
 import { StudentForm } from "./StudentForm";
 import { Portfolio } from "./Portfolio";
 import { useState, useRef, useEffect, useCallback } from "react";
-import { Text, View, AppState, ScrollView } from "react-native";
+import { Text, View, AppState } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLaunchReady } from "./launch";
 import { useTranslation } from "react-i18next";
@@ -230,7 +231,7 @@ export function Family({
   if (needsProfile) {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
-        <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets
+        <KeyboardScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets
           contentContainerStyle={{ flexGrow: 1, justifyContent: "center", padding: 24, gap: 20, width: "100%", maxWidth: 520, alignSelf: "center" }}>
           <Text style={[s.title, { fontSize: 26 }]}>Everfolio</Text>
           {error ? (
@@ -245,7 +246,7 @@ export function Family({
             }} />
           )}
           {button(l("Çıkış yap", "Sign out"), exit)}
-        </ScrollView>
+        </KeyboardScrollView>
       </SafeAreaView>
     );
   }

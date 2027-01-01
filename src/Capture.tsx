@@ -1,3 +1,4 @@
+import { KeyboardTextInput } from "./KeyboardForm";
 import { responsiveLayout } from "./responsive";
 import { useEffectEvent, useState, useEffect, useRef } from "react";
 import { currentLanguage, localize as l } from "./languages";
@@ -421,7 +422,7 @@ export function Capture({
             )}
             <View style={{ flex: 1 }}>
               <Text style={s.meta}>{label}</Text>
-              <TextInput
+              <KeyboardTextInput
                 ref={k === "title" ? titleInput : undefined}
                 autoFocus={k === "title" && focusTitle}
                 onFocus={k === "title" ? () => requestTitleFocus(false) : undefined}

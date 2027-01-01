@@ -1,8 +1,9 @@
+import { KeyboardTextInput } from "./KeyboardForm";
 import { Cinema, cinemaGrid, cinemaCell } from "./Cinema";
 import { currentLanguage, localize as l } from "./languages";
 import ThumbsUp from "lucide-react-native/icons/thumbs-up";
 import { useState } from "react";
-import { Image, Pressable, Text, View, TextInput } from "react-native";
+import { Image, Pressable, Text, View } from "react-native";
 import ArrowLeft from "lucide-react-native/icons/arrow-left";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
 import Award from "lucide-react-native/icons/award";
@@ -299,7 +300,7 @@ export function DemoBooks({
   return (
     <View style={s.stack}>
       {shared && (
-        <TextInput
+        <KeyboardTextInput
           value={query}
           onChangeText={setQuery}
           placeholder={l("Başlık veya isim ara", "Search title or name")}

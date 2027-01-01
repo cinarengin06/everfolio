@@ -1,3 +1,4 @@
+import { KeyboardScrollView, KeyboardTextInput } from "./KeyboardForm";
 import { responsiveLayout } from "./responsive";
 import { claimThemePrompt } from "./favoriteStore";
 import { ThemePicker } from "./ThemePicker";
@@ -46,7 +47,6 @@ import {
   View,
   Text,
   ScrollView,
-  TextInput,
   Pressable,
   Linking,
   Modal,
@@ -820,7 +820,7 @@ export function Portfolio({
   if (showStarter) {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: density.compact ? "flex-start" : "center", padding: density.compact ? 16 : 24, gap: 18, maxWidth: 520, width: "100%", alignSelf: "center" }}>
+        <KeyboardScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: density.compact ? "flex-start" : "center", padding: density.compact ? 16 : 24, gap: 18, maxWidth: 520, width: "100%", alignSelf: "center" }}>
           <Brand home />
           <Text accessibilityRole="header" style={s.title}>
             {l("İlk anını birlikte ekleyelim", "Let’s add your first memory")}
@@ -851,7 +851,7 @@ export function Portfolio({
             );
           })}
           <Button text={l("Şimdilik atla · Ana sayfaya git", "Skip for now · Go to home")} press={() => { finishStarter?.(); go(0); }} />
-        </ScrollView>
+        </KeyboardScrollView>
       </SafeAreaView>
     );
   }
@@ -952,7 +952,7 @@ export function Portfolio({
             }}
           />
         )}
-        <ScrollView
+        <KeyboardScrollView
           style={
             tab === 3 && builder && !book && !item
               ? { display: "none" }
@@ -2106,7 +2106,7 @@ export function Portfolio({
                           ]}
                         >
                           <Search color={c.sub} size={18} />
-                          <TextInput
+                          <KeyboardTextInput
                             accessibilityLabel={l(
                               "Hikâyelerde ara",
                               "Search stories",
@@ -2528,7 +2528,7 @@ export function Portfolio({
               </>
             )}
           </Fade>
-        </ScrollView>
+        </KeyboardScrollView>
         {demoStart && (
           <View
             style={{

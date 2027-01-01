@@ -99,6 +99,7 @@
       }
     },
     "android": {
+      "softwareKeyboardLayoutMode": "resize",
       "package": "com.lunaacademy.everfolio",
       "adaptiveIcon": {
         "foregroundImage": "./assets/brand/adaptive.png",
