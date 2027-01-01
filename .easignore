@@ -1,0 +1,35 @@
+node_modules/
+.expo/
+dist/
+.env*
+!.env.example
+/ios/
+android/
+*.log
+.DS_Store
+*.p8
+*.jks
+*.p12
+__pycache__/
+.pytest_cache/
+.venv/
+
+# Firebase configuration
+/GoogleService-Info.plist
+**/GoogleService-Info.plist
+
+# Local EAS signing credentials and private keys
+credentials.json
+*.keystore
+*.pem
+*.key
+
+!/GoogleService-Info.plist
+
+!/GoogleService-Info.plist
+
+!/google-services.json
+
+!/GoogleService-Info.plist
+
+!/google-services.json

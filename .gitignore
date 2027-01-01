@@ -16,9 +16,7 @@ __pycache__/
 
 # Firebase configuration
 /GoogleService-Info.plist
-/google-services.json
 **/GoogleService-Info.plist
-**/google-services.json
 
 # Local EAS signing credentials and private keys
 credentials.json

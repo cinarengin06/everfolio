@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "3900437540",
+    "project_id": "everfolio-5b805",
+    "storage_bucket": "everfolio-5b805.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:3900437540:android:740fe748caeb551de994b1",
+        "android_client_info": {
+          "package_name": "com.lunaacademy.everfolio"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAjFD0thoU2t3UiJTr2IzFJSAhwwHcpuqE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

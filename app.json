@@ -15,6 +15,7 @@
       "ru": "./locales/ru.json"
     },
     "plugins": [
+      ["./plugins/withFirebaseBom.js"],
       "./scripts/withMetro.cjs",
       "expo-router",
       [
@@ -88,6 +89,7 @@
     "ios": {
       "appleTeamId": "22YD84Z8L9",
       "bundleIdentifier": "com.lunaacademy.everfolioapp",
+      "buildNumber": "2",
       "googleServicesFile": "./GoogleService-Info.plist",
       "entitlements": {
         "com.apple.security.application-groups": [
