@@ -279,8 +279,9 @@ export function Capture({
   const [options, toggleOptions] = useState(false);
   const [files, attach] = useState<Item[]>([]);
   const [photos, setPhotos] = useState<
-    { id: string; storage_key: string; url?: string }[]
+    { id: string; storage_key: string; mime: string; url?: string }[]
   >([]);
+  const [removeAssets, setRemoveAssets] = useState<string[]>([]);
   const [crop, setCrop] = useState<{
     uri: string;
     item?: Item;
@@ -292,10 +293,9 @@ export function Capture({
     let active = true;
     void db
       .from("assets")
-      .select("id,storage_key")
+      .select("id,storage_key,mime")
       .eq("moment_id", initialId)
       .eq("status", "ready")
-      .like("mime", "image/%")
       .order("storage_key")
       .then(async ({ data, error }) => {
         if (error) {
@@ -1097,6 +1097,14 @@ export function Capture({
           if (!target) row = { ...row, intelligence: info };
         }
       }
+      if (removeAssets.length && initial) {
+        wait(l("Seçilen ekler kaldırılıyor…", "Removing selected attachments…"));
+        for (const aid of removeAssets) {
+          await db.rpc("remove_memory_asset", {mid: row.id, aid}).throwOnError();
+          setRemoveAssets(old => old.filter(id => id !== aid));
+          setPhotos(old => old.filter(asset => asset.id !== aid));
+        }
+      }
       finish();
       done(row);
     } catch (e) {
@@ -1165,7 +1173,7 @@ export function Capture({
   const showForm = !!initial || formStarted || !!analysis || files.length > 0;
   const previews = [
     ...photos.flatMap((photo) =>
-      photo.url && !files.some((file) => file.replaces === photo.id)
+      photo.url && photo.mime.startsWith("image/") && !removeAssets.includes(photo.id) && !files.some((file) => file.replaces === photo.id)
         ? [photo.url]
         : [],
     ),
@@ -1390,22 +1398,28 @@ export function Capture({
             )
             .map((photo, index) => (
               <View key={photo.id} style={s.card}>
+                {removeAssets.includes(photo.id) ? <>
+                  <Text style={s.meta}>{l("Kaydettiğinde bu ek kaldırılacak. Bu eki içeren mevcut yayın ve paylaşım bağlantıları kapanır.", "This attachment will be removed when you save. Existing publications and links containing it will close.")}</Text>
+                  <Button text={l("Geri al", "Undo")} press={() => setRemoveAssets(old => old.filter(id => id !== photo.id))} />
+                </> : <>
                 {!!photo.url && (
                   <Preview
                     photos={previews}
-                    name={l("Fotoğraf", "Photo")}
+                    name={photo.mime.startsWith("image/") ? l("Fotoğraf", "Photo") : l("Ek dosya", "Attachment")}
                     uri={photo.url}
-                    mime="image/jpeg"
+                    mime={photo.mime}
                   />
                 )}
-                <Button
+                {photo.mime.startsWith("image/") && <Button
                   icon={Pencil}
                   text={l("Düzenle", "Edit")}
                   accessibilityLabel={
                     l("Fotoğrafı düzenle", "Edit photo") + " " + (index + 1)
                   }
                   press={() => void editPhoto(photo.id, photo.storage_key)}
-                />
+                />}
+                <Button icon={X} text={l("Eki kaldır", "Remove attachment")} press={() => setRemoveAssets(old => [...old, photo.id])} />
+                </>}
               </View>
             ))}
         {!db &&

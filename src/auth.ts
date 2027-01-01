@@ -203,6 +203,7 @@ export type Database = {
         Returns: { likes: number; dislikes: number }[];
       };
       remove_entry: { Args: { mid: string }; Returns: undefined };
+      remove_memory_asset: { Args: { mid: string; aid: string }; Returns: undefined };
       reserve_asset: {
         Args: { mid: string; aid: string; kind: string; nbytes: number };
         Returns: string;

@@ -48,7 +48,7 @@ export function Family({
     [error, fail] = useState(false);
 
   const [token, give] = useState("");
-  const [accessRole, setAccessRole] = useState<"viewer" | "editor">("viewer");
+  const [accessRole, setAccessRole] = useState<"viewer" | "editor">("editor");
   const [confirm, ask] = useState("");
   const [asOf, stamp] = useState(0);
   const group = selected ? groups.find((g) => g.id === selected) : groups[0];
@@ -61,7 +61,7 @@ export function Family({
   const load = useCallback(async () => {
     const [f, m, s, i] = await Promise.all([
       db.from("families").select("id,name").order("created_at").throwOnError(),
-      db.from("family_members").select("family_id,role").throwOnError(),
+      db.from("family_members").select("family_id,role").eq("user_id", uid).eq("status", "active").throwOnError(),
       db.from("students").select("*").order("created_at").throwOnError(),
       db
         .from("invitations")
@@ -85,7 +85,7 @@ export function Family({
         invites: i.data.filter((x) => x.family_id === row.id),
       })),
     );
-  }, [db]);
+  }, [db, uid]);
   useEffect(() => {
     let live = true;
     const refresh = () => {
