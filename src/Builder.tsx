@@ -24,7 +24,7 @@ import { displayGrade, normalizeGrade } from "./grade";
 import { videoCopies } from "./videoExport";
 import { media } from "./smart";
 import Trash from "lucide-react-native/icons/trash-2";
-import { BookMenu } from "./Distribution";
+import { BookMenu, sharePublished } from "./Distribution";
 import { Loading, Button, Field, Sheet, useDesign } from "./design";
 import FileUp from "lucide-react-native/icons/file-up";
 import Printer from "lucide-react-native/icons/printer";
@@ -515,7 +515,7 @@ export function Builder({
     }
   }
   const canSave = writable && !busy && !!title.trim() && (!!saved || !!selected.length);
-  const saveLabel = l("Kaydet", "Save");
+  const saveLabel = saved ? l("Kaydet", "Save") : l("Portfolyo oluştur", "Create portfolio");
   const imagesFor = (id: string): (string | number)[] =>
     gallery.get(id)?.length ? gallery.get(id)! : localImages?.[id]?.length ? localImages[id] : (covers[id] ? [covers[id]] : []);
   const slides = selected.flatMap((r) => imagesFor(r.id));
@@ -796,20 +796,6 @@ export function Builder({
                 {chips(purposes, title, (i) => setTitle(purposes[i]))}
               </ProfileSection>
             </ProfileGroup>
-            <View style={s.wrap}>
-              <Button
-                icon={MonitorUp}
-                disabled={busy || !selected.length}
-                text={l("Dijital sunum", "Digital presentation")}
-                press={() => ask("digital")}
-              />
-              <Button
-                icon={Images}
-                disabled={busy || !selected.length}
-                text={l("GIF oluştur", "Create GIF")}
-                press={() => void outputReel()}
-              />
-            </View>
           </>
         )}
         {!preview && !details ? (
@@ -1090,13 +1076,15 @@ export function Builder({
                   run={() => ask("publish")}
                 />
               )}
-              <EntryAction
-                icon={Share}
-                tone={5}
-                label={l("Paylaş", "Share")}
-                disabled={busy || !selected.length}
-                run={() => ask("choose")}
-              />
+              {saved && !hasChanges && (
+                <EntryAction
+                  icon={Share}
+                  tone={5}
+                  label={l("Paylaş", "Share")}
+                  disabled={busy || !selected.length}
+                  run={() => ask("choose")}
+                />
+              )}
               <MusicPicker theme={theme} choice={music} autoPlay compact />
               {writable && <EntryAction
                 icon={Pencil}
@@ -1181,7 +1169,7 @@ export function Builder({
                 <Button
                   primary
                   disabled={!canSave}
-                  text={l("Portfolyoyu kaydet", "Save portfolio")}
+                  text={saved ? l("Değişiklikleri kaydet", "Save changes") : l("Portfolyo oluştur", "Create portfolio")}
                   press={() => void savePortfolio()}
                 />
               </View>
@@ -1289,6 +1277,19 @@ export function Builder({
         ) : confirm === "choose" ? (
           <>
             <Text style={s.heading}>{l("Paylaş", "Share")}</Text>
+            {saved && published && !hasChanges && (
+              <Button
+                icon={Globe}
+                disabled={busy}
+                text={l("Herkese açık bağlantıyı paylaş", "Share public link")}
+                press={() => {
+                  ask(false);
+                  void sharePublished(saved.id).catch(() =>
+                    fail(l("Bağlantı paylaşılamadı.", "Could not share the link.")),
+                  );
+                }}
+              />
+            )}
             {writable && saved && db && !hasChanges && (
               <BookMenu
                 linkOnly
@@ -1301,6 +1302,25 @@ export function Builder({
                 copy={async () => {}}
                 remove={async () => {}}
               />
+            )}
+            {saved && !hasChanges && (
+              <>
+                <Button
+                  icon={MonitorUp}
+                  disabled={busy || !selected.length}
+                  text={l("Dijital sunum", "Digital presentation")}
+                  press={() => ask("digital")}
+                />
+                <Button
+                  icon={Images}
+                  disabled={busy || !selected.length}
+                  text={l("GIF oluştur", "Create GIF")}
+                  press={() => {
+                    ask(false);
+                    void outputReel();
+                  }}
+                />
+              </>
             )}
             {media && (
               <Button

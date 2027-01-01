@@ -1137,16 +1137,16 @@ export function PortfolioLibrary({
                 tone={5}
                 label={l("Paylaş", "Share")}
                 run={() => {
-                  if (held.published) {
+                  if (target) {
+                    dismiss();
+                    open(target, "export", held.published);
+                  } else if (held.published) {
                     void sharePublished(held.id)
                       .then(dismiss)
                       .catch(() => {
                         dismiss();
                         fail(true);
                       });
-                  } else if (target) {
-                    dismiss();
-                    open(target, "export");
                   }
                 }}
               />
@@ -1173,28 +1173,20 @@ export function PortfolioLibrary({
       {!publicOnly && (
         <View style={s.between}>
           <Text style={[s.title, { flex: 1 }]}>
-            {l("Portfolyolarım", "Portfolios")}
+            {l("Portfolyom", "My Portfolio")}
           </Text>
-          {create && !feed && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={l("Portfolyo Oluştur", "Create portfolio")}
-              onPress={create}
-              style={{
-                width: 44,
-                height: 44,
-                borderRadius: 22,
-                alignItems: "center",
-                justifyContent: "center",
-                backgroundColor: c.soft,
-              }}
-            >
-              <Plus size={23} color={c.accent} />
-            </Pressable>
-          )}
+
         </View>
       )}
       {tabs}
+      {create && !feed && mine.length > 0 && (
+        <Button
+          primary
+          icon={Plus}
+          text={l("Portfolyo oluştur", "Create portfolio")}
+          press={create}
+        />
+      )}
       {heldMenu}
       <Sheet open={!!publishConfirm} close={() => setPublishConfirm(undefined)}>
         <Text style={s.heading}>{l("Herkese açık yayın", "Public publication")}</Text>
@@ -1308,13 +1300,7 @@ export function PortfolioLibrary({
                     <Pressable
                       accessibilityRole="button"
                       accessibilityLabel={l("Paylaş", "Share")}
-                      onPress={() => {
-                        if (page) {
-                          void sharePublished(p.id).catch(() => fail(true));
-                        } else {
-                          open(p, "export");
-                        }
-                      }}
+                      onPress={() => open(p, "export", !!page)}
                       style={{
                         width: 36,
                         height: 44,
@@ -1953,8 +1939,8 @@ export function PortfolioLibrary({
                   primary
                   icon={Plus}
                   text={l(
-                    "İlk portfolyonu oluştur",
-                    "Create your first portfolio",
+                    "Portfolyo oluştur",
+                    "Create portfolio",
                   )}
                   press={create}
                 />

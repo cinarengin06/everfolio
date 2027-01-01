@@ -238,15 +238,15 @@ export function Portfolio({
   const [captureActive, retain] = useState(false);
   const [firstChoice, setFirstChoice] = useState("");
   const labels = tr
-    ? ["Sayfam", "Eklediklerim", "Ekle", "Portfolyolarım", "Ayarlar"]
-    : ["My Page", "My Entries", "Add", "Portfolios", "Settings"].map((label) =>
+    ? ["Sayfam", "Eklediklerim", "Ekle", "Portfolyom", "Ayarlar"]
+    : ["My Page", "My Entries", "Add", "My Portfolio", "Settings"].map((label) =>
         l(label, label),
       );
   const { width: screenWidth, fontScale } = useWindowDimensions();
   const density = responsiveLayout(screenWidth, fontScale);
   const compactAndroidTabs = Platform.OS === "android" && density.compact;
   const tabLabels = compactAndroidTabs
-    ? [labels[0], l("Kayıtlar", "Entries"), labels[2], l("Portfolyo", "Portfolio"), labels[4]]
+    ? [labels[0], l("Kayıtlar", "Entries"), labels[2], labels[3], labels[4]]
     : labels;
   const [keyboardVisible, setKeyboardVisible] = useState(false);
   useEffect(() => {
@@ -2043,7 +2043,7 @@ export function Portfolio({
                 {tab === 3 && demo && (
                   <View style={s.between}>
                     <Text style={s.title}>
-                      {l("Portfolyolarım", "Portfolios")}
+                      {l("Portfolyom", "My Portfolio")}
                     </Text>
                   </View>
                 )}
@@ -2072,6 +2072,7 @@ export function Portfolio({
                         ? () => {
                             setBookAction(undefined);
                             setSavedPortfolio(undefined);
+                            setSavedPublished(false);
                             build(true);
                             top();
                           }
