@@ -594,11 +594,11 @@ export function PortfolioLibrary({
   useEffect(() => {
     if (!db || !openPublishedId) return;
     let active = true;
-    void db
+    void Promise.resolve(db
       .from("published_portfolios")
       .select("*")
       .eq("id", openPublishedId)
-      .maybeSingle()
+      .maybeSingle())
       .then(({ data, error }) => {
         if (!active) return;
         if (error || !data) {

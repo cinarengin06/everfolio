@@ -298,8 +298,8 @@ export function Portfolio({
   useLaunchReady(showStarter || state === "error" || (!state && coversReady));
   const homeEntries = list.filter((x) => x.status === "published");
   const homeRecent = [...homeEntries].sort((a, b) =>
-    (b.created_at ?? b.event_date ?? "").localeCompare(
-      a.created_at ?? a.event_date ?? "",
+    (("created_at" in b ? b.created_at : undefined) ?? b.event_date ?? "").localeCompare(
+      ("created_at" in a ? a.created_at : undefined) ?? a.event_date ?? "",
     ),
   );
   const homeStats = [
@@ -1342,10 +1342,8 @@ export function Portfolio({
                           }}
                         >
                           {l(
-                            pendingDelete
-                              ? pendingDelete.display_name +
-                                  " profiline ait eklenen tüm anılar, fotoğraflar, videolar, belgeler ve portfolyolar kalıcı olarak silinecektir. Bu işlem geri alınamaz."
-                              : "All memories, photos, videos, documents and portfolios added to this child's profile will be permanently deleted. This cannot be undone.",
+                            (pendingDelete?.display_name ? pendingDelete.display_name + " profiline ait " : "Bu profile ait ") + "eklenen tüm anılar, fotoğraflar, videolar, belgeler ve portfolyolar kalıcı olarak silinecektir. Bu işlem geri alınamaz.",
+                            "All memories, photos, videos, documents and portfolios added to this child's profile will be permanently deleted. This cannot be undone.",
                           )}
                         </Text>
                       </View>
@@ -1403,7 +1401,7 @@ export function Portfolio({
                         disabled={!deleteAcknowledged || !pendingDelete}
                         onPress={() => {
                           const target = pendingDelete;
-                          if (!target) return;
+                          if (!target || !deleteProfile) return;
                           setPendingDelete(null);
                           setDeleteAcknowledged(false);
                           void deleteProfile(target).catch(() =>
