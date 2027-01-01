@@ -81,6 +81,7 @@ export default function Home() {
   );
 
   useEffect(() => {
+    if (Platform.OS !== "android" && Platform.OS !== "ios") return;
     const openFromNotification = (response: Notifications.NotificationResponse | null) => {
       const portfolioId = response?.notification.request.content.data?.portfolioId;
       if (typeof portfolioId === "string" && portfolioId) {
