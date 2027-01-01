@@ -19,6 +19,7 @@ fs.mkdirSync(out, { recursive: true });
         isMobile: true,
         hasTouch: true,
         colorScheme: theme,
+        locale: "tr-TR",
       });
       p.setDefaultTimeout(10000);
       const flags = [];
@@ -36,112 +37,40 @@ fs.mkdirSync(out, { recursive: true });
         p.getByRole(role, { name, exact: true }).click();
       const tab = (name) => click(name, "tab");
       await p.goto("http://127.0.0.1:8792/?demo=1");
-      await p.getByText("Akademik yolculuk").waitFor();
+      await p.getByText("Eklenen Son Anılar", { exact: true }).waitFor();
       await capture("home");
-      await tab("Ekle");
-      await capture("add");
-      await click("Örnek belgeyi incele");
-      await p
-        .getByRole("textbox", { name: "Başlık", exact: true })
-        .fill("Robotik katılımı");
-      await capture("review");
-      await click("Portfolyoma ekle");
-      await p.getByText("STEM Club", { exact: true }).waitFor();
-      await capture("detail");
-      await click("Düzenle");
-      await p
-        .getByRole("textbox", { name: "Başlık", exact: true })
-        .fill("Robotik atölye katılımı");
-      await click("Kaydet");
-      await tab("Hikâyem");
+
+      // The current sample is read-only; writes require signing in.
+      assert(await p.getByRole("tab", { name: "Ekle", exact: true }).isDisabled());
+      await tab("Eklediklerim");
       await capture("timeline");
-      await p.getByRole("textbox", { name: "Kayıt ara" }).fill("katilimi");
-      await p.getByText("Robotik atölye katılımı", { exact: true }).waitFor();
-      await tab("Portfolyo");
+      await p.getByRole("textbox", { name: "Hikâyelerde ara" }).fill("İlk tenis kupam");
+      const memory = p.getByText("İlk tenis kupam", { exact: true }).first();
+      await memory.waitFor();
+      await memory.click();
+      await p.getByText("İlk tenis kupam", { exact: true }).first().waitFor();
+      await capture("detail");
+      assert.equal(await p.getByRole("button", { name: "Düzenle", exact: true }).count(), 0);
+
+      await tab("Portfolyolarım");
+      await p.getByText("Okul başvurum", { exact: true }).first().waitFor();
       await capture("gallery");
-      await click("Portfolyo oluştur");
-      await click("○ Robotik atölye katılımı", "checkbox");
-      await click("○ Robotik atölyesi", "checkbox");
-      await click("Kapak yap");
-      await click("Önizleme");
-      await p.getByText("PDF oluştur / Yazdır").waitFor();
-      await capture("builder");
-      const popup = p.waitForEvent("popup");
-      await click("PDF oluştur / Yazdır");
-      const print = await popup;
-      await print.locator("section img").first().waitFor({ timeout: 8000 });
-      assert.equal(await print.locator("section").count(), 2);
-      assert(
-        await print.evaluate(() =>
-          Array.from(document.images).every(
-            (img) =>
-              img.src.startsWith("data:image/jpeg;base64,") &&
-              img.naturalWidth > 0,
-          ),
-        ),
-      );
-      // window.print() owns the popup's print job. Render the same standalone
-      // document separately so Chromium never runs two jobs on one page.
-      const proof = await browser.newPage();
-      await proof.setContent(await print.content());
-      await proof.pdf({
-        path: out + "/" + width + "-portfolio.pdf",
-        preferCSSPageSize: true,
-      });
-      await proof.close();
-      await print.close();
-      await tab("Profil");
+      await p.getByText("Okul başvurum", { exact: true }).first().click();
+      await p.getByRole("button", { name: "Portfolyom", exact: true }).waitFor();
+      await capture("portfolio");
+      await click("Portfolyom");
+      await tab("Herkese Açık");
+      await p.getByText("Bilim günlüğüm", { exact: true }).waitFor();
+      await capture("public");
+      await p.getByPlaceholder("Başlık veya isim ara").fill("Bilim günlüğüm");
+      await p.getByText("Bilim günlüğüm", { exact: true }).click();
+      await p.getByRole("button", { name: "Portfolyom", exact: true }).waitFor();
+      await capture("public-detail");
+      await tab("Ayarlar");
+      await p.getByText("Örnek profil · Bu hesabı yalnızca görüntüleyebilirsin.", { exact: true }).waitFor();
       await capture("profile");
-      await tab("Ana sayfa");
-      await click("D Deniz");
-      await click("Ege");
-      await p.getByText("Sınıf konseri", { exact: true }).first().waitFor();
-      await tab("Profil");
-      await click("Öğrenci ekle");
-      const nickname = p.getByRole("textbox", { name: "Ad veya takma ad" });
-      await nickname.fill("   ");
-      assert(
-        await p.getByRole("button", { name: "Profil oluştur" }).isDisabled(),
-      );
-      await nickname.fill("Ada");
-      await capture("new-profile");
-      await click("Profil oluştur");
-      await p.getByText("İlk anıyı ekle").waitFor();
-      await capture("first-memory");
-      assert.equal(
-        await p.getByText("Sınıf konseri", { exact: true }).count(),
-        0,
-      );
-      await tab("Profil");
-      await p
-        .getByRole("button", { name: "Düzenle", exact: true })
-        .last()
-        .click();
-      assert.equal(await nickname.inputValue(), "Ada");
-      await nickname.fill("Ada Su");
-      await p.getByRole("textbox", { name: "Sınıf", exact: true }).fill("5");
-      await click("Değişiklikleri kaydet");
-      await click("İlk anıyı ekle");
-      await click("Elle ekle");
-      const step = p.getByText(/3 \/ 3.*Kontrol et/);
-      await step.waitFor();
-      await click("Ege");
-      await step.waitFor({ state: "hidden" });
-      await click("Ada Su");
-      await p.getByText(/3 \/ 3.*Kontrol et/).waitFor();
-      await p
-        .getByRole("textbox", { name: "Başlık", exact: true })
-        .fill("İlk çizimim");
-      await click("Portfolyoma ekle");
-      await p.getByText("İlk çizimim", { exact: true }).first().waitFor();
-      await tab("Ana sayfa");
-      await click("A Ada Su");
-      await click("Ege");
-      await p.getByText("Sınıf konseri", { exact: true }).first().waitFor();
-      assert.equal(
-        await p.getByText("İlk çizimim", { exact: true }).count(),
-        0,
-      );
+      await tab("Sayfam");
+      await p.getByText("Eklenen Son Anılar", { exact: true }).waitFor();
       assert.deepEqual(flags, []);
       console.log("PASS", width, theme);
       await p.close();
