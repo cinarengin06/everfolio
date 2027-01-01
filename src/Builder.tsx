@@ -128,6 +128,7 @@ export function Builder({
   const top = () => scroll.current?.scrollTo({ y: 0, animated: false });
   const [details, step] = useState(false);
   const [panel, panelSet] = useState("");
+  const [senderName, setSenderName] = useState("");
   const [kind, chooseKind] = useState("");
   const types: Record<string, string> = {
     memory: l("Anı", "Memory"),
@@ -1288,12 +1289,13 @@ export function Builder({
         ) : confirm === "link" ? (
           <>
             <Text style={s.heading}>{l("Link olarak", "As a link")}</Text>
+            <Field label={l("Paylaşan kişi (isteğe bağlı)", "Shared by (optional)")} value={senderName} onChangeText={setSenderName} maxLength={100} />
             {saved && published && !hasChanges && (
               <Button icon={Globe} disabled={busy}
                 text={l("Herkese açık bağlantıyı paylaş", "Share public link")}
                 press={() => {
                   ask(false);
-                  void sharePublished(saved.id).catch(() =>
+                  void sharePublished(saved.id, { title, student: name, sender: senderName }, db).catch(() =>
                     fail(l("Bağlantı paylaşılamadı.", "Could not share the link.")),
                   );
                 }}
@@ -1309,6 +1311,8 @@ export function Builder({
               <BookMenu
                 inline
                 linkOnly
+                studentName={name}
+                senderName={senderName}
                 db={db}
                 tr={tr}
                 book={saved}

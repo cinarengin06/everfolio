@@ -10,7 +10,7 @@ const viewerLabels = {
     "Herkese açık portfolyo",
     "İndir",
     "Sonraki",
-    "Sunuma erişilemiyor. Bağlantının süresi dolmuş veya paylaşım kaldırılmış olabilir.",
+    "Sunuma erişilemiyor. Paylaşım kaldırılmış olabilir.",
   ],
   en: [
     "Opening presentation…",
@@ -23,7 +23,7 @@ const viewerLabels = {
     "Public portfolio",
     "Download",
     "Next",
-    "Unable to open this presentation. The link may have expired or been revoked.",
+    "Unable to open this presentation. The link may have been revoked.",
   ],
   de: [
     "Präsentation wird geöffnet…",
@@ -36,7 +36,7 @@ const viewerLabels = {
     "Öffentliches Portfolio",
     "Herunterladen",
     "Weiter",
-    "Die Präsentation ist nicht verfügbar. Der Link ist möglicherweise abgelaufen oder wurde deaktiviert.",
+    "Die Präsentation ist nicht verfügbar. Der Link wurde möglicherweise deaktiviert.",
   ],
   it: [
     "Apertura presentazione…",
@@ -49,7 +49,7 @@ const viewerLabels = {
     "Portfolio pubblico",
     "Scarica",
     "Avanti",
-    "Presentazione non disponibile. Il link potrebbe essere scaduto o revocato.",
+    "Presentazione non disponibile. Il link potrebbe essere stato revocato.",
   ],
   es: [
     "Abriendo presentación…",
@@ -62,7 +62,7 @@ const viewerLabels = {
     "Portafolio público",
     "Descargar",
     "Siguiente",
-    "No se puede acceder a la presentación. El enlace puede haber caducado o haberse desactivado.",
+    "No se puede acceder a la presentación. El enlace puede haberse desactivado.",
   ],
   ar: [
     "جارٍ فتح العرض…",
@@ -75,7 +75,7 @@ const viewerLabels = {
     "ملف إنجاز عام",
     "تنزيل",
     "التالي",
-    "تعذر فتح العرض. ربما انتهت صلاحية الرابط أو أُلغيت المشاركة.",
+    "تعذر فتح العرض. ربما أُلغيت المشاركة.",
   ],
   ru: [
     "Открываем презентацию…",
@@ -88,7 +88,7 @@ const viewerLabels = {
     "Публичное портфолио",
     "Скачать",
     "Далее",
-    "Презентация недоступна. Возможно, срок действия ссылки истёк или доступ был закрыт.",
+    "Презентация недоступна. Возможно, доступ был закрыт.",
   ],
 };
 const language =
@@ -295,8 +295,16 @@ function openPhotos(start) {
   go(index);
   dialog.showModal();
 }
+function decodeShareToken(token) {
+  if (typeof token !== "string" || !/^[A-Za-z0-9_-]{22}$/.test(token)) return token;
+  const bytes = atob(token.replace(/-/g, "+").replace(/_/g, "/") + "==");
+  if (bytes.length !== 16) throw Error("Invalid token");
+  const hex = Array.from(bytes, b => b.charCodeAt(0).toString(16).padStart(2, "0")).join("");
+  return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join("-");
+}
 async function show() {
-  const [mode, id] = location.hash.slice(1).split("/");
+  const [mode, token] = location.hash.slice(1).split("/");
+  const id = decodeShareToken(token);
   if (!/^[a-f0-9-]{36}$/i.test(id) || !["p", "s"].includes(mode)) throw Error();
   const shared = mode === "s";
   const response = await fetch(

@@ -242,7 +242,7 @@ export function ShareMemory({
       onPdf={() => setMenu("pdf")} onPrint={() => { setMenu(false); void document(false); }} />}
     {menu === "link" && <>
       {db && item.status === "published" ?
-        <BookMenu inline linkOnly db={db} memory={item} videos={videos} tr={tr}
+        <BookMenu inline linkOnly studentName={name} db={db} memory={item} videos={videos} tr={tr}
           sharing={busy} shareFiles={() => share()} /> :
         <Text style={s.body}>{l("Bağlantı oluşturmak için anıyı kaydedip yayınlayın.", "Save and publish the memory to create a link.")}</Text>}
       <Button icon={ShareIcon} disabled={busy} text={l("Orijinal ekleri paylaş", "Share original attachments")}

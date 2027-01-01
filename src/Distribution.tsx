@@ -1,4 +1,5 @@
-import { dateLocale, localize as l } from "./languages";
+import { localize as l } from "./languages";
+import { shortShareToken } from "./shareToken";
 import More from "lucide-react-native/icons/ellipsis";
 import Copy from "lucide-react-native/icons/copy";
 import Trash from "lucide-react-native/icons/trash-2";
@@ -17,17 +18,42 @@ import { Button, Field, Sheet, useDesign, tones, Loading } from "./design";
 import { loadPdfPhotoSources, pdfPhotos } from "./pdfPhotos";
 type DB = SupabaseClient<Database>;
 const base = "https://cinarengin06.github.io/everfolio/#";
-async function send(url: string) {
-  if (Platform.OS === "web") {
-    if (navigator.share) await navigator.share({ url });
-    else await navigator.clipboard.writeText(url);
-  } else await Share.share(Platform.OS === "ios" ? { url } : { message: url });
+type ShareDetails = { title?: string; student?: string; sender?: string; memory?: boolean };
+function shareUrl(mode: "p" | "s", id: string) {
+  return base + mode + "/" + shortShareToken(id);
 }
-export function sharePublished(id: string) {
-  return send(base + "p/" + id);
+async function profileName(db: DB | null): Promise<string> {
+  if (!db) return "";
+  try {
+    const { data } = await db.auth.getSession();
+    const metadata = data.session?.user.user_metadata;
+    const name = metadata?.full_name ?? metadata?.name ?? metadata?.display_name;
+    return typeof name === "string" && !name.includes("@") ? name.trim().slice(0, 100) : "";
+  } catch { return ""; }
+}
+function shareText(details: ShareDetails) {
+  return [
+    details.student ? l(details.student + (details.memory ? " · Bir anı" : " · Portfolyo"), details.student + (details.memory ? " · A memory" : " · Portfolio")) : l(details.memory ? "Everfolio · Anı" : "Everfolio · Portfolyo", details.memory ? "Everfolio · Memory" : "Everfolio · Portfolio"),
+    details.title ? "✨ " + details.title : "",
+    details.sender ? l("Paylaşan: ", "Shared by: ") + details.sender : "",
+    l("Everfolio'da görüntüle:", "View on Everfolio:"),
+  ].filter(Boolean).join("\n");
+}
+async function send(url: string, details: ShareDetails = {}, db: DB | null = null) {
+  const sender = details.sender?.trim() || await profileName(db);
+  const message = shareText({ ...details, sender });
+  if (Platform.OS === "web") {
+    if (navigator.share) await navigator.share({ title: details.title || "Everfolio", text: message, url });
+    else await navigator.clipboard.writeText(message + "\n" + url);
+  } else await Share.share({ message: message + "\n" + url });
+}
+export function sharePublished(id: string, details: ShareDetails = {}, db: DB | null = null) {
+  return send(shareUrl("p", id), details, db);
 }
 export function PublicActions({
   compact = false,
+  title,
+  student,
   children,
   db,
   id,
@@ -35,6 +61,8 @@ export function PublicActions({
   uid,
 }: {
   compact?: boolean;
+  title?: string;
+  student?: string;
   children: React.ReactNode;
   db: DB;
   id: string;
@@ -87,7 +115,7 @@ export function PublicActions({
           onLongPress={uid ? () => show(true) : undefined}
           onPress={() => {
             tell("");
-            void send(base + "p/" + id).catch(() => tell(base + "p/" + id));
+            void sharePublished(id, { title, student }, db).catch(() => tell(shareUrl("p", id)));
           }}
           style={({ pressed }) => [
             s.row,
@@ -150,6 +178,8 @@ export function PublicActions({
 type MenuProps = {
   inline?: boolean;
   manageOnly?: boolean;
+  studentName?: string;
+  senderName?: string;
   linkOnly?: boolean;
   linkButton?: boolean;
   videos: Record<string, string[]>;
@@ -181,13 +211,14 @@ export function BookMenu(props: MenuProps) {
   const [open, show] = useState(false),
     [busy, wait] = useState(false),
     [deleting, ask] = useState(false),
-    [days, choose] = useState(7),
+    [sender, setSender] = useState(props.senderName ?? ""),
     [clips, includeClips] = useState(true),
     [photos, include] = useState(true),
     [files, includeFiles] = useState(true),
     [reason, setReason] = useState(""),
     [error, fail] = useState(false);
-  const [links, set] = useState<{ id: string; expires_at: string }[]>([]);
+  const [links, set] = useState<{ id: string }[]>([]);
+  const details = { title, student: props.studentName, sender: props.senderName || sender, memory: !!memory };
   async function run(fn: () => Promise<void>) {
     if (busy) return;
     wait(true);
@@ -244,18 +275,12 @@ export function BookMenu(props: MenuProps) {
       set([]);
       return;
     }
-    await db
-      .from("portfolio_links")
-      .delete()
-      .in("portfolio_id", owners)
-      .lte("expires_at", new Date().toISOString())
-      .throwOnError();
     const { data } = await db
       .from("portfolio_links")
-      .select("id,expires_at")
+      .select("id")
       .in("portfolio_id", owners)
       .gt("expires_at", new Date().toISOString())
-      .order("expires_at", { ascending: false })
+      .order("id")
       .throwOnError();
     set(data);
   }
@@ -352,10 +377,10 @@ export function BookMenu(props: MenuProps) {
       .from("portfolio_links")
       .insert({
         portfolio_id,
-        expires_at: new Date(Date.now() + days * 86400000).toISOString(),
+        expires_at: "infinity",
         snapshot,
       })
-      .select("id,expires_at")
+      .select("id")
       .single()
       .throwOnError();
     if (memory) {
@@ -372,7 +397,7 @@ export function BookMenu(props: MenuProps) {
       }
     }
     set((old) => [data, ...old]);
-    await send(base + "s/" + data.id);
+    await send(shareUrl("s", data.id), details, db);
   }
   const close = () => {
     if (!busy) {
@@ -384,7 +409,8 @@ export function BookMenu(props: MenuProps) {
     }
   };
   useEffect(() => {
-    if (props.inline && !props.manageOnly) void run(reload);
+    const timer = props.inline && !props.manageOnly ? setTimeout(() => void run(reload), 0) : undefined;
+    return () => { if (timer !== undefined) clearTimeout(timer); };
     // The inline panel mounts once for this saved item.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.inline]);
@@ -421,17 +447,12 @@ export function BookMenu(props: MenuProps) {
                 {entries.map((x) => x.title).join(" · ")}
               </Text>
             )}
-            <View style={s.wrap}>
-              {[1, 7, 30].map((n) => (
-                <Button
-                  key={n}
-                  disabled={busy}
-                  primary={n === days}
-                  text={n + l(" gün", " days")}
-                  press={() => choose(n)}
-                />
-              ))}
-            </View>
+            {props.senderName === undefined && <Field
+              label={l("Paylaşan kişi (isteğe bağlı)", "Shared by (optional)")}
+              value={sender} onChangeText={setSender} maxLength={100}
+            />}
+            <Text style={s.meta}>{l("Bağlantı, erişimi kapatana kadar açık kalır.", "The link stays active until you revoke access.")}</Text>
+
             {
               <Button
                 disabled={busy}
@@ -483,14 +504,8 @@ export function BookMenu(props: MenuProps) {
             />
             {links.map((link) => (
               <View key={link.id} style={s.card}>
-                <Text style={s.meta}>
-                  {l("Son erişim ", "Expires ") +
-                    new Date(link.expires_at).toLocaleString(
-                      dateLocale("en-US"),
-                    )}
-                </Text>
                 <Text selectable style={s.meta}>
-                  {base + "s/" + link.id}
+                  {shareUrl("s", link.id)}
                 </Text>
                 <EntryActions>
                   <EntryAction
@@ -498,7 +513,7 @@ export function BookMenu(props: MenuProps) {
                     tone={5}
                     disabled={busy}
                     label={l("Paylaş", "Share")}
-                    run={() => void run(() => send(base + "s/" + link.id))}
+                    run={() => void run(() => send(shareUrl("s", link.id), details, db))}
                   />
                   <EntryAction
                     icon={Lock}

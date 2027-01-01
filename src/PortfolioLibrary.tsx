@@ -1142,7 +1142,7 @@ export function PortfolioLibrary({
                     dismiss();
                     open(target, "export", held.published);
                   } else if (held.published) {
-                    void sharePublished(held.id)
+                    void sharePublished(held.id, { title: held.title, student: publicText(pages.find(p => p.id === held.id)?.description ?? "").byline }, db)
                       .then(dismiss)
                       .catch(() => {
                         dismiss();
@@ -1768,7 +1768,7 @@ export function PortfolioLibrary({
             <PublicCard
               key={p.id}
               actions={
-                <PublicActions compact db={db} uid={uid} id={p.id} tr={tr}>
+                <PublicActions compact db={db} uid={uid} id={p.id} title={p.title} student={publicText(p.description).byline} tr={tr}>
                   {reactions(p, true)}
                 </PublicActions>
               }
@@ -1908,7 +1908,7 @@ export function PortfolioLibrary({
               </Cinema>
               {db && (
                 <>
-                  <PublicActions db={db} uid={uid} id={reading.id} tr={tr}>
+                  <PublicActions db={db} uid={uid} id={reading.id} title={reading.title} student={publicText(reading.description).byline} tr={tr}>
                     {reactions(reading)}
                     <EntryActions compact>
                       {reading.theme_music && (
