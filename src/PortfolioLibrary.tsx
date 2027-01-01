@@ -1058,6 +1058,7 @@ export function PortfolioLibrary({
           </>
         )}
         {!!create && <BookMenu
+          manageOnly
           videos={videos}
           db={uid ? db : null}
           book={p}

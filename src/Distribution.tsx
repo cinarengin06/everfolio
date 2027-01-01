@@ -9,7 +9,7 @@ import ShareIcon from "lucide-react-native/icons/share";
 import Flag from "lucide-react-native/icons/flag";
 import { EntryAction, EntryActions } from "./EntryActions";
 import { videoCopies } from "./videoExport";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Pressable, View, Text, Share, Platform } from "react-native";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Moment, SavedPortfolio } from "./auth";
@@ -148,6 +148,8 @@ export function PublicActions({
   );
 }
 type MenuProps = {
+  inline?: boolean;
+  manageOnly?: boolean;
   linkOnly?: boolean;
   linkButton?: boolean;
   videos: Record<string, string[]>;
@@ -381,45 +383,15 @@ export function BookMenu(props: MenuProps) {
       includeFiles(true);
     }
   };
-  return (
-    <>
-      {props.linkButton ? (
-        <Button
-          icon={Link}
-          text={l("Link olarak", "As a link")}
-          disabled={busy}
-          press={() => {
-            show(true);
-            void run(reload);
-          }}
-        />
-      ) : (
-        <EntryAction
-          icon={memory ? ShareIcon : props.linkOnly ? Link : More}
-          tone={memory ? 5 : 2}
-          disabled={busy || (!!props.memory && props.sharing)}
-          label={
-            memory
-              ? l("Paylaş", "Share")
-              : props.linkOnly
-                ? "Link"
-                : l("Diğer", "More")
-          }
-          hint={
-            memory
-              ? l("Anıyı paylaş", "Share memory")
-              : l("Yönet ve paylaş", "Manage and share")
-          }
-          run={() => {
-            show(true);
-            void run(reload);
-          }}
-        />
-      )}
-      <Sheet open={open} close={close}>
+  useEffect(() => {
+    if (props.inline && !props.manageOnly) void run(reload);
+    // The inline panel mounts once for this saved item.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.inline]);
+  const content = <>
         <Text style={s.heading}>{title}</Text>
         {busy && <Loading label={l("İşlem yapılıyor…", "Working…")} />}
-        {props.memory && (
+        {props.memory && !props.inline && (
           <Button
             icon={ShareIcon}
             disabled={busy || props.sharing}
@@ -430,7 +402,7 @@ export function BookMenu(props: MenuProps) {
             }}
           />
         )}
-        {db && (
+        {db && !props.manageOnly && (
           <>
             <Text style={s.label}>{l("Özel bağlantı", "Private link")}</Text>
             <Text style={s.body}>
@@ -604,13 +576,45 @@ export function BookMenu(props: MenuProps) {
                   )}
           </Text>
         )}
+        {!props.inline && <Button icon={X} disabled={busy} text={l("Kapat", "Close")} press={close} />}
+  </>;
+  if (props.inline) return content;
+  return (
+    <>
+      {props.linkButton ? (
         <Button
-          icon={X}
+          icon={Link}
+          text={l("Link olarak", "As a link")}
           disabled={busy}
-          text={l("Kapat", "Close")}
-          press={close}
+          press={() => {
+            show(true);
+            if (!props.manageOnly) void run(reload);
+          }}
         />
-      </Sheet>
+      ) : (
+        <EntryAction
+          icon={memory ? ShareIcon : props.linkOnly ? Link : More}
+          tone={memory ? 5 : 2}
+          disabled={busy || (!!props.memory && props.sharing)}
+          label={
+            memory
+              ? l("Paylaş", "Share")
+              : props.linkOnly
+                ? "Link"
+                : l("Diğer", "More")
+          }
+          hint={
+            memory
+              ? l("Anıyı paylaş", "Share memory")
+              : props.manageOnly ? l("Portfolyoyu yönet", "Manage portfolio") : l("Yönet ve paylaş", "Manage and share")
+          }
+          run={() => {
+            show(true);
+            if (!props.manageOnly) void run(reload);
+          }}
+        />
+      )}
+      <Sheet open={open} close={close}>{content}</Sheet>
     </>
   );
 }

@@ -24,10 +24,10 @@ import { displayGrade, normalizeGrade } from "./grade";
 import { videoCopies } from "./videoExport";
 import { media } from "./smart";
 import Trash from "lucide-react-native/icons/trash-2";
+import { ShareOptions } from "./ShareOptions";
 import { BookMenu, sharePublished } from "./Distribution";
 import { Loading, Button, Field, Sheet, useDesign } from "./design";
 import FileUp from "lucide-react-native/icons/file-up";
-import Printer from "lucide-react-native/icons/printer";
 import Pencil from "lucide-react-native/icons/pencil";
 import { loadPdfPhotoSources, pdfPhotos } from "./pdfPhotos";
 import { useEffect, useState, useRef } from "react";
@@ -120,7 +120,7 @@ export function Builder({
     [patch, change] = useState<SavedPortfolio["settings"]["edits"]>(
       saved?.settings.edits ?? {},
     ),
-    [confirm, ask] = useState<false | "digital" | "pdf" | "choose" | "publish" | "save-public">(
+    [confirm, ask] = useState<false | "digital" | "pdf" | "choose" | "link" | "video" | "publish" | "save-public">(
       saved && initialAction === "export" ? "choose" : false,
     ),
     [error, fail] = useState("");
@@ -1277,10 +1277,19 @@ export function Builder({
         ) : confirm === "choose" ? (
           <>
             <Text style={s.heading}>{l("Paylaş", "Share")}</Text>
+            <ShareOptions
+              disabled={busy || !selected.length}
+              onLink={() => ask("link")}
+              onVideo={() => ask("video")}
+              onPdf={() => ask("pdf")}
+              onPrint={() => { ask(false); void output(false); }}
+            />
+          </>
+        ) : confirm === "link" ? (
+          <>
+            <Text style={s.heading}>{l("Link olarak", "As a link")}</Text>
             {saved && published && !hasChanges && (
-              <Button
-                icon={Globe}
-                disabled={busy}
+              <Button icon={Globe} disabled={busy}
                 text={l("Herkese açık bağlantıyı paylaş", "Share public link")}
                 press={() => {
                   ask(false);
@@ -1290,10 +1299,16 @@ export function Builder({
                 }}
               />
             )}
+            {saved && !hasChanges && (
+              <Button icon={MonitorUp} disabled={busy || !selected.length}
+                text={l("Çevrimdışı dijital sunum (HTML)", "Offline digital presentation (HTML)")}
+                press={() => ask("digital")}
+              />
+            )}
             {writable && saved && db && !hasChanges && (
               <BookMenu
+                inline
                 linkOnly
-                linkButton
                 db={db}
                 tr={tr}
                 book={saved}
@@ -1303,51 +1318,21 @@ export function Builder({
                 remove={async () => {}}
               />
             )}
-            {saved && !hasChanges && (
-              <>
-                <Button
-                  icon={MonitorUp}
-                  disabled={busy || !selected.length}
-                  text={l("Dijital sunum", "Digital presentation")}
-                  press={() => ask("digital")}
-                />
-                <Button
-                  icon={Images}
-                  disabled={busy || !selected.length}
-                  text={l("GIF oluştur", "Create GIF")}
-                  press={() => {
-                    ask(false);
-                    void outputReel();
-                  }}
-                />
-              </>
-            )}
-            {media && (
-              <Button
-                icon={Film}
-                disabled={busy || !selected.length}
-                text={l("Video olarak", "As a video")}
-                press={() => {
-                  ask(false);
-                  void outputReel(true);
-                }}
-              />
-            )}
-            <Button
-              icon={FileUp}
-              disabled={busy || !selected.length}
-              text={l("PDF olarak", "As a PDF")}
-              press={() => ask("pdf")}
+            <Button icon={ArrowLeft} text={l("Geri", "Back")} press={() => ask("choose")} />
+          </>
+        ) : confirm === "video" ? (
+          <>
+            <Text style={s.heading}>{l("Video olarak", "As a video")}</Text>
+            <Button icon={Film} disabled={busy || !selected.length || !media?.renderReel}
+              text={l("MP4 video oluştur", "Create MP4 video")}
+              press={() => { ask(false); void outputReel(true); }}
             />
-            <Button
-              icon={Printer}
-              disabled={busy || !selected.length}
-              text={l("Yazdır", "Print")}
-              press={() => {
-                ask(false);
-                void output(false);
-              }}
+            {!media?.renderReel && <Text style={s.meta}>{l("MP4 için mobil uygulamayı kullanın.", "Use the mobile app for MP4.")}</Text>}
+            <Button icon={Images} disabled={busy || !selected.length}
+              text={l("Hareketli GIF oluştur", "Create animated GIF")}
+              press={() => { ask(false); void outputReel(); }}
             />
+            <Button icon={ArrowLeft} text={l("Geri", "Back")} press={() => ask("choose")} />
           </>
         ) : (
           <>

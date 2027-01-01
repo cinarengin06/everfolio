@@ -21,7 +21,6 @@ import Monitor from "lucide-react-native/icons/monitor";
 import UserPlus from "lucide-react-native/icons/user-plus";
 import { useVideoPosters } from "./useVideoPosters";
 import { AttachmentGallery } from "./AttachmentGallery";
-import { PrintMemory } from "./PrintMemory";
 import Pencil from "lucide-react-native/icons/pencil";
 import Trash2 from "lucide-react-native/icons/trash-2";
 import { EntryAction, EntryActions } from "./EntryActions";
@@ -234,7 +233,6 @@ export function Portfolio({
   const [blocked, setBlocked] = useState<string[]>([]);
   const [problem, issue] = useState(false);
   const [shareProblem, setShareProblem] = useState(false);
-  const [printProblem, setPrintProblem] = useState(false);
   const [captureActive, retain] = useState(false);
   const [firstChoice, setFirstChoice] = useState("");
   const labels = tr
@@ -414,7 +412,6 @@ export function Portfolio({
     build(false);
     issue(false);
     setShareProblem(false);
-    setPrintProblem(false);
     setPage(n);
     if (n === 0) scope("");
     clear();
@@ -556,7 +553,6 @@ export function Portfolio({
   function view(x: Entry) {
     setBlocked([]);
     setShareProblem(false);
-    setPrintProblem(false);
     open(x.id);
     top();
   }
@@ -1740,23 +1736,12 @@ export function Portfolio({
                         }}
                       />
                     )}
-                    <PrintMemory
-                      key={"print-" + item.id}
-                      item={item}
-                      name={current.display_name}
-                      db={db}
-                      cover={photos[item.id]}
-                      tr={tr}
-                      localPhotos={localFiles[item.id]
-                        ?.filter((file) => file.mime.startsWith("image/"))
-                        .map((file) => file.uri)}
-                      reportError={setPrintProblem}
-                    />
                     <ShareMemory
                       videos={videos}
                       key={"share-" + item.id}
                       db={db}
                       item={item}
+                      name={current.display_name}
                       tr={tr}
                       local={localFiles[item.id]}
                       cover={photos[item.id]}
@@ -1773,12 +1758,6 @@ export function Portfolio({
                       )}
                   </EntryActions>
                 )}
-                {printProblem && (
-                  <Text accessibilityRole="alert" style={{ color: c.danger }}>
-                    {l(
-                      "Anı yazdırılamadı. Fotoğraflar hazır olduğunda tekrar dene.",
-                      "Could not print. Try again when the photos are ready.",
-                    )}
                   </Text>
                 )}
                 {shareProblem && (
@@ -2696,17 +2675,7 @@ export function Portfolio({
                       }}
                     />
                   )}
-                <ShareMemory
-                  direct
-                  key={held.id}
-                  videos={videos}
-                  db={db}
-                  item={held}
-                  tr={tr}
-                  local={localFiles[held.id]}
-                  cover={photos[held.id]}
-                  reportError={setShareProblem}
-                />
+
                 {writable && (
                   <EntryAction
                     icon={Pencil}
@@ -2721,6 +2690,18 @@ export function Portfolio({
                   />
                 )}
               </EntryActions>
+                <ShareMemory
+                  direct
+                  key={held.id}
+                  videos={videos}
+                  db={db}
+                  item={held}
+                  name={current?.display_name ?? held.title}
+                  tr={tr}
+                  local={localFiles[held.id]}
+                  cover={photos[held.id]}
+                  reportError={setShareProblem}
+                />
               {shareProblem && (
                 <Text accessibilityRole="alert" style={{ color: c.danger }}>
                   {l("Anı paylaşılamadı.", "Could not share memory.")}
