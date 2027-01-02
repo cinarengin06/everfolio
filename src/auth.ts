@@ -101,6 +101,8 @@ export type Database = {
           id: string;
           recipient: string;
           kind: string;
+          actor_relationship?: string | null;
+          category?: string | null;
           moment_id: string | null;
           portfolio_id: string | null;
           created_at: string;

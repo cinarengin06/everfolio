@@ -1,3 +1,4 @@
+import { familyActivityMessage } from "./familyActivity";
 import { localize as l } from "./languages";
 import { createContext, useContext, type ReactNode } from "react";
 import { Growth } from "./Growth";
@@ -252,7 +253,7 @@ export function Collections({
                 <View key={n.id} style={s.card}>
                   <Text style={s.label}>
                     {!n.seen ? "● " : ""}
-                    {names[n.kind]}
+                    {familyActivityMessage(n.kind, n.actor_relationship, n.category, tr) ?? names[n.kind] ?? l("Aile bildirimi", "Family notification")}
                   </Text>
                   <Text style={s.meta}>
                     {new Date(n.created_at).toLocaleString()}

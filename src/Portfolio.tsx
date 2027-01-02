@@ -77,6 +77,7 @@ import Orbit from "lucide-react-native/icons/orbit";
 import Palette from "lucide-react-native/icons/palette";
 import BookOpen from "lucide-react-native/icons/book-open";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
+import CalendarDays from "lucide-react-native/icons/calendar-days";
 import ArrowLeft from "lucide-react-native/icons/arrow-left";
 import X from "lucide-react-native/icons/x";
 import RotateCcw from "lucide-react-native/icons/rotate-ccw";
@@ -94,7 +95,6 @@ import {
   Loading,
   tones,
   yearColors,
-  Tile,
   lift,
   useDesign,
 } from "./design";
@@ -139,6 +139,8 @@ type Props = {
   authError?: string;
   owner?: boolean;
   openPortfolioId?: string;
+  openMoment?: { id: string; studentId: string };
+  onMomentOpened?: () => void;
   starterStudentId?: string;
   finishStarter?: () => void;
 };
@@ -156,6 +158,8 @@ export function Portfolio({
   authError,
   owner,
   openPortfolioId,
+  openMoment,
+  onMomentOpened,
   starterStudentId,
   finishStarter,
 }: Props) {
@@ -197,7 +201,7 @@ export function Portfolio({
   const current = students.find((x) => x.id === selected) ?? students[0],
     id = current?.id;
   const tab = !id ? 4 : page;
-  const showStarter = !!id && writable && id === starterStudentId && !openPortfolioId;
+  const showStarter = !!id && writable && id === starterStudentId && !openPortfolioId && !openMoment;
 
   const [removed, hide] = useState<string[]>([]);
   const [heldId, holdId] = useState("");
@@ -299,28 +303,10 @@ export function Portfolio({
     ),
   );
   const homeStats = [
-    {
-      label: l("Anı", "Memories"),
-      value: homeEntries.filter((x) => x.category === "memory").length,
-      tint: "#DDEBE7",
-    },
-    {
-      label: l("Başarı", "Achievements"),
-      value: homeEntries.filter(
-        (x) => x.category === "achievement" || x.category === "certificate",
-      ).length,
-      tint: "#F7E9D2",
-    },
-    {
-      label: l("Proje", "Projects"),
-      value: homeEntries.filter((x) => x.category === "project").length,
-      tint: "#E4EAF1",
-    },
-    {
-      label: l("Etkinlik", "Activities"),
-      value: homeEntries.filter((x) => x.category === "activity").length,
-      tint: "#F4E2DC",
-    },
+    homeEntries.filter((x) => x.category === "memory").length,
+    homeEntries.filter((x) => x.category === "achievement" || x.category === "certificate").length,
+    homeEntries.filter((x) => x.category === "project").length,
+    homeEntries.filter((x) => x.category === "activity").length,
   ];
   const localImages = Object.fromEntries(
     Object.entries(localFiles).map(([key, files]) => [
@@ -416,6 +402,21 @@ export function Portfolio({
     clear();
     top();
   }
+  const openFamilyMemory = useEffectEvent(() => {
+    if (!openMoment || !students.some((student) => student.id === openMoment.studentId)) return;
+    finishStarter?.();
+    choose(openMoment.studentId);
+    scope("");
+    go(1);
+    open(openMoment.id);
+    reload((n) => n + 1);
+    onMomentOpened?.();
+  });
+  useEffect(() => {
+    if (!openMoment || !students.some((student) => student.id === openMoment.studentId)) return;
+    const timer = setTimeout(() => openFamilyMemory(), 0);
+    return () => clearTimeout(timer);
+  }, [openMoment, students]);
   const incoming = useIncomingFiles(!!writable && !!id);
   const shared = incoming.resolvedSharedPayloads;
   const openSharedCapture = useEffectEvent(() => go(2));
@@ -630,13 +631,6 @@ export function Portfolio({
   const years = [
     ...new Set(complete.map((x) => x.school_year).filter(Boolean)),
   ];
-  const chapter = (x: Entry) =>
-    [
-      x.school_year || x.event_date?.slice(0, 4) || l("Tarihsiz", "Undated"),
-      x.grade && displayGrade(x.grade, tr),
-    ]
-      .filter(Boolean)
-      .join(" · ");
   const groups = new Map<string, Entry[]>();
   for (const x of rows) {
     const key = entryYear(x) || x.school_year || l("Tarihsiz", "Undated");
@@ -751,43 +745,27 @@ export function Portfolio({
     }
   }
   const shortcuts = (
-    <View
-      style={{
-        flexDirection: "row",
-        flexWrap: density.homeColumns < 4 ? "wrap" : "nowrap",
-        gap: 7,
-        alignItems: "stretch",
-      }}
-    >
-      {(
-        [
-          [BookOpen, l("Anı", "Memories"), "memory"],
-          [Trophy, l("Başarı", "Achievements"), "achievement"],
-          [FlaskConical, l("Proje", "Projects"), "project"],
-          [Volleyball, l("Etkinlik", "Activities"), "activity"],
-        ] as const
-      ).map(([Icon, label, key], i) => (
-        <Tile
+    <View style={[s.card, { flexDirection: "row", flexWrap: "wrap", padding: 6, gap: 4 }]}>
+      {([
+        [BookOpen, l("Anı", "Memories"), "memory"],
+        [Trophy, l("Başarı", "Achievements"), "achievement"],
+        [FlaskConical, l("Proje", "Projects"), "project"],
+        [Volleyball, l("Etkinlik", "Activities"), "activity"],
+      ] as const).map(([Icon, label, key], i) => (
+        <Pressable
           key={key}
-          index={i}
-          label={label}
-          count={
-            key === "memory"
-              ? homeStats[0].value
-              : key === "achievement"
-                ? homeStats[1].value
-                : key === "project"
-                  ? homeStats[2].value
-                  : homeStats[3].value
-          }
-          compact={density.homeColumns === 4}
-          columns={density.homeColumns}
-          icon={<Icon size={18} strokeWidth={2.1} color={tones[i][2]} />}
-          press={() => {
-            go(1);
-            filter(key);
-          }}
-        />
+          accessibilityRole="button"
+          onPress={() => { go(1); filter(key); }}
+          style={({ pressed }) => ({
+            flexGrow: 1, flexBasis: density.homeColumns === 1 ? "100%" : screenWidth < 350 || fontScale > 1.1 ? "46%" : "22%",
+            minWidth: 0, paddingVertical: 10, paddingHorizontal: 4,
+            alignItems: "center", justifyContent: "center", gap: 5,
+            borderRadius: 10, backgroundColor: pressed ? c.soft : c.card,
+          })}
+        >
+          <Icon size={21} color={c.ink} strokeWidth={1.7} />
+          <Text style={[s.label, { fontSize: 12, textAlign: "center" }]}>{label} ({homeStats[i]})</Text>
+        </Pressable>
       ))}
     </View>
   );
@@ -973,7 +951,7 @@ export function Portfolio({
           }}
         >
           {tab === 0 && !item && (
-            <View style={[s.between, { justifyContent: "flex-end", gap: 8 }]}>
+            <View style={[s.between, { justifyContent: "flex-end", gap: 8, borderBottomWidth: 1, borderBottomColor: c.line, paddingBottom: 8 }]}>
               <View style={[s.row, { flex: 1 }]}>
                 <Brand home />
               </View>
@@ -1597,7 +1575,9 @@ export function Portfolio({
                       {labels[tab]}
                     </Text>
                   </Pressable>
+                  <Text style={[s.label, { color: c.sub }]}>{l("Anı detayı", "Memory details")}</Text>
                 </View>
+                <View style={[s.card, { padding: 11, gap: 12, borderRadius: 20 }]}>
                 {db ? (
                   <Attachments
                     key={item.id}
@@ -1640,53 +1620,30 @@ export function Portfolio({
                     )}
                   </View>
                 )}
-                <Text style={s.title}>{item.title}</Text>
-                <View style={s.wrap}>
-                  <Text
-                    style={[
-                      s.label,
-                      {
-                        backgroundColor: kind(item)[3],
-                        color: kind(item)[4],
-                        borderRadius: 12,
-                        overflow: "hidden",
-                        paddingHorizontal: 12,
-                        paddingVertical: 6,
-                      },
-                    ]}
-                  >
+                <View style={[s.between, { alignItems: "flex-start", flexWrap: "wrap", gap: 8 }]}>
+                  <Text style={[s.title, { flexGrow: 1, flexShrink: 1, fontSize: 23 }]}>{item.title}</Text>
+                  <Text style={[s.label, { backgroundColor: c.soft, color: c.ink, borderRadius: 10, overflow: "hidden", paddingHorizontal: 10, paddingVertical: 5, fontSize: 12 }]}>
                     {typeName(item.category)}
                   </Text>
                 </View>
-                <Text style={s.meta}>
-                  {displayDate(item.event_date, tr)} · {chapter(item)}
-                </Text>
-                <Text style={s.body}>{item.description}</Text>
-
-                {!!item.tags.length && (
-                  <View style={s.wrap}>
-                    {item.tags.map((x, i) => (
-                      <Text
-                        key={i}
-                        style={[
-                          s.meta,
-                          {
-                            paddingVertical: 6,
-                            paddingHorizontal: 12,
-                            borderRadius: 14,
-                            overflow: "hidden",
-                            backgroundColor: c.isLight
-                              ? c.soft
-                              : tones[i % 6][0],
-                            color: c.isLight ? c.body : tones[i % 6][1],
-                          },
-                        ]}
-                      >
-                        {x}
-                      </Text>
-                    ))}
-                  </View>
-                )}
+                <View style={[s.row, { alignItems: "flex-start" }]}>
+                  <CalendarDays size={17} color={c.sub} />
+                  <Text style={[s.meta, { flex: 1, fontSize: 13 }]}>
+                    {[displayDate(item.event_date, tr), item.grade && displayGrade(item.grade, tr)].filter(Boolean).join(" · ")}
+                  </Text>
+                </View>
+                {!!item.description.trim() && <Text style={s.body}>{item.description}</Text>}
+                {(() => {
+                  const labels = [kind(item)[0], kind(item)[1], typeName(item.category)].map((x) => x.toLocaleLowerCase("tr"));
+                  const tags = item.tags.filter((x) => !labels.includes(x.trim().toLocaleLowerCase("tr")));
+                  return tags.length ? (
+                    <View style={s.wrap}>
+                      {tags.map((x, i) => (
+                        <Text key={i} style={[s.meta, { paddingVertical: 4, paddingHorizontal: 9, borderRadius: 9, overflow: "hidden", backgroundColor: c.soft, color: c.body, fontSize: 12 }]}>{x}</Text>
+                      ))}
+                    </View>
+                  ) : null;
+                })()}
                 {Object.entries(item.intelligence?.facts ?? {}).map(
                   ([k, v]) => (
                     <View key={k}>
@@ -1721,7 +1678,7 @@ export function Portfolio({
                       </View>
                     ))
                 ) : (
-                  <EntryActions>
+                  <EntryActions detail>
                     {writable && (
                       <EntryAction
                         icon={Pencil}
@@ -1756,6 +1713,7 @@ export function Portfolio({
                       )}
                   </EntryActions>
                 )}
+                </View>
                 {shareProblem && (
                   <Text accessibilityRole="alert" style={{ color: c.danger }}>
                     {l(
@@ -1800,15 +1758,15 @@ export function Portfolio({
                     style={[s.row, { minHeight: 40 }]}
                   >
                     <Text
-                      numberOfLines={2}
+                      numberOfLines={1}
                       adjustsFontSizeToFit
-                      minimumFontScale={0.72}
-                      style={[s.title, { flexShrink: 1, fontSize: Platform.OS === "web" ? 25 : 32 }]}
+                      minimumFontScale={0.76}
+                      style={[s.title, { flexShrink: 1, fontSize: 21, fontWeight: "600" }]}
                     >
                       {tr
-                        ? possessive(firstName) + " Yolculuğuna Hoş Geldin!"
+                        ? possessive(firstName).replace("’", "'") + " yolculuğu..."
                         : i18n.language === "en"
-                          ? "Welcome to " + firstName + "’s Journey!"
+                          ? firstName + "’s journey..."
                           : l("Hoş geldin, ", "Welcome, ") +
                             firstName +
                             "’s story"}
@@ -1820,142 +1778,65 @@ export function Portfolio({
                 )}
                 {homeRecent.length > 0 ? (
                   <>
-                    {heading(
-                      l("Eklenen Son Anılar", "Recently Added Memories"),
-                      1,
-                    )}
-                    {homeRecent.length > 3 ? (
-                      <ScrollView
-                        horizontal
-                        showsHorizontalScrollIndicator={false}
-                        contentContainerStyle={{ gap: 10, paddingEnd: 2 }}
-                      >
-                        {homeRecent.map((entry) => (
-                          <Pressable
-                            key={entry.id}
-                            accessibilityRole="button"
-                            onLongPress={demo ? undefined : () => hold(entry)}
-                            onPress={() => view(entry)}
-                            style={{
-                              width: 164,
-                              borderRadius: 16,
-                              overflow: "hidden",
-                              backgroundColor: c.card,
-                              borderWidth: 1,
-                              borderColor: c.line,
-                            }}
-                          >
-                            {cover(entry, 150, false, "contain")}
-                            <View style={{ padding: 9, gap: 4 }}>
-                              <Text
-                                numberOfLines={2}
-                                style={[s.label, { color: c.ink }]}
-                              >
-                                {entry.title}
-                              </Text>
-                              <Text numberOfLines={1} style={s.meta}>
-                                {displayDate(entry.event_date, tr)}
-                              </Text>
-                            </View>
-                          </Pressable>
-                        ))}
-                      </ScrollView>
-                    ) : (
-                      <View style={{ flexDirection: "row", gap: 10 }}>
-                        {homeRecent.map((entry) => (
-                          <Pressable
-                            key={entry.id}
-                            accessibilityRole="button"
-                            onLongPress={demo ? undefined : () => hold(entry)}
-                            onPress={() => view(entry)}
-                            style={{
-                              flex: 1,
-                              minWidth: 0,
-                              borderRadius: 16,
-                              overflow: "hidden",
-                              backgroundColor: c.card,
-                              borderWidth: 1,
-                              borderColor: c.line,
-                            }}
-                          >
-                            {cover(entry, 150, false, "contain")}
-                            <View style={{ padding: 9, gap: 4 }}>
-                              <Text
-                                numberOfLines={2}
-                                style={[s.label, { color: c.ink }]}
-                              >
-                                {entry.title}
-                              </Text>
-                              <Text numberOfLines={1} style={s.meta}>
-                                {displayDate(entry.event_date, tr)}
-                              </Text>
-                            </View>
-                          </Pressable>
-                        ))}
-                      </View>
-                    )}
-                    {!!homeYears.size &&
-                      heading(
-                        l(
-                          "Yıllara göre hikâyen",
-                          "Your story through the years",
-                        ),
-                        1,
-                      )}
-                    {!!homeYears.size && (
-                      <View
-                        style={{
-                          flexDirection: "row",
-                          flexWrap: "wrap",
-                          justifyContent: "space-between",
-                          rowGap: 8,
-                        }}
-                      >
-                        {Array.from(homeYears.keys())
-                          .sort()
-                          .reverse()
-                          .map((year) => {
-                            const entries = homeYears.get(year)!;
-                            const feature =
-                              entries.find((x) => covers[x.id]) ?? entries[0];
-                            return (
-                              <Pressable
-                                key={year}
-                                accessibilityRole="button"
-                                onPress={() => {
-                                  go(1);
-                                  scope("");
-                                  byYear(year);
-                                }}
-                                style={{
-                                  width: "48.5%",
-                                  overflow: "hidden",
-                                  borderRadius: 16,
-                                }}
-                              >
-                                {cover(feature, 150, false, "contain")}
-                                <View
-                                  style={{
-                                    paddingVertical: 6,
-                                    backgroundColor: "#09213B",
-                                  }}
-                                >
-                                  <Text
-                                    style={[
-                                      s.label,
-                                      {
-                                        textAlign: "center",
-                                        color: "white",
-                                        fontSize: 18,
-                                      },
-                                    ]}
-                                  >
-                                    {year}
-                                  </Text>
-                                </View>
-                              </Pressable>
-                            );
+                    {heading(l("Eklenen Son Anılar", "Recently Added Memories"), 1)}
+                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                      {homeRecent.slice(0, 3).map((entry) => (
+                        <Pressable
+                          key={entry.id}
+                          accessibilityRole="button"
+                          onLongPress={demo ? undefined : () => hold(entry)}
+                          onPress={() => view(entry)}
+                          style={({ pressed }) => ({
+                            flex: 1, flexBasis: screenWidth < 320 || fontScale > 1.35 ? "100%" : "29%", minWidth: 0,
+                            borderRadius: 13, overflow: "hidden", borderWidth: 1,
+                            borderColor: c.line, backgroundColor: c.card, opacity: pressed ? 0.75 : 1,
                           })}
+                        >
+                          {cover(entry, 143, false, "cover")}
+                          <View style={{ padding: 8, gap: 3 }}>
+                            <Text numberOfLines={2} style={[s.label, { fontSize: 13 }]}>{entry.title}</Text>
+                            <Text numberOfLines={2} style={[s.meta, { fontSize: 11, lineHeight: 16 }]}>{displayDate(entry.event_date, tr)}</Text>
+                          </View>
+                        </Pressable>
+                      ))}
+                    </View>
+                    {!!homeYears.size && heading(l("Yıllar", "Years"), 1)}
+                    {!!homeYears.size && (
+                      <View style={{ backgroundColor: "#122A42", borderRadius: 16, paddingHorizontal: 15, paddingVertical: 7 }}>
+                        {Array.from(homeYears.keys()).sort().reverse().map((year, index, allYears) => {
+                          const entries = homeYears.get(year)!;
+                          const features = [...entries].sort((a, b) => Number(!!covers[b.id]) - Number(!!covers[a.id])).slice(0, 2);
+                          return (
+                            <Pressable
+                              key={year}
+                              accessibilityRole="button"
+                              accessibilityLabel={year + " · " + entries.length + " " + l("kayıt", "entries")}
+                              onPress={() => { go(1); scope(""); byYear(year); }}
+                              style={({ pressed }) => ({
+                                flexDirection: "row", alignItems: "center", minHeight: 86, gap: 12,
+                                paddingVertical: 10, borderBottomWidth: index < allYears.length - 1 ? 1 : 0,
+                                borderColor: "#3B5064", opacity: pressed ? 0.7 : 1,
+                              })}
+                            >
+                              <View style={{ width: 8, alignSelf: "stretch", justifyContent: "center" }}>
+                                <View style={{ position: "absolute", top: 0, bottom: 0, width: 1, left: 3, backgroundColor: "#B3976C" }} />
+                                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: "#DCC8A3" }} />
+                              </View>
+                              <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+                                <Text style={[s.heading, { color: "#FFFDF8", fontSize: 22 }]}>{year}</Text>
+                                <Text style={[s.meta, { color: "#DCC8A3", fontSize: 12 }]}>{entries.length} {l("kayıt", "entries")}</Text>
+                              </View>
+                              <View style={{ flexDirection: "row", alignItems: "center", paddingEnd: 3 }}>
+                                {features.map((feature, i) => (
+                                  <View key={feature.id} style={{ width: 54, marginStart: i ? -15 : 0, borderRadius: 8, borderWidth: 2, borderColor: "#E9D9BB", backgroundColor: "#FFFDFA", overflow: "hidden", transform: [{ rotate: i ? "5deg" : "-5deg" }] }}>
+                                    {cover(feature, 52, false, "cover")}
+                                  </View>
+                                ))}
+                              </View>
+                              <ChevronRight size={19} color="#DCC8A3" />
+                            </Pressable>
+                          );
+                        })}
                       </View>
                     )}
                   </>
@@ -2594,31 +2475,26 @@ export function Portfolio({
                   marginHorizontal: compactAndroidTabs ? 1 : 2,
                   paddingHorizontal: 2,
                   paddingVertical: 3,
-                  backgroundColor:
-                    i === tab ? (i === 2 ? c.action : c.soft) : "transparent",
+                  backgroundColor: "transparent",
                   opacity: i === 2 && !writable ? 0.35 : 1,
                 }}
               >
                 <View
                   style={{
-                    width: 34,
-                    height: 34,
-                    borderRadius: 17,
+                    width: i === 2 ? 40 : 48,
+                    height: i === 2 ? 40 : 32,
+                    borderRadius: 20,
                     alignItems: "center",
                     justifyContent: "center",
                     backgroundColor:
-                      i === 2 ? c.action : i === tab ? c.accent : "transparent",
+                      i === 2 ? c.action : i === tab ? c.soft : "transparent",
                   }}
                 >
                   <Icon
                     color={
                       i === 2
                         ? c.onAction
-                        : i === tab
-                          ? c.isLight
-                            ? "#FFFFFF"
-                            : c.onAction
-                          : c.ink
+                        : i === tab ? c.ink : c.sub
                     }
                     size={23}
                     strokeWidth={i === tab ? 2.5 : 1.6}
@@ -2633,7 +2509,7 @@ export function Portfolio({
                       includeFontPadding: true,
                       width: "100%",
                       color:
-                        i === tab ? (i === 2 ? c.onAction : c.accent) : c.ink,
+                        i === tab ? c.ink : c.sub,
                       textAlign: "center",
                       fontSize: 11,
                       fontFamily: "InterSemi",
