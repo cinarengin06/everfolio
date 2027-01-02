@@ -19,6 +19,7 @@ import "../src/i18n";
 import { useTranslation } from "react-i18next";
 import { useEffect, useState } from "react";
 import {
+  Alert,
   AppState,
   useWindowDimensions,
   Platform,
@@ -77,6 +78,7 @@ export default function Home() {
   const [email, setEmail] = useState("");
   const [code, setCode] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const [legalAccepted, setLegalAccepted] = useState(false);
   const [error, setError] = useState("");
   const [focusEmail, setFocusEmail] = useState(false);
   const [demo, openDemo] = useState(
@@ -176,6 +178,7 @@ export default function Home() {
       setDisplayName(typeof name === "string" && !name.includes("@") ? name.slice(0, 80) : "");
       setSigned(!!session);
       if (event === "SIGNED_OUT") {
+        setLegalAccepted(false);
         setNotificationMoment(undefined);
         setNotificationPortfolioId("");
       }
@@ -213,7 +216,7 @@ export default function Home() {
     return request(false);
   }
   async function request(resend: boolean) {
-    if (!client || busy || (resend && cooldown > 0)) return;
+    if (!client || busy || (!signed && !legalAccepted) || (resend && cooldown > 0)) return;
     setBusy(true);
     setExpired(false);
     setError("");
@@ -485,12 +488,36 @@ export default function Home() {
               : t(error)}
           </Text>
         )}
+        {signed === false && !waiting && (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+            <Pressable
+              accessibilityRole="checkbox"
+              accessibilityLabel={l("Kullanım Koşullarını kabul ediyorum, Gizlilik Politikasını okudum", "I accept the Terms of Use and have read the Privacy Policy")}
+              accessibilityState={{ checked: legalAccepted, disabled: busy }}
+              disabled={busy}
+              onPress={() => setLegalAccepted((value) => !value)}
+              style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}
+            >
+              <View style={{ width: 20, height: 20, borderWidth: 1.5, borderColor: c.action, borderRadius: 5, backgroundColor: legalAccepted ? c.action : "transparent", alignItems: "center", justifyContent: "center" }}>
+                {legalAccepted && <Check size={15} color={c.onAction} />}
+              </View>
+            </Pressable>
+            <Text style={[s.body, { flex: 1, fontSize: 13, lineHeight: 20 }]}>
+              {l("", "I accept the ")}
+              <Text accessibilityRole="link" style={{ color: c.ink, textDecorationLine: "underline" }} onPress={() => void Linking.openURL("https://cinarengin06.github.io/everfolio/terms.html").catch(() => Alert.alert(l("Bağlantı açılamadı.", "Unable to open the link.")))}>{l("Kullanım Koşulları", "Terms of Use")}</Text>
+              {l("’nı kabul ediyorum, ", " and have read the ")}
+              <Text accessibilityRole="link" style={{ color: c.ink, textDecorationLine: "underline" }} onPress={() => void Linking.openURL("https://cinarengin06.github.io/everfolio/privacy.html").catch(() => Alert.alert(l("Bağlantı açılamadı.", "Unable to open the link.")))}>{l("Gizlilik Politikası", "Privacy Policy")}</Text>
+              {l("’nı okudum.", ".")}
+            </Text>
+          </View>
+        )}
         {signed !== null && (
           <Pressable
             accessibilityRole="button"
             disabled={
               !client ||
               busy ||
+              (!signed && !legalAccepted) ||
               (familyMode && pin.length !== 6) ||
               (waiting && !/^\d{6}$/.test(code ?? ""))
             }
@@ -506,7 +533,7 @@ export default function Home() {
                       gap: 8,
                     },
                   ],
-              (!client || busy) && { opacity: 0.6 },
+              (!client || busy || (!signed && !legalAccepted)) && { opacity: 0.6 },
             ]}
             onPress={submit}
           >
