@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Pressable, View, Text, ScrollView } from "react-native";
+import BookOpen from "lucide-react-native/icons/book-open";
 import Check from "lucide-react-native/icons/check";
 import Heart from "lucide-react-native/icons/heart";
 import Leaf from "lucide-react-native/icons/leaf";
@@ -13,7 +14,7 @@ import Moon from "lucide-react-native/icons/moon";
 import Smile from "lucide-react-native/icons/smile";
 import Party from "lucide-react-native/icons/party-popper";
 import { localize as l } from "./languages";
-import { portfolioPalettes } from "./palettes";
+import { appPalettes, portfolioPalettes } from "./palettes";
 import { useDesign } from "./design";
 export const themeIcons = [
   Heart,
@@ -55,7 +56,7 @@ export function ThemePicker({
   app?: boolean;
 }) {
   const { s, c } = useDesign();
-  const labels = themeLabels();
+  const labels = app ? [...themeLabels(), l("Everfolio · Klasik", "Everfolio · Classic")] : themeLabels();
   const [start] = useState(() => Math.max(0, active - 1) * (app ? 114 : 134));
   return (
     <View style={{ gap: 10 }}>
@@ -76,8 +77,8 @@ export function ThemePicker({
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ gap: 9, paddingEnd: 8 }}
       >
-        {portfolioPalettes.map((p, i) => {
-          const Icon = themeIcons[i],
+        {(app ? appPalettes : portfolioPalettes).map((p, i) => {
+          const Icon = themeIcons[i] ?? BookOpen,
             checked = i === active;
           return (
             <Pressable

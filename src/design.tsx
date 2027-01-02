@@ -1,6 +1,6 @@
 import { KeyboardScrollView, KeyboardTextInput } from "./KeyboardForm";
 import { OperationProgress, reportedPercent } from "./OperationProgress";
-import { portfolioPalettes, tint } from "./palettes";
+import { appPalettes, premiumPaletteIndex, tint } from "./palettes";
 import { localize as l } from "./languages";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
 import ArrowLeft from "lucide-react-native/icons/arrow-left";
@@ -35,10 +35,10 @@ import type { ReactNode } from "react";
 import { createElement, useState, useRef, useEffect } from "react";
 export const headingFont =
   Platform.OS === "ios"
-    ? "Georgia-Bold"
+    ? "System"
     : Platform.OS === "web"
-      ? "Georgia, serif"
-      : "serif";
+      ? "system-ui, sans-serif"
+      : "sans-serif";
 export const lift = { boxShadow: "0 3px 9px rgba(15, 43, 76, 0.07)" };
 export const tones = [
   ["#FFF6EC", "#983621", "#FF704E"],
@@ -93,10 +93,14 @@ const night = {
 export function useDesign() {
   const { dark, palette } = useTheme();
   const base = dark ? night : light;
-  const p = portfolioPalettes[palette] ?? portfolioPalettes[0];
+  const p = appPalettes[palette] ?? appPalettes[0];
   const highlight = tint(p.accent, p.cover, 0.57);
   const c =
-    palette === 0
+    palette === premiumPaletteIndex
+      ? dark
+        ? { ...night, bg: "#101D2B", card: "#1A2C3F", ink: "#F9F6F0", body: "#E8E2D8", sub: "#C1C7CD", line: "#354657", soft: "#304357", action: "#DCC8A3", onAction: "#122A42", accent: "#DCC8A3" }
+        : { ...light, bg: "#F9F6F0", card: "#FFFDFA", ink: "#182C43", body: "#293E55", sub: "#756E65", line: "#E7DFD1", soft: "#EFE7D9", action: "#122A42", onAction: "#FFFFFF", accent: "#122A42" }
+      : palette === 0
       ? base
       : {
           ...base,
@@ -124,7 +128,7 @@ export function useDesign() {
       ...androidText,
       fontFamily: headingFont,
       fontWeight: "bold",
-      fontSize: 28,
+      fontSize: 24,
       letterSpacing: -0.55,
 
       color: c.ink,
@@ -133,7 +137,7 @@ export function useDesign() {
       ...androidText,
       fontFamily: headingFont,
       fontWeight: "bold",
-      fontSize: 22,
+      fontSize: 20,
       letterSpacing: -0.45,
 
       color: c.ink,
@@ -502,7 +506,7 @@ export function Brand({ home = false }: { home?: boolean }) {
             : require("../assets/brand/mark-dark.png")
         }
         resizeMode="contain"
-        style={{ width: home ? 46 : 38, height: home ? 46 : 38 }}
+        style={{ width: home ? 41 : 38, height: home ? 41 : 38 }}
       />
       <Text
         adjustsFontSizeToFit
@@ -511,7 +515,7 @@ export function Brand({ home = false }: { home?: boolean }) {
           fontFamily: headingFont,
           fontWeight: "bold",
           color: c.ink,
-          fontSize: home ? 24 : 21,
+          fontSize: home ? 23 : 21,
           letterSpacing: -0.55,
           flexShrink: 1,
         }}

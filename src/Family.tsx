@@ -28,6 +28,8 @@ export function Family({
   exit,
   authError,
   openPortfolioId,
+  openMoment,
+  onMomentOpened,
 }: {
   guest?: boolean;
   db: SupabaseClient<Database>;
@@ -35,6 +37,8 @@ export function Family({
   exit: () => void;
   authError: string;
   openPortfolioId?: string;
+  openMoment?: { id: string; studentId: string };
+  onMomentOpened?: () => void;
 }) {
   const { c, s } = useDesign();
 
@@ -114,6 +118,15 @@ export function Family({
       sub.remove();
     };
   }, [load]);
+  useEffect(() => {
+    if (!openMoment || !initialized || busy) return;
+    const target = groups.find((g) => g.students.some((student) => student.id === openMoment.studentId && !student.archived_at));
+    if (target && target.id !== id) {
+      const timer = setTimeout(() => select(target.id), 0);
+      return () => clearTimeout(timer);
+    }
+    if (!target) onMomentOpened?.();
+  }, [openMoment, initialized, busy, groups, id, onMomentOpened]);
   async function run(action: () => Promise<string | void>) {
     if (busy) return;
     wait(true);
@@ -272,6 +285,8 @@ export function Family({
       }
       authError={authError}
       openPortfolioId={openPortfolioId}
+      openMoment={openMoment}
+      onMomentOpened={onMomentOpened}
       starterStudentId={starterStudent}
       finishStarter={() => setStarterStudent("")}
     >

@@ -21,6 +21,13 @@ export async function registerPushToken(
       vibrationPattern: [0, 250, 150, 250],
       lightColor: "#D6B47C",
     });
+    await Notifications.setNotificationChannelAsync("family", {
+      name: "Aile bildirimleri",
+      importance: 4, // AndroidImportance.HIGH
+      sound: "default",
+      vibrationPattern: [0, 250, 150, 250],
+      lightColor: "#B3976C",
+    });
   }
 
   let permission = await Notifications.getPermissionsAsync();

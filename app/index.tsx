@@ -11,6 +11,8 @@ import * as Linking from "expo-linking";
 import * as Notifications from "expo-notifications";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { registerPushToken, unregisterPushToken } from "../src/push";
+import { FamilyRoleSetup } from "../src/FamilyRoleSetup";
+import { relationshipOf, type FamilyRelationship } from "../src/familyActivity";
 import { Family } from "../src/Family";
 import "../src/i18n";
 import { useTranslation } from "react-i18next";
@@ -45,7 +47,7 @@ const web = Platform.OS === "web";
 const teal = tokens.navy;
 export default function Home() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ openPortfolioId?: string }>();
+  const params = useLocalSearchParams<{ openPortfolioId?: string; openMomentId?: string; openStudentId?: string }>();
   const { s: ds, c } = useDesign();
   const s = {
     ...shared,
@@ -64,7 +66,10 @@ export default function Home() {
   const compact = height < 735 || density.compact;
   const [guest, isGuest] = useState(false);
   const [uid, setUid] = useState("");
+  const [relationship, setRelationship] = useState<FamilyRelationship | null>(null);
+  const [displayName, setDisplayName] = useState("");
   const [notificationPortfolioId, setNotificationPortfolioId] = useState("");
+  const [notificationMoment, setNotificationMoment] = useState<{ id: string; studentId: string }>();
   const [signed, setSigned] = useState<boolean | null>(client ? null : false);
   const [familyMode, family] = useState(false);
   const [pin, setPin] = useState("");
@@ -87,6 +92,13 @@ export default function Home() {
       if (typeof portfolioId === "string" && portfolioId) {
         router.push({ pathname: "/", params: { openPortfolioId: portfolioId } });
         void Notifications.clearLastNotificationResponseAsync();
+      } else {
+        const momentId = response?.notification.request.content.data?.momentId;
+        const studentId = response?.notification.request.content.data?.studentId;
+        if (typeof momentId === "string" && momentId && typeof studentId === "string" && studentId) {
+          router.push({ pathname: "/", params: { openMomentId: momentId, openStudentId: studentId } });
+          void Notifications.clearLastNotificationResponseAsync();
+        }
       }
     };
     const subscription = Notifications.addNotificationResponseReceivedListener(
@@ -100,6 +112,7 @@ export default function Home() {
     const portfolioId = params.openPortfolioId;
     if (signed && typeof portfolioId === "string" && portfolioId) {
       const timer = setTimeout(() => {
+        setNotificationMoment(undefined);
         setNotificationPortfolioId(portfolioId);
         router.setParams({ openPortfolioId: undefined });
       }, 0);
@@ -108,11 +121,23 @@ export default function Home() {
   }, [params.openPortfolioId, signed, router]);
 
   useEffect(() => {
-    if ((Platform.OS !== "android" && Platform.OS !== "ios") || !client || !uid || !signed || guest) return;
+    const momentId = params.openMomentId, studentId = params.openStudentId;
+    if (signed && typeof momentId === "string" && momentId && typeof studentId === "string" && studentId) {
+      const timer = setTimeout(() => {
+        setNotificationPortfolioId("");
+        setNotificationMoment({ id: momentId, studentId });
+        router.setParams({ openMomentId: undefined, openStudentId: undefined });
+      }, 0);
+      return () => clearTimeout(timer);
+    }
+  }, [params.openMomentId, params.openStudentId, signed, router]);
+
+  useEffect(() => {
+    if ((Platform.OS !== "android" && Platform.OS !== "ios") || !client || !uid || !signed) return;
     void registerPushToken(client, uid).catch((error) => {
       console.warn("Unable to register push token", error);
     });
-  }, [uid, signed, guest]);
+  }, [uid, signed]);
 
   const [expired, setExpired] = useState(
     () =>
@@ -144,7 +169,14 @@ export default function Home() {
     const { data } = auth.onAuthStateChange((event, session) => {
       isGuest(session?.user.app_metadata.family_guest === true);
       setUid(session?.user.id ?? "");
+      setRelationship(relationshipOf(session?.user.user_metadata.family_relationship));
+      const name = session?.user.user_metadata.full_name ?? session?.user.user_metadata.name;
+      setDisplayName(typeof name === "string" && !name.includes("@") ? name.slice(0, 80) : "");
       setSigned(!!session);
+      if (event === "SIGNED_OUT") {
+        setNotificationMoment(undefined);
+        setNotificationPortfolioId("");
+      }
       if (event === "SIGNED_OUT" || session) {
         setCode(undefined);
         setEmail("");
@@ -220,13 +252,20 @@ export default function Home() {
     }
   }
   const intro = useWelcome(signed);
-  useLaunchReady(signed === false && intro.seen !== null);
+  useLaunchReady((signed === false && intro.seen !== null) || (signed === true && relationship === null));
   useEffect(() => {
     if (web) return;
     const fallback = setTimeout(finishLaunch, 6000);
     return () => clearTimeout(fallback);
   }, []);
   const tr = i18n.language === "tr";
+  if (signed && client && !relationship)
+    return <FamilyRoleSetup key={uid} name={displayName} exit={() => void submit()} save={async (role, name) => {
+      const { error } = await client!.auth.updateUser({ data: { family_relationship: role, full_name: name } });
+      if (error) throw error;
+      setRelationship(role);
+      setDisplayName(name);
+    }} />;
   if (signed && client)
     return (
       <Family
@@ -237,6 +276,8 @@ export default function Home() {
         exit={submit}
         authError={error}
         openPortfolioId={notificationPortfolioId}
+        openMoment={notificationMoment}
+        onMomentOpened={() => setNotificationMoment(undefined)}
       />
     );
   if (demo && signed === false) {

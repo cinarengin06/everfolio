@@ -67,7 +67,7 @@
     "lint": "eslint app src",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test tests/*.test.ts",
-    "integration": "node tests/rls.mjs"
+    "integration": "node tests/rls.mjs && node tests/family-notifications.mjs"
   },
   "private": true,
   "overrides": {

@@ -26,7 +26,7 @@ export function filterRows(
         [r.title, r.description, r.school_year, r.grade, ...r.tags].join(" "),
       );
       return (
-        (!category || r.category === category) &&
+        (!category || r.category === category || (category === "achievement" && r.category === "certificate")) &&
         (!year || entryYear(r) === year) &&
         (!grade || normalizeGrade(r.grade) === normalizeGrade(grade)) &&
         terms.every((t) => text.includes(t))

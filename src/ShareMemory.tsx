@@ -278,7 +278,7 @@ export function ShareMemory({
     {menu ? content : <Button icon={ShareIcon} disabled={busy} text={busy ? l("Hazırlanıyor…", "Preparing…") : l("Paylaş", "Share")} press={() => setMenu("choose")} />}
   </View>;
   return <>
-    <EntryAction icon={ShareIcon} tone={5} disabled={busy}
+    <EntryAction icon={ShareIcon} tone={5} primary disabled={busy}
       label={busy ? l("Hazırlanıyor", "Preparing") : l("Paylaş", "Share")}
       hint={l("Anıyı paylaş", "Share memory")} run={() => setMenu("choose")} />
     <Sheet open={!!menu} close={close}>{content}</Sheet>

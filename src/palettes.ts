@@ -11,6 +11,12 @@ export const portfolioPalettes = [
   { ink: "#234334", accent: "#23703E", cover: "#E2F7CE" },
   { ink: "#571F31", accent: "#BD203C", cover: "#FFE0D9" },
 ] as const;
+// App-only palette: keep portfolio theme indices and exported presentations unchanged.
+export const premiumPaletteIndex = portfolioPalettes.length;
+export const appPalettes = [
+  ...portfolioPalettes,
+  { ink: "#182C43", accent: "#122A42", cover: "#F9F6F0" },
+] as const;
 export function tint(base: string, overlay: string, amount: number) {
   return (
     "#" +

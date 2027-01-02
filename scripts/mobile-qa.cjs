@@ -37,7 +37,9 @@ fs.mkdirSync(out, { recursive: true });
         p.getByRole(role, { name, exact: true }).click();
       const tab = (name) => click(name, "tab");
       await p.goto("http://127.0.0.1:8792/?demo=1");
-      await p.getByText("Eklenen Son Anılar", { exact: true }).waitFor();
+      await p.getByText("Son anılar", { exact: true }).waitFor();
+      await p.getByText("Yıllara göre hikâyen", { exact: true }).waitFor();
+      await p.getByText(/^Anı \(\d+\)$/).waitFor();
       await capture("home");
 
       // The current sample is read-only; writes require signing in.
@@ -70,7 +72,7 @@ fs.mkdirSync(out, { recursive: true });
       await p.getByText("Örnek profil · Bu hesabı yalnızca görüntüleyebilirsin.", { exact: true }).waitFor();
       await capture("profile");
       await tab("Sayfam");
-      await p.getByText("Eklenen Son Anılar", { exact: true }).waitFor();
+      await p.getByText("Son anılar", { exact: true }).waitFor();
       assert.deepEqual(flags, []);
       console.log("PASS", width, theme);
       await p.close();
