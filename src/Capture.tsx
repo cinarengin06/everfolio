@@ -145,14 +145,15 @@ async function upload(
     if (!["quarantine", "ready"].includes(data)) throw Error("upload");
   }
   // The original upload should not wait indefinitely on an optional decoder.
-  let previewTimer: ReturnType<typeof setTimeout> | undefined;
+  let cancelPreviewTimer = () => {};
   const jpeg = await Promise.race([
     preview,
     new Promise<undefined>((resolve) => {
-      previewTimer = setTimeout(resolve, 5000);
+      const timer = setTimeout(resolve, 5000);
+      cancelPreviewTimer = () => clearTimeout(timer);
     }),
   ]);
-  clearTimeout(previewTimer);
+  cancelPreviewTimer();
   if (jpeg) {
     // Optional until the preview migration is deployed; keep existing uploads compatible.
     try {
