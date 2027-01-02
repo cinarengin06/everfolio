@@ -38,6 +38,7 @@ import {
 import { ArchiveProvider, ArchiveButton, Collections } from "./Collections";
 import { useLaunchReady } from "./launch";
 import { modes, useTheme } from "./theme";
+import { premiumPaletteIndex } from "./palettes";
 import { ShareMemory } from "./ShareMemory";
 import Trophy from "lucide-react-native/icons/trophy";
 import FlaskConical from "lucide-react-native/icons/flask-conical";
@@ -763,7 +764,7 @@ export function Portfolio({
             borderRadius: 10, backgroundColor: pressed ? c.soft : c.card,
           })}
         >
-          <Icon size={21} color={c.ink} strokeWidth={1.7} />
+          <Icon size={21} color={theme.palette === premiumPaletteIndex ? c.isLight ? "#94764C" : "#DCC8A3" : c.accent} strokeWidth={1.7} />
           <Text style={[s.label, { fontSize: 12, textAlign: "center" }]}>{label} ({homeStats[i]})</Text>
         </Pressable>
       ))}
@@ -990,11 +991,9 @@ export function Portfolio({
                       style={{ width: 36, height: 36, borderRadius: 18 }}
                     />
                   ) : (
-                    <CircleUserRound
-                      color={c.ink}
-                      strokeWidth={1.5}
-                      size={26}
-                    />
+                    <View style={{ width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: c.line, backgroundColor: c.soft, alignItems: "center", justifyContent: "center" }}>
+                      {firstName ? <Text style={[s.label, { fontSize: 18, color: c.ink }]}>{firstName.slice(0, 1).toLocaleUpperCase(tr ? "tr" : "en")}</Text> : <CircleUserRound color={c.ink} strokeWidth={1.5} size={23} />}
+                    </View>
                   )}
                 </Pressable>
               </View>
@@ -1778,7 +1777,7 @@ export function Portfolio({
                 )}
                 {homeRecent.length > 0 ? (
                   <>
-                    {heading(l("Eklenen Son Anılar", "Recently Added Memories"), 1)}
+                    {heading(l("Son anılar", "Recent memories"), 1)}
                     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
                       {homeRecent.slice(0, 3).map((entry) => (
                         <Pressable
@@ -1788,21 +1787,21 @@ export function Portfolio({
                           onPress={() => view(entry)}
                           style={({ pressed }) => ({
                             flex: 1, flexBasis: screenWidth < 320 || fontScale > 1.35 ? "100%" : "29%", minWidth: 0,
-                            borderRadius: 13, overflow: "hidden", borderWidth: 1,
+                            borderRadius: 13, padding: 4, overflow: "hidden", borderWidth: 1,
                             borderColor: c.line, backgroundColor: c.card, opacity: pressed ? 0.75 : 1,
                           })}
                         >
-                          {cover(entry, 143, false, "cover")}
-                          <View style={{ padding: 8, gap: 3 }}>
+                          <View style={{ borderRadius: 9, overflow: "hidden" }}>{cover(entry, 143, false, "cover")}</View>
+                          <View style={{ padding: 5, paddingTop: 7, gap: 3, flex: 1 }}>
                             <Text numberOfLines={2} style={[s.label, { fontSize: 13 }]}>{entry.title}</Text>
-                            <Text numberOfLines={2} style={[s.meta, { fontSize: 11, lineHeight: 16 }]}>{displayDate(entry.event_date, tr)}</Text>
+                            <Text numberOfLines={2} style={[s.meta, { fontSize: 11, lineHeight: 16, marginTop: "auto" }]}>{displayDate(entry.event_date, tr)}</Text>
                           </View>
                         </Pressable>
                       ))}
                     </View>
-                    {!!homeYears.size && heading(l("Yıllar", "Years"), 1)}
+                    {!!homeYears.size && heading(l("Yıllara göre hikâyen", "Your story through the years"), 1)}
                     {!!homeYears.size && (
-                      <View style={{ backgroundColor: "#122A42", borderRadius: 16, paddingHorizontal: 15, paddingVertical: 7 }}>
+                      <View style={{ backgroundColor: "#122A42", borderRadius: 16, paddingHorizontal: 15, paddingVertical: 7, borderColor: "#B3976C", borderWidth: 1 }}>
                         {Array.from(homeYears.keys()).sort().reverse().map((year, index, allYears) => {
                           const entries = homeYears.get(year)!;
                           const features = [...entries].sort((a, b) => Number(!!covers[b.id]) - Number(!!covers[a.id])).slice(0, 2);
@@ -1823,7 +1822,7 @@ export function Portfolio({
                                 <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: "#DCC8A3" }} />
                               </View>
                               <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-                                <Text style={[s.heading, { color: "#FFFDF8", fontSize: 22 }]}>{year}</Text>
+                                <Text style={[s.heading, { color: "#FFFDF8", fontSize: 27 }]}>{year}</Text>
                                 <Text style={[s.meta, { color: "#DCC8A3", fontSize: 12 }]}>{entries.length} {l("kayıt", "entries")}</Text>
                               </View>
                               <View style={{ flexDirection: "row", alignItems: "center", paddingEnd: 3 }}>
