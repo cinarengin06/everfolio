@@ -76,7 +76,9 @@ export default function Home() {
   const [familyMode, family] = useState(false);
   const [pin, setPin] = useState("");
   const [email, setEmail] = useState("");
+  const [reviewPassword, setReviewPassword] = useState("");
   const [code, setCode] = useState<string>();
+  const reviewLogin = !familyMode && code === undefined && email.trim().toLowerCase() === "lunaacademy2026+everfolio-review@gmail.com";
   const [busy, setBusy] = useState(false);
   const [legalAccepted, setLegalAccepted] = useState(false);
   const [error, setError] = useState("");
@@ -185,6 +187,7 @@ export default function Home() {
       if (event === "SIGNED_OUT" || session) {
         setCode(undefined);
         setEmail("");
+        setReviewPassword("");
         family(false);
         setPin("");
         setError("");
@@ -216,7 +219,7 @@ export default function Home() {
     return request(false);
   }
   async function request(resend: boolean) {
-    if (!client || busy || (!signed && !legalAccepted) || (resend && cooldown > 0)) return;
+    if (!client || busy || (!signed && !legalAccepted) || (!signed && reviewLogin && !reviewPassword) || (resend && cooldown > 0)) return;
     setBusy(true);
     setExpired(false);
     setError("");
@@ -238,6 +241,12 @@ export default function Home() {
         if (error || !data?.access_token) throw Error();
         const result = await client.auth.setSession(data);
         if (result.error) throw result.error;
+      } else if (reviewLogin) {
+        const { data, error } = await client.auth.signInWithPassword({
+          email: email.trim().toLowerCase(),
+          password: reviewPassword,
+        });
+        if (error || !data.session) throw Error();
       } else {
         await authenticate(
           client.auth,
@@ -251,7 +260,7 @@ export default function Home() {
         }
       }
     } catch (e) {
-      setError(familyMode ? "familyCode" : signInError(e));
+      setError(familyMode ? "familyCode" : reviewLogin ? "reviewLogin" : signInError(e));
     } finally {
       setBusy(false);
     }
@@ -383,6 +392,7 @@ export default function Home() {
                   family(x);
                   setError("");
                   setPin("");
+                  setReviewPassword("");
                 }}
                 style={{
                   flex: density.stackLogin ? undefined : 1,
@@ -453,7 +463,7 @@ export default function Home() {
                 familyMode
                   ? (v) => setPin(v.replace(/\D/g, "").slice(0, 6))
                   : code === undefined
-                    ? setEmail
+                    ? (v) => { setEmail(v); setReviewPassword(""); }
                     : (v) => setCode(v.replace(/\D/g, "").slice(0, 6))
               }
               maxLength={waiting || familyMode ? 6 : 254}
@@ -470,8 +480,24 @@ export default function Home() {
               autoComplete={
                 !familyMode && code === undefined ? "email" : "one-time-code"
               }
-              onSubmitEditing={submit}
+              onSubmitEditing={reviewLogin ? undefined : submit}
             />
+            {reviewLogin && <>
+              <Text style={s.label}>{l("Parola", "Password")}</Text>
+              <KeyboardTextInput
+                accessibilityLabel={l("Parola", "Password")}
+                value={reviewPassword}
+                onChangeText={setReviewPassword}
+                style={s.input}
+                editable={!!client && !busy}
+                secureTextEntry
+                autoCapitalize="none"
+                autoCorrect={false}
+                textContentType="password"
+                autoComplete="current-password"
+                onSubmitEditing={submit}
+              />
+            </>}
           </>
         )}
         {!client && <Text style={s.body}>{t("missing")}</Text>}
@@ -485,7 +511,9 @@ export default function Home() {
                   "Giriş yapılamadı. Kodun süresini kontrol et veya yeni bir kod iste.",
                   "Unable to join. Check the code or request a new one.",
                 )
-              : t(error)}
+              : error === "reviewLogin"
+                ? l("Giriş yapılamadı. E-posta ve parolayı kontrol et.", "Unable to sign in. Check the email and password.")
+                : t(error)}
           </Text>
         )}
         {signed === false && !waiting && (
@@ -518,6 +546,7 @@ export default function Home() {
               !client ||
               busy ||
               (!signed && !legalAccepted) ||
+              (!signed && reviewLogin && !reviewPassword) ||
               (familyMode && pin.length !== 6) ||
               (waiting && !/^\d{6}$/.test(code ?? ""))
             }
@@ -533,13 +562,13 @@ export default function Home() {
                       gap: 8,
                     },
                   ],
-              (!client || busy || (!signed && !legalAccepted)) && { opacity: 0.6 },
+              (!client || busy || (!signed && (!legalAccepted || (reviewLogin && !reviewPassword)))) && { opacity: 0.6 },
             ]}
             onPress={submit}
           >
             {!signed &&
               !busy &&
-              (waiting ? (
+              (waiting || reviewLogin ? (
                 <Check color={c.onAction} size={19} />
               ) : (
                 <Mail color={c.onAction} size={19} />
@@ -549,7 +578,9 @@ export default function Home() {
                 ? l("İşlem yapılıyor…", "Working…")
                 : familyMode
                   ? l("Aileye katıl", "Join family")
-                  : t(signed ? "exit" : waiting ? "verify" : "send")}
+                  : reviewLogin && !signed
+                    ? l("Giriş yap", "Sign in")
+                    : t(signed ? "exit" : waiting ? "verify" : "send")}
             </Text>
           </Pressable>
         )}
