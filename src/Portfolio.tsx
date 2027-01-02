@@ -271,6 +271,7 @@ export function Portfolio({
     extraKeys,
     covers: remoteCovers,
     videos: remoteVideos,
+    videoPreviews,
     ready: coversReady,
   } = useCovers(db, complete.map((x) => x.id).join(","), refresh);
   const photos: Record<string, string | number> = db
@@ -293,8 +294,8 @@ export function Portfolio({
           files.filter((f) => f.mime.startsWith("video/")).map((f) => f.uri),
         ]),
       );
-  const posters = useVideoPosters(db, videos, photos);
-  const covers = { ...posters, ...photos };
+  const posters = useVideoPosters(db, videos, { ...videoPreviews, ...photos });
+  const covers = { ...posters, ...videoPreviews, ...photos };
   const firstName = current?.display_name.trim().split(/\s+/)[0];
   useLaunchReady(showStarter || state === "error" || (!state && coversReady));
   const homeEntries = list.filter((x) => x.status === "published");
@@ -2641,3 +2642,4 @@ export function Portfolio({
     </SafeAreaView>
   );
 }
+

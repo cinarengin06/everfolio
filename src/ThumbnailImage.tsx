@@ -9,6 +9,54 @@ const waiting: (() => void)[] = [];
 const maxWorkers = 3;
 let workers = 0;
 let created = 0;
+let account = "";
+let generation = 0;
+const prepared = new Map<string, string>();
+
+function previewDirectory(owner: string) {
+  return new Directory(Paths.cache, "everfolio-preview-v2-" + owner);
+}
+
+// Scope derived local files and memory to the authenticated account. A late
+// request from an old session must not repopulate the next user's cache.
+export function setPreviewAccount(next: string) {
+  if (next === account) return;
+  const previous = account;
+  account = next;
+  generation++;
+  prepared.clear();
+  pending.clear();
+  if (Platform.OS !== "web") {
+    for (const directory of [
+      ...(previous ? [previewDirectory(previous)] : []),
+      new Directory(Paths.cache, "everfolio-preview-v1"),
+    ]) {
+      try {
+        if (directory.exists) directory.delete();
+      } catch {
+        // System cache eviction is best effort.
+      }
+    }
+  }
+}
+
+export function previewScope() {
+  return generation;
+}
+export function rememberImagePreview(uri: string, jpeg: string, scope: number) {
+  const key = storageKey(uri);
+  if (!key || scope !== generation || !account || !jpeg.startsWith("/9j/")) return;
+  prepared.delete(key);
+  prepared.set(key, "data:image/jpeg;base64," + jpeg);
+  if (prepared.size > 250) {
+    const oldest = prepared.keys().next().value;
+    if (oldest) prepared.delete(oldest);
+  }
+}
+export function getImagePreview(uri: string) {
+  const key = storageKey(uri);
+  return key ? prepared.get(key) : undefined;
+}
 
 async function reserveWorker() {
   if (workers >= maxWorkers)
@@ -23,7 +71,6 @@ function releaseWorker() {
 }
 
 function storageKey(uri: string) {
-  if (Platform.OS === "web") return;
   try {
     const url = new URL(uri);
     if (
@@ -46,14 +93,16 @@ function prune(directory: Directory, keep: string) {
   }
 }
 
-async function createPreview(key: string, uri: string) {
+async function createPreview(key: string, uri: string, owner: string, scope: number) {
   const hash = await digestStringAsync(CryptoDigestAlgorithm.SHA256, key);
-  const directory = new Directory(Paths.cache, "everfolio-preview-v1");
+  if (scope !== generation || !owner) throw Error("preview session changed");
+  const directory = previewDirectory(owner);
   directory.create({ idempotent: true, intermediates: true });
   const file = new File(directory, hash + ".jpg");
   if (file.exists) return file.uri;
   await reserveWorker();
   try {
+    if (scope !== generation) throw Error("preview session changed");
     const context = ImageManipulator.manipulate(uri, {
       maxWidth: 640,
       maxHeight: 640,
@@ -67,7 +116,12 @@ async function createPreview(key: string, uri: string) {
         });
         const temporary = new File(saved.uri);
         try {
+          if (scope !== generation) throw Error("preview session changed");
           await temporary.move(file);
+          if (scope !== generation) {
+            if (file.exists) file.delete();
+            throw Error("preview session changed");
+          }
         } finally {
           if (temporary.uri !== file.uri && temporary.exists)
             temporary.delete();
@@ -92,10 +146,13 @@ async function createPreview(key: string, uri: string) {
 }
 
 function preview(key: string, uri: string) {
-  const current = pending.get(key);
+  const requestKey = generation + ":" + key;
+  const current = pending.get(requestKey);
   if (current) return current;
-  const request = createPreview(key, uri).finally(() => pending.delete(key));
-  pending.set(key, request);
+  const request = createPreview(key, uri, account, generation).finally(
+    () => pending.delete(requestKey),
+  );
+  pending.set(requestKey, request);
   return request;
 }
 
@@ -105,30 +162,35 @@ export function ThumbnailImage({ source, onError, ...props }: ImageProps) {
       ? source.uri
       : undefined;
   const key = uri ? storageKey(uri) : undefined;
+  const cached = uri ? getImagePreview(uri) : undefined;
   const [loaded, setLoaded] = useState<{ key: string; uri: string }>();
   useEffect(() => {
-    if (!uri || !key) return;
+    if (!uri || !key || cached || Platform.OS === "web" || !account) return;
     let active = true;
+    const scope = generation;
     void preview(key, uri).then(
       (value) => {
-        if (active) setLoaded({ key, uri: value });
+        if (active && scope === generation) setLoaded({ key, uri: value });
       },
       () => {
-        if (active) setLoaded({ key, uri });
+        if (active && scope === generation) setLoaded({ key, uri });
       },
     );
     return () => {
       active = false;
     };
-  }, [key, uri]);
-  const selected = key && loaded?.key === key ? loaded.uri : undefined;
+  }, [key, uri, cached]);
+  const selected = cached ?? (key && loaded?.key === key ? loaded.uri : undefined);
   return (
     <Image
       {...props}
-      source={key ? (selected ? { uri: selected } : undefined) : source}
+      source={selected ? { uri: selected } :
+        key && Platform.OS !== "web" && account ? undefined : source}
       onError={(event) => {
-        if (key && uri && selected !== uri) setLoaded({ key, uri });
-        else onError?.(event);
+        if (key && uri && selected !== uri) {
+          prepared.delete(key);
+          setLoaded({ key, uri });
+        } else onError?.(event);
       }}
     />
   );

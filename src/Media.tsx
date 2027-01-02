@@ -1,5 +1,5 @@
 import { PhotoNavigation } from "./StoryNavigation";
-import { ThumbnailImage } from "./ThumbnailImage";
+import { ThumbnailImage, getImagePreview, rememberImagePreview, previewScope } from "./ThumbnailImage";
 import { localize as l } from "./languages";
 import { PhotoViewer } from "./PhotoViewer";
 import { videoFrame } from "./useVideoPosters";
@@ -67,12 +67,13 @@ export function PostImage({
     typeof uri === "number" && Platform.OS !== "web"
       ? Image.resolveAssetSource(uri)
       : null;
+  const displayUri = typeof uri === "string" ? getImagePreview(uri) ?? uri : uri;
   const [ratio, change] = useState(1.4);
   useEffect(() => {
     let live = true;
-    if (Platform.OS === "web" && typeof uri === "string")
+    if (Platform.OS === "web" && typeof displayUri === "string")
       Image.getSize(
-        uri,
+        displayUri,
         (w, h) => {
           if (live && h) change(Math.max(0.55, Math.min(2.3, w / h)));
         },
@@ -81,7 +82,7 @@ export function PostImage({
     return () => {
       live = false;
     };
-  }, [uri]);
+  }, [displayUri]);
   return (
     <View
       style={{
@@ -97,7 +98,7 @@ export function PostImage({
       {Platform.OS === "web" ? (
         <img
           alt={label}
-          src={typeof uri === "string" ? uri : String(uri)}
+          src={typeof displayUri === "string" ? displayUri : String(displayUri)}
           onLoad={({ currentTarget }) => {
             const { naturalWidth, naturalHeight } = currentTarget;
             if (naturalHeight)
@@ -411,68 +412,99 @@ export function Cover({
 type DB = SupabaseClient<Database>;
 export function useCovers(db: DB | null, ids: string, refresh = 0) {
   const [videos, setVideos] = useState<Record<string, string[]>>({});
+  const [videoPreviews, setVideoPreviews] = useState<Record<string, string>>({});
   const [extraKeys, setExtraKeys] = useState<Record<string, string[]>>({});
   const [resolved, resolve] = useState("");
   const [covers, set] = useState<Record<string, string>>({});
   useEffect(() => {
     if (!db || !ids) return;
     let live = true;
+    let busy = false;
+    const scope = previewScope();
+    const keys = ids.split(",");
+    type Asset = { id: string; moment_id: string; storage_key: string; mime: string };
+    function merge<T>(previous: Record<string, T>, batch: string[], next: Record<string, T>) {
+      const result = { ...previous };
+      for (const key of batch) delete result[key];
+      return { ...result, ...next };
+    }
     async function load() {
-      const data: { moment_id: string; storage_key: string; mime: string }[] = [];
-      const keys = ids.split(",");
-      for (let i = 0; i < keys.length && live; i += 70) {
-        const response = await db!
-          .from("assets")
-          .select("moment_id,storage_key,mime")
-          .in("moment_id", keys.slice(i, i + 70))
-          .eq("status", "ready")
-          .order("storage_key")
-          .throwOnError();
-        data.push(...response.data);
-      }
-      if (!live) return;
-
-      const clips: Record<string, string[]> = {};
-      const firstImage = new Map<string, (typeof data)[number]>();
-      const extras: Record<string, string[]> = {};
-      for (const file of data) {
-        if (file.mime.startsWith("video/")) {
-          (clips[file.moment_id] ??= []).push(file.storage_key);
-        } else if (file.mime.startsWith("image/")) {
-          if (!firstImage.has(file.moment_id)) firstImage.set(file.moment_id, file);
-          else (extras[file.moment_id] ??= []).push(file.storage_key);
+      if (busy) return;
+      busy = true;
+      try {
+        // The first six entries are enough to fill the initial home view.
+        // Do not wait for the entire archive before showing them.
+        for (let i = 0; i < keys.length && live;) {
+          const batch = keys.slice(i, i + (i === 0 ? 6 : 24));
+          i += batch.length;
+          const response = await db!
+            .from("assets")
+            .select("id,moment_id,storage_key,mime")
+            .in("moment_id", batch)
+            .eq("status", "ready")
+            .order("storage_key")
+            .throwOnError();
+          if (!live || scope !== previewScope()) return;
+          const firstImage = new Map<string, Asset>();
+          const firstVideo = new Map<string, Asset>();
+          const clips: Record<string, string[]> = {};
+          const extras: Record<string, string[]> = {};
+          for (const file of response.data) {
+            if (file.mime.startsWith("video/")) {
+              (clips[file.moment_id] ??= []).push(file.storage_key);
+              if (!firstVideo.has(file.moment_id)) firstVideo.set(file.moment_id, file);
+            } else if (file.mime.startsWith("image/")) {
+              if (!firstImage.has(file.moment_id)) firstImage.set(file.moment_id, file);
+              else (extras[file.moment_id] ??= []).push(file.storage_key);
+            }
+          }
+          const images = batch.flatMap((key) => {
+            const asset = firstImage.get(key);
+            return asset ? [asset] : [];
+          });
+          const onlyVideos = batch.flatMap((key) => {
+            const asset = firstVideo.get(key);
+            return !firstImage.has(key) && asset ? [asset] : [];
+          });
+          const selected = [...images, ...onlyVideos];
+          resolve(ids);
+          const [signed, previews] = await Promise.all([
+            images.length ? db!.storage.from("everfolio").createSignedUrls(
+              images.map((a) => a.storage_key), 3600,
+            ) : Promise.resolve(null),
+            selected.length ? db!.from("asset_previews")
+              .select("asset_id,jpeg").in("asset_id", selected.map((a) => a.id))
+              : Promise.resolve(null),
+          ]);
+          if (!live || scope !== previewScope()) return;
+          // Missing previews (older uploads or older servers) retain the old
+          // signed-original fallback. Never substitute a thumbnail in export URLs.
+          const byAsset = new Map((previews?.data ?? []).map((row) => [row.asset_id, row.jpeg]));
+          const next: Record<string, string> = {};
+          signed?.data?.forEach((result, index) => {
+            const asset = images[index];
+            if (!asset || !result.signedUrl) return;
+            const jpeg = byAsset.get(asset.id);
+            if (jpeg) rememberImagePreview(result.signedUrl, jpeg, scope);
+            next[asset.moment_id] = result.signedUrl;
+          });
+          const nextVideo: Record<string, string> = {};
+          for (const asset of onlyVideos) {
+            const jpeg = byAsset.get(asset.id);
+            if (jpeg) nextVideo[asset.moment_id] = "data:image/jpeg;base64," + jpeg;
+          }
+          set((previous) => merge(previous, batch, next));
+          setVideoPreviews((previous) => merge(previous, batch, nextVideo));
+          setVideos((previous) => merge(previous, batch, clips));
+          setExtraKeys((previous) => merge(previous, batch, extras));
         }
-      }
-      setVideos(clips);
-      setExtraKeys(extras);
-      // Put the newest entries first so the homepage gets useful covers first.
-      const order = new Map(keys.map((key, index) => [key, index]));
-      const images = [...firstImage.values()].sort(
-        (a, b) => (order.get(a.moment_id) ?? Number.MAX_SAFE_INTEGER) -
-          (order.get(b.moment_id) ?? Number.MAX_SAFE_INTEGER),
-      );
-
-      // Mark cover metadata ready immediately; signed image URLs arrive progressively.
-      resolve(ids);
-      for (let i = 0; i < images.length && live; i += 70) {
-        const chunk = images.slice(i, i + 70);
-        const urls = await db!.storage.from("everfolio").createSignedUrls(
-          chunk.map((a) => a.storage_key),
-          3600,
-        );
-        if (!live) return;
-        const next: Record<string, string> = {};
-        urls.data?.forEach((result, index) => {
-          if (result.signedUrl) next[chunk[index].moment_id] = result.signedUrl;
-        });
-        if (Object.keys(next).length)
-          set((previous) => ({ ...previous, ...next }));
+      } finally {
+        busy = false;
       }
     }
     void load().catch(() => {
       if (live) resolve(ids);
     });
-    // Signed URLs live for one hour; refresh well before expiry, not every 2.5 minutes.
     const timer = setInterval(() => {
       if (live) void load().catch(() => {});
     }, 50 * 60 * 1000);
@@ -481,7 +513,15 @@ export function useCovers(db: DB | null, ids: string, refresh = 0) {
       clearInterval(timer);
     };
   }, [db, ids, refresh]);
-  return { covers, videos, extraKeys, ready: !db || !ids || resolved === ids };
+  // Do not keep other students' covers in this hook after profile switches.
+  const allowed = new Set(ids ? ids.split(",") : []);
+  const current = <T,>(values: Record<string, T>) =>
+    Object.fromEntries(Object.entries(values).filter(([key]) => allowed.has(key)));
+  return {
+    covers: current(covers), videos: current(videos),
+    videoPreviews: current(videoPreviews), extraKeys: current(extraKeys),
+    ready: !db || !ids || resolved === ids,
+  };
 }
 export function useExtraPhotos(db: DB | null, keys?: string[]) {
   const [photos, update] = useState<{ keys: string[]; urls: string[] }>();
@@ -505,3 +545,4 @@ export function useExtraPhotos(db: DB | null, keys?: string[]) {
   }, [db, keys]);
   return photos && keys === photos.keys ? photos.urls : [];
 }
+

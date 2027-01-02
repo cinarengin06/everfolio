@@ -171,6 +171,10 @@ export type Database = {
         mime: string;
         bytes: number;
       }>;
+      asset_previews: Table<
+        { asset_id: string; jpeg: string },
+        { asset_id: string; jpeg: string }
+      >;
       students: Table<
         Student,
         Omit<Student, "id" | "archived_at">,
@@ -266,3 +270,4 @@ export function signInError(e: unknown) {
   if (err?.status === 429) return "slowDown";
   return "error";
 }
+

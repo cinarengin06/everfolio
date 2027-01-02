@@ -43,6 +43,7 @@ import { bytesToHex } from "@noble/hashes/utils";
 import * as Picker from "expo-image-picker";
 import { useDesign, Field, Button, Sheet, Loading } from "./design";
 import { Preview } from "./Media";
+import { makeAssetPreview } from "./assetPreview";
 import {
   matchingStudents,
   normalize,
@@ -100,6 +101,7 @@ async function upload(
   const { data: path } = await db
     .rpc("reserve_asset", { mid, aid, kind, nbytes })
     .throwOnError();
+  const preview = makeAssetPreview(item.preview ?? file.uri, kind);
   if (path) {
     const state = (item.state ??= {});
     async function persist() {
@@ -141,6 +143,23 @@ async function upload(
       .rpc("finish_asset", { aid, object_key: path })
       .throwOnError();
     if (!["quarantine", "ready"].includes(data)) throw Error("upload");
+  }
+  // The original upload should not wait indefinitely on an optional decoder.
+  let previewTimer: ReturnType<typeof setTimeout> | undefined;
+  const jpeg = await Promise.race([
+    preview,
+    new Promise<undefined>((resolve) => {
+      previewTimer = setTimeout(resolve, 5000);
+    }),
+  ]);
+  clearTimeout(previewTimer);
+  if (jpeg) {
+    // Optional until the preview migration is deployed; keep existing uploads compatible.
+    try {
+      await db.from("asset_previews").insert({ asset_id: aid, jpeg });
+    } catch {
+      // The original is already saved.
+    }
   }
   if (item.replaces) {
     await db
@@ -1693,3 +1712,4 @@ export function Capture({
     </View>
   );
 }
+

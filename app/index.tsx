@@ -12,6 +12,7 @@ import * as Notifications from "expo-notifications";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { registerPushToken, unregisterPushToken } from "../src/push";
 import { FamilyRoleSetup } from "../src/FamilyRoleSetup";
+import { setPreviewAccount } from "../src/ThumbnailImage";
 import { relationshipOf, type FamilyRelationship } from "../src/familyActivity";
 import { Family } from "../src/Family";
 import "../src/i18n";
@@ -167,6 +168,7 @@ export default function Home() {
       : Linking.addEventListener("url", (e) => void callback(e.url));
 
     const { data } = auth.onAuthStateChange((event, session) => {
+      setPreviewAccount(session?.user.id ?? "");
       isGuest(session?.user.app_metadata.family_guest === true);
       setUid(session?.user.id ?? "");
       setRelationship(relationshipOf(session?.user.user_metadata.family_relationship));
@@ -582,3 +584,4 @@ const shared = StyleSheet.create({
     minWidth: 0,
   },
 });
+

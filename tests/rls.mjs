@@ -23,6 +23,7 @@ for (const path of [
   "migrations/20261213000300_capture.sql",
   "migrations/20261213000400_timeline.sql",
   "migrations/20261213000500_intelligence.sql",
+  "migrations/20270102101500_asset_previews.sql",
   "seed.sql",
 ])
   await run(readFileSync("supabase/" + path, "utf8"));
@@ -201,6 +202,31 @@ await deny(reserve());
 console.log(
   "PASS partial date, limits, quota, retry, storage policies, quarantine",
 );
+// Derived cover images share the original asset's family permissions.
+const previewId = "40000000-0000-4000-8000-000000000010";
+const anotherPreviewId = "40000000-0000-4000-8000-000000000011";
+await run(`reset role;
+insert into assets(id,moment_id,created_by,storage_key,mime,bytes,status,expires_at)
+values
+('${previewId}','${mid}','10000000-0000-4000-8000-000000000001','preview-test-1','image/jpeg',8,'ready',now()),
+('${anotherPreviewId}','${mid}','10000000-0000-4000-8000-000000000001','preview-test-2','image/jpeg',8,'ready',now())`);
+const insertPreview = (id) => `insert into asset_previews(asset_id,jpeg) values('${id}','/9j/AAAA')`;
+await login(1);
+await run(insertPreview(previewId));
+assert.equal((await rows("select * from asset_previews")).length, 1);
+await login(3);
+assert.equal((await rows("select * from asset_previews")).length, 1);
+await deny(insertPreview(anotherPreviewId));
+await login(2);
+assert.deepEqual(await rows("select * from asset_previews"), []);
+await deny(insertPreview(anotherPreviewId));
+await run("reset role; set role anon");
+await deny("select * from asset_previews");
+await run(`reset role; delete from assets where id in ('${previewId}','${anotherPreviewId}')`);
+assert.deepEqual(await rows("select * from asset_previews"), []);
+await login(2);
+console.log("PASS private derived previews, viewer permissions and asset deletion");
+
 const edit = "update moments set title='Updated' returning id";
 assert.deepEqual(await rows(edit), []);
 await login(3);
@@ -240,3 +266,4 @@ await db.close();
 console.log(
   "PASS anonymous, two families, viewer, escalation, editor, revocation, owner RPC",
 );
+

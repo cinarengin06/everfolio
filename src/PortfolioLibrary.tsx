@@ -2,7 +2,7 @@ import { KeyboardScrollView, KeyboardTextInput } from "./KeyboardForm";
 import { Cinema, cinemaCell, cinemaGrid } from "./Cinema";
 import Svg, { Path } from "react-native-svg";
 import { tint } from "./palettes";
-import { ThumbnailImage } from "./ThumbnailImage";
+import { ThumbnailImage, rememberImagePreview, previewScope } from "./ThumbnailImage";
 import { useRef, type ReactNode } from "react";
 import {
   Image,
@@ -643,6 +643,7 @@ export function PortfolioLibrary({
   async function preparePhotos(book: SavedPortfolio) {
     if (!db || saving || loadingChoices || choices?.id === book.id) return;
     const request = requests.nextPhotoRequest();
+    const scope = previewScope();
     setLoadingChoices(true);
     notify("");
     try {
@@ -653,7 +654,7 @@ export function PortfolioLibrary({
       }
       const { data } = await db
         .from("assets")
-        .select("moment_id,storage_key")
+        .select("id,moment_id,storage_key")
         .in("moment_id", ids)
         .eq("status", "ready")
         .like("mime", "image/%")
@@ -675,11 +676,25 @@ export function PortfolioLibrary({
         notify(l("Bu portfolyoda hazır fotoğraf yok.", "No photos available."));
         return;
       }
-      const { data: signed, error } = await db.storage
-        .from("everfolio")
-        .createSignedUrls(keys, 3600);
-      if (!requests.isCurrentPhotoRequest(request)) return;
+      const assetByKey = new Map(data.map((asset) => [asset.storage_key, asset.id]));
+      const [result, previews] = await Promise.all([
+        db.storage.from("everfolio").createSignedUrls(keys, 3600),
+        db.from("asset_previews").select("asset_id,jpeg").in(
+          "asset_id", keys.flatMap((key) => {
+            const id = assetByKey.get(key);
+            return id ? [id] : [];
+          }),
+        ),
+      ]);
+      if (!requests.isCurrentPhotoRequest(request) || scope !== previewScope()) return;
+      const { data: signed, error } = result;
       if (error) throw error;
+      const byAsset = new Map((previews.data ?? []).map((row) => [row.asset_id, row.jpeg]));
+      signed.forEach((row, index) => {
+        const id = assetByKey.get(keys[index]);
+        const jpeg = id ? byAsset.get(id) : undefined;
+        if (row.signedUrl && jpeg) rememberImagePreview(row.signedUrl, jpeg, scope);
+      });
       const urls = Object.fromEntries(
         signed.flatMap((result, index) =>
           result.signedUrl ? [[":" + keys[index], result.signedUrl]] : [],
@@ -2020,3 +2035,4 @@ export function PortfolioTabs({
     </View>
   );
 }
+

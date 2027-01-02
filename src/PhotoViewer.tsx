@@ -1,4 +1,5 @@
 import { localize as l } from "./languages";
+import { getImagePreview } from "./ThumbnailImage";
 import { useEffect, useRef, useState } from "react";
 import {
   Animated,
@@ -183,6 +184,7 @@ function ZoomPhoto({
       else if (turnPage) turn(delta);
     });
   }
+  const preview = typeof uri === "string" ? getImagePreview(uri) : undefined;
   const [aspect, setAspect] = useState(width / height);
   const [x] = useState(() => new Animated.Value(0));
   const [y] = useState(() => new Animated.Value(0));
@@ -298,7 +300,7 @@ function ZoomPhoto({
             <Image
               key={i}
               accessible={false}
-              source={typeof photo === "string" ? { uri: photo } : photo}
+              source={typeof photo === "string" ? { uri: getImagePreview(photo) ?? photo } : photo}
               resizeMode="contain"
               style={{
                 position: "absolute",
@@ -321,6 +323,7 @@ function ZoomPhoto({
             accessibilityLabel={label}
             style={{ position: "absolute", top: 0, left: 0, width, height }}
             source={typeof uri === "number" ? uri : { uri }}
+            defaultSource={preview ? { uri: preview } : undefined}
             resizeMode="contain"
             onLoad={({ nativeEvent: { source } }) => {
               if (source?.width && source.height)
@@ -332,3 +335,4 @@ function ZoomPhoto({
     </View>
   );
 }
+
