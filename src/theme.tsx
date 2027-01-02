@@ -36,7 +36,7 @@ const Theme = createContext<{
 export const useTheme = () => useContext(Theme);
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [palette, select] = useState(defaultPalette);
+  const [palette, select] = useState<number>(defaultPalette);
   const [mode, setMode] = useState<Mode>("light");
   const [ready, setReady] = useState(false);
   const [saving, setSaving] = useState(false);
