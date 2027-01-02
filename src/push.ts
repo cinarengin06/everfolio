@@ -23,7 +23,7 @@ export async function registerPushToken(
     });
     await Notifications.setNotificationChannelAsync("family", {
       name: "Aile bildirimleri",
-      importance: Notifications.AndroidImportance.HIGH,
+      importance: 4, // AndroidImportance.HIGH
       sound: "default",
       vibrationPattern: [0, 250, 150, 250],
       lightColor: "#B3976C",
